@@ -1,0 +1,98 @@
+loads    500000  uops   3000000  addresses same  value hash 10329ef5a0e0bd4c  micro_stride__o0__nopf
+loads    500000  uops   3000000  addresses same  value hash 10329ef5a0e0bd4c  micro_stride__o0__fast
+loads    500000  uops   3000000  addresses same  value hash 10329ef5a0e0bd4c  micro_stride__o0__stride
+loads    500000  uops   3000000  addresses same  value hash 9a624f5175a3d0f8  micro_stride__o0__m9_fast_d64_h2_w4_b2
+loads    500000  uops   3000000  addresses same  value hash 9a624f5175a3d0f8  micro_stride__o0__m9_all_d64_h2_w4_b2
+load values equal within each of the 2 hash formats
+V1 PASS
+2 windows, 4 captures, 4 V2 repeats, 8 paths already present (unchecked)
+Full selection at Stage 1 rates, 0.1–0.3 CPU h, 0.03–0.08 h ideal at -j4. Planning allowance 8 GiB at 2 GiB/capture. M9 overhead unknown.
+micro_stride__o0__m9_fast_d64_h2_w4_b2
+quantity              capture   gem5 stats
+l1d misses             499999       500499   0.100%
+l2 misses              499998       500498   0.100%
+l2 hits                     1            1   0.000%
+l3 misses              499999       500499   0.100%
+l3 hits                     0            0   0.000%
+instructions          2000000      2002000   0.100%
+committed loads        500000
+V4 PASS
+load_time      rows     500000  counted     500000  bytes    11865709  ok
+cache          rows    3999992  counted    3999992  bytes    28036918  ok
+fill_content   rows     499999  counted     499999  bytes    35666477  ok
+V5 PASS
+V4 and V5 S7 and S10 PASS
+micro_stride__o0__m9_fast_d64_h2_w4_b2__nocapture
+statistics compared: 1701; differing: 0
+V2 PASS
+micro_stride__o0__m9_all_d64_h2_w4_b2
+quantity              capture   gem5 stats
+l1d misses             499999       500499   0.100%
+l2 misses              499998       500498   0.100%
+l2 hits                     1            1   0.000%
+l3 misses              499999       500499   0.100%
+l3 hits                     0            0   0.000%
+instructions          2000000      2002000   0.100%
+committed loads        500000
+V4 PASS
+load_time      rows     500000  counted     500000  bytes    11865709  ok
+cache          rows    3999992  counted    3999992  bytes    28036918  ok
+fill_content   rows     499999  counted     499999  bytes    35666477  ok
+V5 PASS
+V4 and V5 S7 and S10 PASS
+micro_stride__o0__m9_all_d64_h2_w4_b2__nocapture
+statistics compared: 1701; differing: 0
+V2 PASS
+loads    568056  uops   2694485  addresses same  value hash 91d38d67a5ecefbc  micro_csr__o0__nopf
+loads    568056  uops   2694485  addresses same  value hash 91d38d67a5ecefbc  micro_csr__o0__fast
+loads    568056  uops   2694485  addresses same  value hash 91d38d67a5ecefbc  micro_csr__o0__stride
+loads    568056  uops   2694485  addresses same  value hash 323083254a586364  micro_csr__o0__m9_fast_d64_h2_w4_b2
+loads    568056  uops   2694485  addresses same  value hash 323083254a586364  micro_csr__o0__m9_all_d64_h2_w4_b2
+load values equal within each of the 2 hash formats
+V1 PASS
+micro_csr__o0__m9_fast_d64_h2_w4_b2
+quantity              capture   gem5 stats
+l1d misses             272836       273103   0.098%
+l2 misses              256407       256667   0.101%
+l2 hits                 19334        19354   0.103%
+l3 misses              262730       262997   0.102%
+l3 hits                 10765        10778   0.121%
+instructions          2000000      2002001   0.100%
+committed loads        568056
+V4 PASS
+load_time      rows     568056  counted     568056  bytes    11681145  ok
+cache          rows    2206473  counted    2206473  bytes    18319351  ok
+fill_content   rows     273495  counted     273495  bytes    10420510  ok
+V5 PASS
+V4 and V5 S7 and S10 PASS
+micro_csr__o0__m9_fast_d64_h2_w4_b2__nocapture
+statistics compared: 1863; differing: 0
+V2 PASS
+micro_csr__o0__m9_all_d64_h2_w4_b2
+quantity              capture   gem5 stats
+l1d misses             281985       282256   0.096%
+l2 misses               64290        64317   0.042%
+l2 hits                211448       211702   0.120%
+l3 misses              261935       262201   0.101%
+l3 hits                 10761        10771   0.093%
+instructions          2000000      2002001   0.100%
+committed loads        568056
+V4 PASS
+load_time      rows     568056  counted     568056  bytes    10928455  ok
+cache          rows    2212451  counted    2212451  bytes    18500244  ok
+fill_content   rows     272696  counted     272696  bytes     9615973  ok
+V5 PASS
+V4 and V5 S7 and S10 PASS
+micro_csr__o0__m9_all_d64_h2_w4_b2__nocapture
+statistics compared: 1913; differing: 0
+V2 PASS
+micro_stride__o0 nopf
+micro_stride__o0 m9_fast_d64_h2_w4_b2
+micro_stride__o0 fast
+micro_stride__o0 stride
+micro_stride__o0 m9_all_d64_h2_w4_b2
+micro_csr__o0 nopf
+micro_csr__o0 m9_fast_d64_h2_w4_b2
+micro_csr__o0 fast
+micro_csr__o0 stride
+micro_csr__o0 m9_all_d64_h2_w4_b2

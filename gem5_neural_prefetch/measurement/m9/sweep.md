@@ -70,3 +70,16 @@ python sim/m9_matrix.py score --profile sweep --report sweep01
 [原验证器](../../analysis/np_validate.py) 做 V1 跨臂物理地址、uop 数对齐，另在可用时对照 PC 和虚拟地址散列。时钟读数的值差异单列。V2 对 micro 的各 anchor 臂比较开关 capture 前后所有非 host 统计和 M9 计数，排除记录行数。V4 核对 cache 事件与 gem5 统计，另对照 S7 的各单元交付记录和 S10 的采样总数。按绝对 tick 和时钟周期将 S7 交付记录合并到同一个 16 周期窗口，检查 Stride、SPP、BTU 总量是否超过 B。V5 验证捕获与 S7/S10 的 gzip、行宽、索引和总量。新流的 V4 是日志与计数器的一致性检查，不能证明请求都到达 DRAM。
 
 [评分脚本](../../analysis/m9_score.py) 对每个窗口和 B 写表，再由调度器合并到 `measurement/m9/<report>/`。保留 `reference` 列，同一个旧基线可出现在多个预算比较中。主口径在原始 L2 miss 上计入 L1D 或 L2 的及时首次命中，晚到合并和再次 miss 保持各自类别，`legacy_*` 留作与 M1 的对照。先看 gained、lost、net 和实际 IPC，再看流量、队列、MSHR 和翻译。按 `mechanisms.csv` 和 `sites.csv` 分析剩余 stall，另用 `relations.csv` 检查 M5 的主要关系是否被在线发现。不同阶段或不同输入之间的变化要逐窗核对，逐窗最优结果只能作为诊断上界。
+
+## 长批次的增量检查
+
+[增量分析器](../../sim/m9_campaign.py)在每个完整窗口和比较组通过检查后才发布到 `raw/m9/pcid_v1/scored/`。它只读调度器已关闭并更名的完整目录。可在另一个已加载相同环境的终端运行。缺少可用内存时等候，最多两组并行是默认设置。若分析进程中断，重新运行会跳过已经验证的组。失败尝试的 analysis.log 随暂存目录保留。验证器不改原捕获。
+
+```bash
+source sim/env.sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+nice -n 19 python sim/m9_campaign.py watch --workers 2
+nice -n 19 python sim/m9_campaign.py export --out measurement/m9/results
+```
+
+每窗先处理 fast 与 all，再处理其余消融，最后处理每个预算的灵敏度组。完整矩阵共 140 组。跨组重复的 B2 对照按窗口、实验臂和参考臂去重，验证计数可能多次包含同一对照。导出时检查输入与表格散列、覆盖集合、分母和汇总恒等式。只需已有组可用 `ready` 替代 `watch`，仅导出部分组需明确加 `--partial`。另可传 `--through pair` 或 `--through anchor` 在完整阶段结束时导出。每次指定新路径。

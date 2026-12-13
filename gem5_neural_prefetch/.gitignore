@@ -2,3 +2,5 @@
 /measurement/m9/pilot_invalid/
 __pycache__/
 *.pyc
+
+/measurement/m9/smoke_pcid/micro_*__b2/
