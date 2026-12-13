@@ -63,7 +63,7 @@ def direct(lines, commit, targets, earliest, when, thin):
     return relative, pages
 
 
-def plans(fills, bank, targets, earliest, when, split):
+def plans(fills, bank, targets, earliest, when, split, on_match=None):
     """Use exact integer transforms of aligned fields. Keep the largest lead."""
     best = np.full(len(when), -1, dtype=np.int64)
     if not len(targets):
@@ -89,11 +89,17 @@ def plans(fills, bank, targets, earliest, when, split):
             pick = by[np.minimum(np.searchsorted(keys, key, side="right"), len(by)-1)]
             ok = ((targets[pick] == candidate[i, j]) & (sample >= earliest[pick]) &
                   (sample < when[pick]))
-            np.maximum.at(best, pick[ok], when[pick[ok]]-sample[ok])
+            lead = when[pick[ok]] - sample[ok]
+            np.maximum.at(best, pick[ok], lead)
+            if on_match is not None and len(lead):
+                on_match(lo + i[ok], pick[ok], lead)
     return best
 
 
-def analyze(runs, window, arm):
+def dataset(runs, window, arm, cuts):
+    """Return one set of evaluation targets with prefix-only relation banks."""
+    if not cuts or any(c < 2 for c in cuts):
+        raise ValueError("the profile cannot extend past the first half")
     base = Snapshot(runs / f"{window}__nopf", "nopf")
     trial = Snapshot(runs / f"{window}__{arm}", arm)
     trial.verify(base)
@@ -110,10 +116,10 @@ def analyze(runs, window, arm):
     if np.any(np.diff(commit) < 0):
         raise ValueError("nonmonotonic commit time")
     split = int(commit[len(commit)//2])
-    prefix = int(np.searchsorted(commit, commit[len(commit)//4]))
+    prefixes = [int(np.searchsorted(commit, commit[len(commit)//c])) for c in cuts]
     load = {name: data[:, i] for i, name in enumerate(cap.stream("load").columns)}
     edges = np.memmap(cap.folder / "edges.u64le", mode="r", dtype="<u8", shape=(len(data), 10))
-    bank = profile(load, edges, prefix, 8)
+    banks = {c: profile(load, edges, p, 8) for c, p in zip(cuts, prefixes)}
     lines = (data[:, 2] >> 6).astype(np.int64)
     del load, edges, data
     valid = (issue > 0) & (issue <= commit)
@@ -124,6 +130,14 @@ def analyze(runs, window, arm):
     del stall, issue, valid, need
     arrivals = timed.stream("fill_content").read()
     begin, end = np.searchsorted(arrivals[:, 0], [split, int(when.max()) if len(when) else split])
+    return (lines, commit, target, earliest, when, weight, period, split,
+            arrivals, int(begin), int(end), banks)
+
+
+def analyze(runs, window, arm):
+    (lines, commit, target, earliest, when, weight, period, split,
+     arrivals, begin, end, banks) = dataset(runs, window, arm, (4,))
+    bank = banks[4]
     fields = plans(arrivals[begin:end], bank, target, earliest, when, split)
     del arrivals
     rows = []
