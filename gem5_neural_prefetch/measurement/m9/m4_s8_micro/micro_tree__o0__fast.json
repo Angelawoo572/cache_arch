@@ -1,0 +1,521 @@
+{
+  "s8_fills": 82979,
+  "prefix_fills": 20770,
+  "fit_fills": 20774,
+  "test_fills": 41387,
+  "embargo_and_tail_fills": 48,
+  "fit_pages": 6830,
+  "test_fills_unseen_page": 7551,
+  "bank": [
+    {
+      "relation": {
+        "producer_pc": 4196304,
+        "consumer_pc": 4196296,
+        "depth": 2,
+        "shift": 0,
+        "base": 0,
+        "width": 8,
+        "support": 23109
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196304,
+        "consumer_pc": 4196304,
+        "depth": 3,
+        "shift": 0,
+        "base": 8,
+        "width": 8,
+        "support": 22664
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196304,
+        "consumer_pc": 4196311,
+        "depth": 3,
+        "shift": 0,
+        "base": 16,
+        "width": 8,
+        "support": 22664
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196311,
+        "consumer_pc": 4196296,
+        "depth": 1,
+        "shift": 0,
+        "base": 0,
+        "width": 8,
+        "support": 22006
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196311,
+        "consumer_pc": 4196304,
+        "depth": 2,
+        "shift": 0,
+        "base": 8,
+        "width": 8,
+        "support": 21563
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196311,
+        "consumer_pc": 4196311,
+        "depth": 2,
+        "shift": 0,
+        "base": 16,
+        "width": 8,
+        "support": 21563
+      },
+      "named": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 17184,
+        "test_positive": 34232,
+        "fit_positive_by_offset": [
+          0,
+          8622,
+          8562,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          17166,
+          17066,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 158810.29444661317,
+          "relation_offset": 80981.8855289895,
+          "relation_page": 160061.02472664922,
+          "relation_offset_page": 86795.3904006743,
+          "relation_offset_value_bin": 73653.88426165686
+        }
+      },
+      "lead": {
+        "fit_fields": 166192,
+        "test_fields": 331096,
+        "fit_positive": 0,
+        "test_positive": 3,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 54.901683425329466,
+          "relation_offset": 95.05534723440624,
+          "relation_page": 75.15641603665516,
+          "relation_offset_page": 108.769499525915,
+          "relation_offset_value_bin": 137.59944223620633
+        }
+      }
+    }
+  ],
+  "scores": {
+    "named": {
+      "fit_fields": 997152,
+      "test_fields": 1986576,
+      "fit_positive": 103104,
+      "test_positive": 205392,
+      "bits_prior": 0.4796502954274684,
+      "bits_relation": 0.479650296127447,
+      "bits_relation_offset": 0.24458732672393957,
+      "bits_relation_page": 0.48342784185447496,
+      "bits_relation_offset_page": 0.2621456930940703,
+      "bits_relation_offset_value_bin": 0.22245476919581286
+    },
+    "lead": {
+      "fit_fields": 997152,
+      "test_fields": 1986576,
+      "fit_positive": 0,
+      "test_positive": 18,
+      "bits_prior": 0.00018200582369986068,
+      "bits_relation": 0.0001658180208318115,
+      "bits_relation_offset": 0.0002870930099862464,
+      "bits_relation_page": 0.0002269928239442795,
+      "bits_relation_offset_page": 0.0003285134810626374,
+      "bits_relation_offset_value_bin": 0.00041558775169801604
+    }
+  },
+  "nopf": "micro_tree__o0__nopf",
+  "reference": "micro_tree__o0__fast",
+  "period_ticks": 250,
+  "same_load_values_as_nopf": null,
+  "profile_loads": 139788,
+  "profile_end_tick": 84745113500,
+  "test_start_tick": 86070509750,
+  "finish_tick": 88714892750,
+  "s6_l2_data_fills": 82979,
+  "residual_loads": 81312,
+  "residual_with_in_window_timing": 81311,
+  "status": "ok",
+  "parameters": {
+    "only": "micro_",
+    "offset": null,
+    "arm": "fast",
+    "bank": 8,
+    "tap": 4,
+    "lead": 128,
+    "horizon": 4096,
+    "name": "m4_s8_micro"
+  }
+}

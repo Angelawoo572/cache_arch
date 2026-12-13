@@ -1,0 +1,605 @@
+#include "np_ext/np_m9.hh"
+
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <memory>
+#include <vector>
+
+#include "arch/generic/mmu.hh"
+#include "arch/x86/regs/segment.hh"
+#include "arch/x86/regs/misc.hh"
+#include "arch/x86/page_size.hh"
+#include "arch/x86/tlb.hh"
+#include "base/logging.hh"
+#include "cpu/o3/cpu.hh"
+#include "cpu/o3/dyn_inst.hh"
+#include "cpu/thread_context.hh"
+#include "mem/cache/mshr.hh"
+#include "mem/cache/tags/base.hh"
+#include "sim/core.hh"
+#include "sim/full_system.hh"
+#include "sim/system.hh"
+
+namespace gem5 {
+namespace {
+constexpr uint64_t FastId=uint64_t(1)<<63;
+uint64_t sequence(PacketPtr pkt) {
+    return pkt->req->hasInstSeqNum()?pkt->req->getReqInstSeqNum():0;
+}
+// In x86 SE the trie key includes CR3.PCID when CR4.PCIDE is set,
+// even for a single process. Match X86ISA::TLB::translate without
+// updating LRU or allocating an entry at the beginning of the pipe.
+Addr dtbKey(ThreadContext *tc, X86ISA::TLB *dtb, Addr va)
+{
+    const X86ISA::CR4 cr4 = tc->readMiscRegNoEffect(X86ISA::misc_reg::Cr4);
+    const X86ISA::CR3 cr3 = tc->readMiscRegNoEffect(X86ISA::misc_reg::Cr3);
+    const uint64_t pcid = cr4.pcide ? uint64_t(cr3.pcid) : 0;
+    return dtb->concAddrPcid(va & ~(X86ISA::PageBytes - 1), pcid);
+}
+bool prefetchPacket(PacketPtr pkt) {
+    return pkt->cmd.isHWPrefetch() ||
+           pkt->req->taskId()==context_switch_task_id::Prefetcher;
+}
+} // namespace
+
+bool
+NpM9Cache::sendMSHRQueuePacket(MSHR *mshr)
+{
+    const auto pkt=mshr->getTarget()->pkt;
+    const bool hardware=pkt->cmd==MemCmd::HardPFReq;
+    const Addr pa=m9::line(pkt->getAddr());
+    // An upper cache snoop can consume and delete a hardware PF here.
+    // Both pkt and mshr may have gone away when the base method returns.
+    const bool retry=Cache::sendMSHRQueuePacket(mshr);
+    if (observer && hardware && !retry && !inMissQueue(pa,false))
+        observer->squashed(this,pa);
+    return retry;
+}
+
+bool
+NpM9Cache::field(Addr pa,unsigned bytes,uint64_t &value) const
+{
+    const CacheBlk *blk=tags->findBlock({pa,false});
+    if (!blk || !blk->isSet(CacheBlk::ReadableBit) ||
+        blk->getWhenReady()>curTick() || (pa&63)+bytes>64 || bytes>8)
+        return false;
+    value=0;
+    std::memcpy(&value,blk->data+(pa&63),bytes);
+    return true;
+}
+
+namespace prefetch {
+void
+NpM9Stride::notify(const CacheAccessProbeArg &arg,const PrefetchInfo &pfi)
+{
+    Stride::notify(arg,pfi);
+    if (!owner) return;
+    std::set<Addr> lines;
+    for (const auto &e:pfq) lines.insert(e.pkt->getAddr());
+    owner->fastQueue(1,sequence(arg.pkt),lines);
+}
+void
+NpM9Spp::notify(const CacheAccessProbeArg &arg,const PrefetchInfo &pfi)
+{
+    NpSignaturePathV2::notify(arg,pfi);
+    if (!owner) return;
+    std::set<Addr> lines;
+    for (const auto &e:pfq) lines.insert(e.pkt->getAddr());
+    owner->fastQueue(2,sequence(arg.pkt),lines);
+}
+Tick
+NpM9Stride::nextPrefetchReadyTime() const
+{
+    Tick t=Stride::nextPrefetchReadyTime();
+    return owner?owner->next(t,false):t;
+}
+Tick
+NpM9Spp::nextPrefetchReadyTime() const
+{
+    Tick t=NpSignaturePathV2::nextPrefetchReadyTime();
+    return owner?owner->next(t,true):t;
+}
+PacketPtr
+NpM9Stride::getPacket()
+{
+    if (!owner) return Stride::getPacket();
+    if (!owner->allowed())
+        return nullptr;
+    return owner->conventional(1,Stride::getPacket());
+}
+PacketPtr
+NpM9Spp::getPacket()
+{
+    if (!owner) return NpSignaturePathV2::getPacket();
+    // Preserve Queued::getPacket on native polls, including polls driven
+    // by demand traffic. A BTU-only wake may never pull a future SPP packet.
+    bool fastReady=NpSignaturePathV2::nextPrefetchReadyTime()<=curTick();
+    if (!owner->allowed())
+        return nullptr;
+    bool slowPresent=owner->hasTraversal();
+    if (auto pkt=owner->traversal(fastReady)) return pkt;
+    if (!fastReady && slowPresent) return nullptr;
+    return owner->conventional(2,NpSignaturePathV2::getPacket());
+}
+} // namespace prefetch
+
+NpM9::NpM9(const NpM9Params &p)
+    : ProbeListenerObject(p),sys(p.sys),requestor(sys->getRequestorId(this)),
+      l1(p.l1d),l2(p.l2),l3(p.l3),
+      stride(dynamic_cast<prefetch::NpM9Stride*>(l1->pf())),
+      spp(dynamic_cast<prefetch::NpM9Spp*>(l2->pf())),
+      dir(p.out_dir),warm(p.start_inst),measure(p.measure_insts),
+      record(p.record_events),meter(p.budget),
+      engine({p.starts,p.distance,p.depth,p.width,p.budget},*this),
+      work([this]{engine.tick(cycle());}, name()+".tick")
+{
+    fatal_if(FullSystem || !stride || !spp || l2->getBlockSize()!=64 ||
+             !measure, "NpM9 requires the fixed x86 SE hierarchy and ROI");
+    l1->observer=l2->observer=this;
+    stride->owner=this;
+    spp->owner=this;
+}
+
+void
+NpM9::regProbeListeners()
+{
+    connectListener<ProbeListenerArg<NpM9,Inst>>(this,"Commit",&NpM9::onCommit);
+    connectListener<ProbeListenerArg<NpM9,Data>>(
+        this,"DataAccessComplete",&NpM9::onComplete);
+    for (int level:{1,2}) {
+        ProbeManager *pm=(level==1?l1:l2)->getProbeManager();
+        for (unsigned stage:{1u,2u,4u}) {
+            const auto label=stage==1?"Hit":stage==2?"Miss":"Fill";
+            listeners.push_back(pm->connect<ProbeListenerArgFunc<CacheAccessProbeArg>>(
+                label,[this,level,stage](const CacheAccessProbeArg &arg){
+                    access(level,stage,arg);
+                }));
+        }
+        listeners.push_back(pm->connect<ProbeListenerArgFunc<CacheDataUpdateProbeArg>>(
+            "Data Update",[this,level](const CacheDataUpdateProbeArg &arg){
+                invalidate(level,arg);
+            }));
+    }
+}
+
+uint64_t NpM9::cycle() const { return curTick()/l2->clockPeriod(); }
+Tick NpM9::at(Word c) const { return c*l2->clockPeriod(); }
+void
+NpM9::wake(Word when)
+{
+    Tick t=at(when);
+    if (!work.scheduled()) schedule(work,t);
+    else if (work.when()>t) reschedule(work,t);
+}
+void
+NpM9::packetReady(Word when)
+{
+    l2->schedMemSideSendEvent(at(meter.eligible(when)));
+}
+Tick
+NpM9::next(Tick t,bool allowSlow) const
+{
+    if (allowSlow && engine.ready()!=m9::Never)
+        t=std::min(t,at(engine.ready()));
+    if (t==MaxTick) return t;
+    return std::max(t,at(meter.eligible(cycle())));
+}
+bool
+NpM9::allowed()
+{
+    if (meter.eligible(cycle())==cycle()) return true;
+    if (roi) ++totals.pollsBlocked;
+    return false;
+}
+
+m9::State
+NpM9::probe(Word pa)
+{
+    if (l1->writing(pa) || l2->writing(pa)) return m9::State::Conflict;
+    if (l1->inCache(pa,false) || l2->inCache(pa,false))
+        return m9::State::Resident;
+    if (l1->inMissQueue(pa,false) || l2->inMissQueue(pa,false))
+        return m9::State::Pending;
+    return m9::State::Missing;
+}
+bool
+NpM9::read(Word pa,unsigned bytes,Word &value)
+{
+    // A newer private copy can be dirty. Never fall through to L2 when
+    // an L1 copy exists but is unreadable, nor read through a writeback.
+    if (l1->writing(m9::line(pa)) || l2->writing(m9::line(pa))) return false;
+    return (l1->inCache(pa,false)?l1:l2)->field(pa,bytes,value);
+}
+m9::Xlat
+NpM9::translate(Word va,Word,Word &)
+{
+    auto *tc=sys->threads[0];
+    auto *mmu=tc->getMMUPtr();
+    auto *dtb=dynamic_cast<X86ISA::TLB*>(mmu->dtb);
+    fatal_if(!dtb,"Expected x86 DTLB");
+    // A miss may not
+    // publish a DTLB entry before its modeled service has elapsed.
+    return dtb->lookup(dtbKey(tc,dtb,va),false)?m9::Xlat::Hit:m9::Xlat::Miss;
+}
+
+bool
+NpM9::finishTranslation(Word va,Word pc,Word &pa,bool hit)
+{
+    auto *tc=sys->threads[0];
+    auto *mmu=tc->getMMUPtr();
+    auto *dtb=dynamic_cast<X86ISA::TLB*>(mmu->dtb);
+    // A hit displaced during the pipe cannot use the short service time
+    // for a miss. Drop it and count it separately with translation rejects.
+    if (hit && !dtb->lookup(dtbKey(tc,dtb,va),false)) return false;
+    auto req=std::make_shared<Request>(m9::line(va),64,Word(Request::PREFETCH) |
+        Word(X86ISA::segment_idx::Ds),requestor,pc,tc->contextId());
+    if (mmu->translateAtomic(req,tc,BaseMMU::Read)!=NoFault ||
+        !req->hasPaddr() || req->isUncacheable() ||
+        !sys->isMemAddr(req->getPaddr()))
+        return false;
+    panic_if(!dtb->lookup(dtbKey(tc,dtb,va),false),
+             "DTLB timing probe disagrees with completed x86 SE translation");
+    pa=req->getPaddr()+(va&63);
+    return true;
+}
+
+void
+NpM9::onCommit(const Inst &inst)
+{
+    if (done) return;
+    if (!roi && committed==warm && (!inst->isMicroop() || inst->isFirstMicroop()))
+        begin();
+    if (inst->isLoad()) {
+        unsigned bytes=inst->effSize;
+        Word value=0;
+        if (inst->memData && bytes<=8)
+            std::memcpy(&value,inst->memData,bytes);
+        else
+            bytes=0;
+        engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
+    }
+    if ((!inst->isMicroop() || inst->isLastMicroop()) && ++committed==warm+measure)
+        end();
+}
+
+void
+NpM9::onComplete(const Data &arg)
+{
+    const auto &inst=arg.first;
+    if (!inst->isLoad() || !inst->memData || !inst->effSize ||
+        inst->effSize>8 || inst->isSquashed()) return;
+    Word value=0;
+    std::memcpy(&value,inst->memData,inst->effSize);
+    engine.complete(cycle(),inst->pcState().instAddr(),inst->effAddr,
+                    inst->physEffAddr,value,inst->effSize,inst->seqNum);
+}
+
+void
+NpM9::emit(const Track &t,unsigned stage,unsigned why,Word consumer)
+{
+    if (roi && record)
+        s7.append({curTick(),t.unit|(stage<<8)|(why<<16),t.id,t.seq,
+                   FastId|(t.pa>>6),consumer});
+}
+
+void
+NpM9::trace(unsigned stage,unsigned why,Word id,Word seq,Word addr,bool physical)
+{
+    if (roi && record)
+        s7.append({curTick(),16u|(stage<<8)|(why<<16),id,seq,
+                   (physical?FastId:0)|(addr>>6),0});
+}
+
+void
+NpM9::seen(const m9::Relation &r)
+{
+    if (roi) confirmed.emplace(r.producer,r.consumer,r.shift,r.base,r.bytes);
+}
+
+void
+NpM9::fastQueue(unsigned level,Word trigger,const std::set<Addr> &lines)
+{
+    // Observe only for logging. Conventional generation and native filtering
+    // stay encapsulated. Candidates rejected before native enqueue are unseen.
+    auto &q=staged[level];
+    for (auto i=q.begin();i!=q.end();) {
+        if (lines.count(i->first)) ++i;
+        else { emit(i->second,2,9); i=q.erase(i); }
+    }
+    for (Addr pa:lines) {
+        if (q.count(pa)) continue;
+        Track t{FastId|++serial,trigger,pa,0,level};
+        emit(t,1); emit(t,3);
+        q.emplace(pa,t);
+    }
+}
+
+void
+NpM9::issue(unsigned level,const Track &t)
+{
+    panic_if(!meter.take(cycle()),"M9 issue cap exceeded");
+    auto &q=outstanding[level];
+    auto old=q.find(t.pa);
+    if (old!=q.end()) {
+        emit(old->second,8);
+        if (roi) ++totals.displaced;
+    }
+    if (level==2) {
+        auto &c=credits[(t.pa>>6)%credits.size()];
+        if (c.pa==t.pa) c={};
+    }
+    q[t.pa]=t;
+    if (roi) ++totals.issued[t.unit];
+    emit(t,4);
+}
+
+PacketPtr
+NpM9::conventional(unsigned level,PacketPtr pkt)
+{
+    if (!pkt) return nullptr;
+    auto *cache=level==1?l1:l2;
+    const Addr pa=m9::line(pkt->getAddr());
+    auto &q=staged[level];
+    auto it=q.find(pa);
+    Track t{};
+    if (it!=q.end()) { t=it->second; q.erase(it); }
+    else { t={FastId|++serial,0,pa,0,level}; emit(t,1); }
+    if (cache->inCache(pa,false) || cache->inMissQueue(pa,false) ||
+        cache->writing(pa)) {
+        emit(t,2,cache->inCache(pa,false)?1:2);
+        if (roi) ++totals.fastDropped;
+        // Return to BaseCache, which rejects the packet and maintains the
+        // original gem5 counters. Do not charge a discarded packet.
+        return pkt;
+    }
+    if (level==2) preferBtu=true;
+    issue(level,t);
+    return pkt;
+}
+
+PacketPtr
+NpM9::traversal(bool fastReady)
+{
+    if (fastReady && !preferBtu) return nullptr;
+    m9::Request r{};
+    if (!engine.pop(cycle(),r)) return nullptr;
+    preferBtu=false;
+    auto req=std::make_shared<Request>(r.pa,64,0,requestor);
+    req->taskId(context_switch_task_id::Prefetcher);
+    auto *pkt=new Packet(req,MemCmd::HardPFReq);
+    pkt->allocate();
+    issue(2,{r.id,r.seq,r.pa,r.rel,16});
+    if (r.rel) {
+        auto &c=credits[(r.pa>>6)%credits.size()];
+        if (c.rel && roi) ++creditConflicts;
+        c={r.pa,r.rel};
+    }
+    return pkt;
+}
+
+void
+NpM9::feedback(Addr pa,bool useful)
+{
+    auto &c=credits[(pa>>6)%credits.size()];
+    if (c.pa==pa && c.rel) {
+        engine.feedback(cycle(),c.rel,useful);
+        c={};
+    }
+}
+
+void
+NpM9::sample()
+{
+    if (!roi) return;
+    const Word a=l1->inflight(), b=l2->inflight(), c=l3->inflight();
+    const Word p=stride->count(), q=spp->count(), r=engine.occupancy();
+    ++totals.samples;
+    totals.in1+=a; totals.in2+=b; totals.in3+=c;
+    totals.full1+=l1->full(); totals.full2+=l2->full(); totals.full3+=l3->full();
+    totals.q1+=p; totals.q2+=q; totals.qb+=r;
+    totals.max2=std::max(totals.max2,b); totals.max3=std::max(totals.max3,c);
+    // S10: in service, not all allocated entries. FF = not exposed.
+    // Extra bytes 6,7 identify the traversal and L1 queues.
+    if (record)
+        s10.append({curTick(),b|(c<<8)|((q+r)<<16)|(Word(0xffff)<<32)|
+                    (r<<48)|(p<<56)});
+}
+
+void
+NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
+{
+    auto pkt=arg.pkt;
+    if (pkt->isSecure() || pkt->req->isInstFetch()) return;
+    const Addr pa=m9::line(pkt->getAddr());
+    auto &q=outstanding[level];
+    auto it=q.find(pa);
+    auto &credit=credits[(pa>>6)%credits.size()];
+    const bool tracked=level==2 && credit.rel && credit.pa==pa;
+    const bool fill=stage==4;
+    if (fill) {
+        if (tracked && pkt->req->requestorId()==requestor)
+            credit.filled=true;
+        // The fill ablation must not include demand fills or restart
+        // traversal on a BTU-owned response.
+        if (level==2 && prefetchPacket(pkt) &&
+            pkt->req->requestorId()!=requestor &&
+            pkt->hasData() && pkt->getSize()==64)
+            engine.fill(cycle(),pa);
+        if (it==q.end() || it->second.filled) return;
+        auto &t=it->second;
+        const RequestorID expected=t.unit==16?requestor:
+                                    t.unit==1?stride->sourceId():spp->sourceId();
+        if (pkt->req->requestorId()!=expected) return;
+        t.filled=true;
+        emit(t,5);
+        if (roi) ++totals.fills[t.unit];
+        if (t.late) q.erase(it);
+        return;
+    }
+    const bool demand=!prefetchPacket(pkt) && !pkt->cmd.isSWPrefetch() &&
+                      !pkt->isEviction() && !pkt->isUpgrade() &&
+                      !pkt->req->isCacheMaintenance();
+    // Feedback is independent of unbounded reporting maps. Only a
+    // surviving tagged credit can modify the detector.
+    if (tracked && stage==1 && credit.filled)
+        feedback(pa,demand && arg.cache.hasBeenPrefetched(pa,false));
+    else if (tracked && demand && stage==2 && !credit.filled)
+        feedback(pa,false);
+    // L1 prefetches and other non-demand accesses may consume an L2
+    // prefetch mark. Never credit a later unmarked demand as a first use.
+    if (stage==1 && it!=q.end() && it->second.filled &&
+        (!demand || !arg.cache.hasBeenPrefetched(pa,false))) {
+        emit(it->second,10,2,sequence(pkt));
+        if (roi) ++totals.diverted;
+        q.erase(it);
+        if (level==2 && demand) sample();
+        return;
+    }
+    if (!demand) return;
+    if (level==2) sample();
+    if (it==q.end() || it->second.late) return;
+    auto &t=it->second;
+    if (!t.filled && stage==2) {
+        t.late=true;
+        if (roi) ++totals.late[t.unit];
+        emit(t,6,2,sequence(pkt));
+    } else if (t.filled && stage==1) {
+        if (roi) ++totals.used[t.unit];
+        emit(t,6,1,sequence(pkt));
+        q.erase(it);
+    }
+}
+void
+NpM9::squashed(NpM9Cache *cache,Addr pa)
+{
+    if (cache==l2) feedback(pa,false);
+    auto &q=outstanding[cache==l1?1:2];
+    auto it=q.find(pa);
+    if (it==q.end() || it->second.filled) return;
+    emit(it->second,10,1);
+    if (roi) ++totals.squashes;
+    q.erase(it);
+}
+
+void
+NpM9::invalidate(int level,const CacheDataUpdateProbeArg &arg)
+{
+    if (arg.isSecure || !arg.newData.empty() || arg.oldData.empty()) return;
+    auto &q=outstanding[level];
+    Addr pa=m9::line(arg.addr);
+    const auto &credit=credits[(pa>>6)%credits.size()];
+    if (level==2 && credit.pa==pa && credit.filled) feedback(pa,false);
+    auto it=q.find(pa);
+    if (it==q.end() || !it->second.filled) return;
+    if (roi) ++totals.unused[it->second.unit];
+    emit(it->second,7);
+    q.erase(it);
+}
+void
+NpM9::begin()
+{
+    totals={};
+    creditConflicts=0;
+    engine.stats={};
+    if (record) {
+        s7.open(dir,"s7",6);
+        s10.open(dir,"s10",2);
+    }
+    roi=true;
+    engine.relations([this](const m9::Relation &r){seen(r);});
+    // Warmup survivors are left-censored. Do not count them as new issues.
+    for (unsigned l:{1u,2u}) {
+        for (const auto &e:outstanding[l]) emit(e.second,9,e.second.filled?2:1);
+        for (const auto &e:staged[l]) emit(e.second,9,3);
+    }
+    engine.pending([this](const m9::Request &r){
+        emit({r.id,r.seq,r.pa,r.rel,16},9,3);
+    });
+}
+void
+NpM9::end()
+{
+    for (unsigned l:{1u,2u}) {
+        for (const auto &e:outstanding[l]) {
+            if (!e.second.late) {
+                emit(e.second,8);
+                ++totals.unresolved;
+            }
+        }
+        for (const auto &e:staged[l]) emit(e.second,8,3);
+    }
+    engine.pending([this](const m9::Request &r){
+        emit({r.id,r.seq,r.pa,r.rel,16},8,3);
+    });
+    roi=false; done=true;
+    s7.close(); s10.close();
+    report();
+}
+void
+NpM9::report()
+{
+    std::ofstream rel(dir+"/m9_relations.csv");
+    rel<<"producer,consumer,shift,base,bytes\n";
+    for (const auto &key:confirmed) {
+        const auto &[producer,consumer,shift,base,bytes]=key;
+        rel<<producer<<','<<consumer<<','<<shift<<','<<base<<','<<bytes<<'\n';
+    }
+    rel.close();
+    fatal_if(!rel,"M9 relation output failed");
+    std::map<std::string,Word> fields;
+    auto &s=engine.stats;
+    fields["roi_insts"]=committed-warm;
+    fields["s7_rows"]=s7.rows(); fields["s10_rows"]=s10.rows();
+    fields["pressure_samples"]=totals.samples;
+    fields["budget_denied_polls"]=totals.pollsBlocked;
+    fields["in_service_l1d_sum"]=totals.in1;
+    fields["in_service_l2_sum"]=totals.in2;
+    fields["in_service_l3_sum"]=totals.in3;
+    fields["in_service_l2_max"]=totals.max2;
+    fields["in_service_l3_max"]=totals.max3;
+    fields["full_l1d_samples"]=totals.full1;
+    fields["full_l2_samples"]=totals.full2;
+    fields["full_l3_samples"]=totals.full3;
+    fields["stride_q_sum"]=totals.q1; fields["spp_q_sum"]=totals.q2;
+    fields["btu_q_sum"]=totals.qb;
+    fields["post_issue_squashes"]=totals.squashes;
+    fields["non_demand_or_unmarked"]=totals.diverted;
+    fields["unresolved"]=totals.unresolved;
+    fields["displaced"]=totals.displaced;
+    fields["conventional_redundant"]=totals.fastDropped;
+    fields["credit_conflicts"]=creditConflicts;
+    fields["confirmed_relations"]=confirmed.size();
+    for (unsigned id:{1u,2u,16u}) {
+        std::string unit=id==1?"stride":id==2?"spp":"btu";
+        fields["issued_"+unit]=totals.issued[id];
+        fields["filled_"+unit]=totals.fills[id];
+        fields["used_"+unit]=totals.used[id];
+        fields["late_"+unit]=totals.late[id];
+        fields["unused_"+unit]=totals.unused[id];
+    }
+    for (unsigned i=0;i<=3;++i) fields["hop_"+std::to_string(i)]=s.hops[i];
+#define M9_COUNT(key) fields[#key]=s.key
+    M9_COUNT(observations); M9_COUNT(skipped_observations);
+    M9_COUNT(trigger_drops); M9_COUNT(step); M9_COUNT(opened);
+    M9_COUNT(filled); M9_COUNT(returned); M9_COUNT(untyped_fills);
+    M9_COUNT(xlat_hits); M9_COUNT(xlat_misses); M9_COUNT(xlat_faults);
+    M9_COUNT(xlat_rejected); M9_COUNT(probe_busy);
+    M9_COUNT(xlat_busy); M9_COUNT(probes); M9_COUNT(read_attempts);
+    M9_COUNT(reads); M9_COUNT(retries); M9_COUNT(expired);
+    M9_COUNT(jobs_full); M9_COUNT(issue_full); M9_COUNT(present);
+    M9_COUNT(inflight); M9_COUNT(duplicates); M9_COUNT(max_jobs);
+    M9_COUNT(max_queue); M9_COUNT(contradictions); M9_COUNT(feedback_lost);
+#undef M9_COUNT
+    std::ofstream json(dir+"/m9.json");
+    json<<"{";
+    bool first=true;
+    for (const auto &kv:fields) {
+        json<<(first?"":",")<<"\n  \""<<kv.first<<"\": "<<kv.second;
+        first=false;
+    }
+    json<<"\n}\n";
+    json.close();
+    fatal_if(!json,"M9 counter output failed");
+}
+} // namespace gem5

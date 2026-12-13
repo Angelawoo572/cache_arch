@@ -71,13 +71,15 @@ def mechanism_classes(load, relations, miss_l1):
 
     # Temporal repeat: this (previous miss line, this line) pair occurred before.
     line = load["vaddr"] >> np.uint64(6)
-    pair = np.zeros(len(miss_idx), dtype=np.uint64)
-    if len(miss_idx) > 1:
-        pair[1:] = (line[miss_idx[:-1]] << np.uint64(32)) ^ line[miss_idx[1:]]
+    # Keep both full-width VA line numbers. Packing a pair into two
+    # 32-bit halves aliases stack and heap pages on x86-64.
     repeat = np.zeros(n, dtype=bool)
-    seen_before = previous_same(pair) >= 0
-    seen_before[:1] = False
-    repeat[miss_idx[seen_before]] = True
+    if len(miss_idx) > 2:
+        prev, curr = line[miss_idx[:-1]], line[miss_idx[1:]]
+        order = np.lexsort((np.arange(len(curr)), curr, prev))
+        left, right = order[:-1], order[1:]
+        seen = (prev[left] == prev[right]) & (curr[left] == curr[right])
+        repeat[miss_idx[right[seen] + 1]] = True
 
     return {
         "delta": delta,

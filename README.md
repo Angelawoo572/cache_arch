@@ -2,7 +2,7 @@
 
 ## gem5 study of dependent-access prefetching
 
-This branch holds the gem5 study of a small slow path that plans dependent accesses beside conventional prefetchers: a design memo, a validated capture built on gem5 26.0, and a first measurement study on GAP. The measurements say what stride and signature-path prefetching leave, what names those addresses, and how early they can be known. No prefetcher of ours has run yet, so there is no speedup result.
+This branch holds the gem5 study of a small slow path that plans dependent accesses beside conventional prefetchers: a design memo, a validated capture built on gem5 26.0, and a first measurement study on GAP. The measurements say what stride and signature-path prefetching leave, what names those addresses, and how early they can be known. The [M9 study](gem5_neural_prefetch/measurement/m9/README.md) adds a cycle-scheduled relation detector, early starts, a bounded traversal unit and a shared issue budget. The design discussion separates closed-loop measurements from offline estimates.
 
 [Measurement findings](gem5_neural_prefetch/measurement/FINDINGS.md) · [Design memo](gem5_neural_prefetch/README.md) · [Data-collection specification](gem5_neural_prefetch/DATA_COLLECTION.md) · [How to build and run](gem5_neural_prefetch/sim/README.md) · [Prompt for the next step](gem5_neural_prefetch/NEXT_STEP_PROMPT.md)
 

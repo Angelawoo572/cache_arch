@@ -1,0 +1,11 @@
+component,entries,bits_per_entry,bits,packed_bytes,fields
+history,64,131,8384,1048.0,pc=64 value=64 width=2 valid=1
+contexts,16,171,2736,342.0,pc=64 va=64 stamp=32 cursor=6 validate=4 valid=1
+relations,16,271,4336,542.0,pcs=128 base=64 width=2 form=3 serial=32 lag=6 confidence=7 use=3 sketch=16 delta=8 flags=2
+detector_control,1,64,64,8.0,clock=32 serial=32
+root_streams,32,217,6944,868.0,pc=64 va=64 ppn=19 delta=64 bytes=4 flags=2
+scheduled_jobs,96,402,38592,4824.0,valid=1 op=4 pc=64 va=64 pa=31 value=64 relation_id=32 expires=64 due=64 bytes=4 hop=2 source=3 lanes=5
+ready_queue,32,191,6112,764.0,valid=1 line=25 relation_id=32 expires=64 ready=64 hop=2 source=3
+feedback,128,51,6528,816.0,physical_line_tag=18 relation_id=32 filled=1
+control,1,640,640,80.0,port_timestamps=512 epoch=64 budget=5 used=5 arbiter=1 starts=4 distance=8 depth=2 width=5 lifetime=11 fifo_indices=10 fifo_size=6 active_jobs=7
+total,,,74336,9292.0,

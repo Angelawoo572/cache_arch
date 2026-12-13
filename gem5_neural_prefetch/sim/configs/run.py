@@ -26,7 +26,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--binary", required=True)
 parser.add_argument("--args", default="")
 parser.add_argument("--checkpoint", required=True, type=Path)
-parser.add_argument("--arm", required=True, choices=sorted(np_machine.ARMS))
+parser.add_argument("--arm", required=True)
 parser.add_argument("--warmup", type=int, default=5_000_000)
 parser.add_argument("--measure", type=int, default=20_000_000)
 parser.add_argument("--capture", type=Path, default=None)
@@ -46,6 +46,15 @@ board.set_se_binary_workload(
     stdout_file=args.stdout,
     env_list=np_machine.WORKLOAD_ENV,
 )
+
+if args.arm.startswith("m9_"):
+    from m5.objects import NpM9
+    cpu.m9 = NpM9(
+        manager=cpu, l1d=hierarchy.l1d, l2=hierarchy.l2, l3=hierarchy.l3,
+        out_dir=str(m5.options.outdir), record_events=args.capture is not None,
+        start_inst=args.warmup, measure_insts=args.measure,
+        **np_machine.ARMS[args.arm]["m9"],
+    )
 
 if args.capture is not None:
     args.capture.mkdir(parents=True, exist_ok=True)
@@ -86,7 +95,8 @@ info = {
     "checkpoint": str(args.checkpoint),
     "arm": args.arm,
     "prefetchers": np_machine.ARMS[args.arm],
-    "signature_path_class": np_machine.SPP_CLASS.__name__,
+    "signature_path_class": ("NpM9Spp" if args.arm.startswith("m9_")
+                             else np_machine.SPP_CLASS.__name__),
     "warmup_instructions": args.warmup,
     "measured_instructions": args.measure,
     "clock": np_machine.CLOCK,

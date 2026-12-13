@@ -1,0 +1,33 @@
+{
+  "s8_fills": 1350635,
+  "prefix_fills": 100184,
+  "fit_fills": 103333,
+  "test_fills": 1146868,
+  "embargo_and_tail_fills": 250,
+  "fit_pages": 2053,
+  "test_fills_unseen_page": 114128,
+  "bank": [],
+  "scores": {},
+  "nopf": "gap_pr_kron20__o0__nopf",
+  "reference": "gap_pr_kron20__o0__fast",
+  "period_ticks": 250,
+  "same_load_values_as_nopf": null,
+  "profile_loads": 1602290,
+  "profile_end_tick": 6510901250,
+  "test_start_tick": 7545830500,
+  "finish_tick": 13125336500,
+  "s6_l2_data_fills": 1350635,
+  "residual_loads": 1019540,
+  "residual_with_in_window_timing": 1019540,
+  "status": "no_relation",
+  "parameters": {
+    "only": "gap_",
+    "offset": null,
+    "arm": "fast",
+    "bank": 8,
+    "tap": 4,
+    "lead": 128,
+    "horizon": 4096,
+    "name": "m4_s8"
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "s8_fills": 500375,
+  "prefix_fills": 125063,
+  "fit_fills": 125075,
+  "test_fills": 250212,
+  "embargo_and_tail_fills": 25,
+  "fit_pages": 16377,
+  "test_fills_unseen_page": 120,
+  "bank": [
+    {
+      "relation": {
+        "producer_pc": 4196275,
+        "consumer_pc": 4196272,
+        "depth": 0,
+        "shift": 0,
+        "base": 0,
+        "width": 8,
+        "support": 124999
+      },
+      "named": {
+        "fit_fields": 1000600,
+        "test_fields": 2001696,
+        "fit_positive": 124985,
+        "test_positive": 249989,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          124985,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          0,
+          249989,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 1087424.5741746265,
+          "relation_offset": 2589.7970302960543,
+          "relation_page": 1087440.2208274235,
+          "relation_offset_page": 3241.567023132779,
+          "relation_offset_value_bin": 2587.860929123339
+        }
+      },
+      "lead": {
+        "fit_fields": 1000600,
+        "test_fields": 2001696,
+        "fit_positive": 0,
+        "test_positive": 0,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 2.8861009028517417,
+          "relation_offset": 2.3074611239392813e-05,
+          "relation_page": 0.05571201169163162,
+          "relation_offset_page": 3.0171763115424156e-06,
+          "relation_offset_value_bin": 6.642823810754311e-10
+        }
+      }
+    },
+    {
+      "relation": {
+        "producer_pc": 4196275,
+        "consumer_pc": 4196275,
+        "depth": 0,
+        "shift": 0,
+        "base": 16,
+        "width": 8,
+        "support": 124999
+      },
+      "named": {
+        "fit_fields": 1000600,
+        "test_fields": 2001696,
+        "fit_positive": 124985,
+        "test_positive": 249989,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          124985,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          0,
+          249989,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 1087424.5741746265,
+          "relation_offset": 2589.7970302960543,
+          "relation_page": 1087440.2208274235,
+          "relation_offset_page": 3241.567023132779,
+          "relation_offset_value_bin": 2587.860929123339
+        }
+      },
+      "lead": {
+        "fit_fields": 1000600,
+        "test_fields": 2001696,
+        "fit_positive": 0,
+        "test_positive": 0,
+        "fit_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "test_positive_by_offset": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "bits": {
+          "relation": 2.8861009028517417,
+          "relation_offset": 2.3074611239392813e-05,
+          "relation_page": 0.05571201169163162,
+          "relation_offset_page": 3.0171763115424156e-06,
+          "relation_offset_value_bin": 6.642823810754311e-10
+        }
+      }
+    }
+  ],
+  "scores": {
+    "named": {
+      "fit_fields": 2001200,
+      "test_fields": 4003392,
+      "fit_positive": 249970,
+      "test_positive": 499978,
+      "bits_prior": 0.5432516096133132,
+      "bits_relation": 0.5432516097222687,
+      "bits_relation_offset": 0.0012938013715849232,
+      "bits_relation_page": 0.5432594264201075,
+      "bits_relation_offset_page": 0.0016194102516729708,
+      "bits_relation_offset_value_bin": 0.0012928341412099234
+    },
+    "lead": {
+      "fit_fields": 2001200,
+      "test_fields": 4003392,
+      "fit_positive": 0,
+      "test_positive": 0,
+      "bits_prior": 7.209144311445293e-07,
+      "bits_relation": 1.4418277814671867e-06,
+      "bits_relation_offset": 1.1527530274024035e-11,
+      "bits_relation_page": 2.783240396725158e-08,
+      "bits_relation_offset_page": 1.507309956927733e-12,
+      "bits_relation_offset_value_bin": 3.318597734498301e-16
+    }
+  },
+  "nopf": "micro_list__o0__nopf",
+  "reference": "micro_list__o0__fast",
+  "period_ticks": 250,
+  "same_load_values_as_nopf": null,
+  "profile_loads": 250000,
+  "profile_end_tick": 44285907750,
+  "test_start_tick": 54138675250,
+  "finish_tick": 73843148000,
+  "s6_l2_data_fills": 500375,
+  "residual_loads": 500000,
+  "residual_with_in_window_timing": 499999,
+  "status": "ok",
+  "parameters": {
+    "only": "micro_",
+    "offset": null,
+    "arm": "fast",
+    "bank": 8,
+    "tap": 4,
+    "lead": 128,
+    "horizon": 4096,
+    "name": "m4_s8_micro"
+  }
+}

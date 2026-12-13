@@ -114,9 +114,9 @@ def make_prefetcher(kind):
     raise ValueError(f"unknown prefetcher {kind!r}")
 
 
-def make_cache(level, prefetcher=NULL):
+def make_cache(level, prefetcher=NULL, cache_type=Cache):
     size, assoc, tag, data, response, mshrs, targets = CACHES[level]
-    cache = Cache(
+    cache = cache_type(
         size=size,
         assoc=assoc,
         tag_latency=tag,
@@ -134,6 +134,9 @@ class ThreeLevelHierarchy(AbstractClassicCacheHierarchy):
 
     def __init__(self, arm):
         super().__init__()
+        if arm.startswith("m9_"):
+            from m9_config import parameters
+            ARMS[arm] = {"l1d": "stride", "l2": "spp", "m9": parameters(arm)}
         if arm not in ARMS:
             raise ValueError(f"unknown arm {arm!r}; choose from {list(ARMS)}")
         choice = ARMS[arm]
@@ -145,9 +148,15 @@ class ThreeLevelHierarchy(AbstractClassicCacheHierarchy):
         # The caches exist from construction so that a capture object can
         # refer to them before the board wires them up.
         self.l1i = make_cache("l1i")
-        self.l1d = make_cache("l1d", make_prefetcher(choice["l1d"]))
-        self.l2 = make_cache("l2", make_prefetcher(choice["l2"]))
-        self.l3 = make_cache("l3")
+        if "m9" in choice:
+            from m5.objects import NpM9Cache, NpM9Spp, NpM9Stride
+            self.l1d = make_cache("l1d", NpM9Stride(), NpM9Cache)
+            self.l2 = make_cache("l2", NpM9Spp(), NpM9Cache)
+            self.l3 = make_cache("l3", NULL, NpM9Cache)
+        else:
+            self.l1d = make_cache("l1d", make_prefetcher(choice["l1d"]))
+            self.l2 = make_cache("l2", make_prefetcher(choice["l2"]))
+            self.l3 = make_cache("l3")
         self.l2bus = L2XBar()
         self.l3bus = L2XBar()
 

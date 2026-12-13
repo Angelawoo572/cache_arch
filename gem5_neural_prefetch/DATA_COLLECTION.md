@@ -2,12 +2,12 @@
 
 This file says what the gem5 capture records, when each field becomes visible to hardware, and how the capture is validated. The [design memo](README.md) explains why each stream exists.
 
-The capture is [`sim/np_ext/np_capture.cc`](sim/np_ext/np_capture.cc). It records S1 to S4, S6 and S8 with probe listeners only and changes no gem5 source file. S5, S7, S9 and S10 are specified here and not recorded yet. The captures taken with it, their validation and what they show are in the [measurement findings](measurement/FINDINGS.md).
+The capture is [`sim/np_ext/np_capture.cc`](sim/np_ext/np_capture.cc). It records S1 to S4, S6 and S8 with probe listeners only and changes no gem5 source file. The Stage 1 capture omits S5, S7, S9 and S10. The [M9 extension](measurement/m9/hardware.md) records S7 and S10 in m5out for the new arms. S5 and S9 are still proposals. The captures taken with it, their validation and what they show are in the [measurement findings](measurement/FINDINGS.md).
 
 ## Conventions
 
 - **Time.** gem5 ticks. The manifest stores the core clock period in ticks. Cycles are ticks divided by that period.
-- **Region.** Each run restores a checkpoint, warms up for a fixed number of committed instructions, then measures a fixed number. Windows are chosen before any result is seen. The capture object counts committed instructions itself and opens and closes the window on exact instruction boundaries, so every arm records the same instructions whatever its timing. gem5's own statistics are reset and dumped at the nearest cycle boundaries, which can differ by a few instructions.
+- **Region.** Each run restores a checkpoint, warms up for a fixed number of committed instructions, then measures a fixed number. Windows are chosen before any result is seen. The capture object counts committed instructions itself and opens and closes the window on exact instruction boundaries, so every arm records the same instructions whatever its timing. gem5's own statistics are reset and dumped at the nearest cycle boundaries, with an additional 2,000 instructions of end slack in run.py. Use capture ticks for fixed-work IPC and report the native statistics denominator separately.
 - **Arms.** `nopf` disables every prefetcher. `fast` enables an L1D stride prefetcher and an L2 signature-path prefetcher. `stride`, `bop` and `ampm` are other conventional configurations, listed in the [simulator README](sim/README.md). `oracle` and `learned` come in later stages. All arms use the same binary, input, checkpoint and region, on one thread.
 - **Keys.** `uop` is the zero-based index of a committed micro-op in the measured region. `ld` is the zero-based index among committed loads, which is the row index of S2. Both are the same in every arm. `seq` is gem5's dynamic sequence number. It also counts squashed micro-ops, so it is valid inside one arm only.
 - **Addresses.** Byte addresses, virtual and physical. A line is `address >> 6`.

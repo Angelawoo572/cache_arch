@@ -1,8 +1,10 @@
 # Can a tiny learned predictor plan the dependent accesses that conventional prefetchers miss?
 
-**Research design memo, 22 November 2026. Updated on 23 November with the first gem5 measurements.** It reviews what the ChampSim studies measured, proposes the gem5 study that follows, and fixes what has to be measured before a model is chosen. Bring-up and the measurement study (Stages 0 and 1 of section 7) have since been run on GAP in gem5 26.0. Their results are in the [measurement findings](measurement/FINDINGS.md), and every place where they change this design is marked **Measured**. Nothing here claims novelty or speedup: no prefetcher of ours has run yet.
+**Research design memo, 22 November 2026. Updated on 23 November with the first gem5 measurements.** It reviews what the ChampSim studies measured, proposes the gem5 study that follows, and fixes what has to be measured before a model is chosen. Bring-up and the measurement study (Stages 0 and 1 of section 7) have since been run on GAP in gem5 26.0. Their results are in the [measurement findings](measurement/FINDINGS.md), and every place where they change this design is marked **Measured**. This historical memo describes Stages 0 and 1. For subsequent hardware and experiments see the M9 section linked below.
 
 [Measurement findings](measurement/FINDINGS.md) · [Exact data-collection specification](DATA_COLLECTION.md) · [How to build and run](sim/README.md) · [Prompt for the next step](NEXT_STEP_PROMPT.md) · [Earlier shared-LLC study](../llc_hybrid_prefetch/README.md) · [LLC LSTM study](https://github.com/Angelawoo572/cache_arch/blob/cb69439/llc_lstm_research/README.md)
+
+**M9 implementation checkpoint.** [Workload evidence, model comparison and validation plan](measurement/m9/README.md). The table engine runs in gem5 on Sacramento. The measurements quoted in the original memo below remain Stage 1 results.
 
 ## Short answers
 

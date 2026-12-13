@@ -21,7 +21,7 @@ cd /home/qianruw/cache/gem5_neural_prefetch
 bash sim/build_gem5.sh 12          # jobs; runs at the lowest CPU priority
 ```
 
-The script builds `build/X86/gem5.opt` with `EXTRAS=sim/np_ext`, which adds two objects:
+The script builds `build/X86/gem5.opt` with `EXTRAS=sim/np_ext`, which includes the following Stage 1 objects. [M9](../measurement/m9/README.md) additionally registers NpM9 and cache, Stride and SPP adapters. Its [run matrix](../measurement/m9/sweep.md) uses separate paths for validated-build comparisons.
 
 - `NpCapture`, the capture. It only listens to probes.
 - `NpSignaturePathPrefetcherV2`, gem5's signature-path prefetcher with a bound of 1,024 steps on one lookahead walk. In gem5 26.0 a walk does not end when its confidence stops falling: the simulator stops advancing and its memory grows without bound. A walk that ends on its own within the bound is unchanged. The statistic `lookaheadsStopped` counts the walks the bound ended.

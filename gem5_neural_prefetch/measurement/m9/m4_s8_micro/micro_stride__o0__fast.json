@@ -1,0 +1,33 @@
+{
+  "s8_fills": 499999,
+  "prefix_fills": 125000,
+  "fit_fills": 124844,
+  "test_fills": 249849,
+  "embargo_and_tail_fills": 306,
+  "fit_pages": 1951,
+  "test_fills_unseen_page": 249849,
+  "bank": [],
+  "scores": {},
+  "nopf": "micro_stride__o0__nopf",
+  "reference": "micro_stride__o0__fast",
+  "period_ticks": 250,
+  "same_load_values_as_nopf": null,
+  "profile_loads": 125000,
+  "profile_end_tick": 39580773250,
+  "test_start_tick": 40456769250,
+  "finish_tick": 42209461750,
+  "s6_l2_data_fills": 499999,
+  "residual_loads": 499983,
+  "residual_with_in_window_timing": 499967,
+  "status": "no_relation",
+  "parameters": {
+    "only": "micro_",
+    "offset": null,
+    "arm": "fast",
+    "bank": 8,
+    "tap": 4,
+    "lead": 128,
+    "horizon": 4096,
+    "name": "m4_s8_micro"
+  }
+}
