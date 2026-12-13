@@ -4,7 +4,7 @@
 
 [模型和硬件调研补篇](architecture_review_zh.md)比较计算、状态读写、输出编码和动态触发成本，作为后续讨论的依据。
 
-[CSR 和 stride 闭环检查](smoke_pcid/README.md) · [PC、历史、语义、动态值与依赖边探针](context.md) · [批量验证和汇总](sweep.md#长批次的增量检查)
+[CSR 和 stride 闭环检查](smoke_pcid/README.md) · [PC、历史、语义、动态值与依赖边探针](context.md) · [相同目标的输出表达上限](frontier.md) · [批量验证和汇总](sweep.md#长批次的增量检查)
 
 ## 先看什么
 
