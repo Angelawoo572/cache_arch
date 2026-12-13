@@ -4,7 +4,7 @@ All paths in the [data registry](data_registry.csv) are relative to the local ca
 
 ## Workspace verification
 
-All 104 label indexes and 47 full-path captures passed their local checks. At the last confirmed Sacramento connection on November 20, file-level validation had returned for 13 original and two external full-path captures. The remaining site comparisons were pending when the connection closed. The [original replica table](capture/replicas.csv) and [external replica table](capture/external_replicas.csv) identify the validated runs. The [workspace checker](workspace.py) also compares each index's event columns, aligned outcomes, rank postings, retired work and source lengths. A registered path alone does not verify a second copy.
+All 104 label indexes and 47 full-path captures passed their local checks. At the last confirmed Sacramento connection on November 20, file-level validation had returned for 28 original and six external full-path captures. The remaining site comparisons were pending when the connection closed. The [original replica table](capture/replicas.csv) and [external replica table](capture/external_replicas.csv) identify the validated runs. The [workspace checker](workspace.py) also compares each index's event columns, aligned outcomes, rank postings, retired work and source lengths. A registered path alone does not verify a second copy.
 
 | Question | Open | What one row means |
 |---|---|---|
