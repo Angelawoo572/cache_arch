@@ -55,12 +55,15 @@ struct State {
         if(!n || n&(n-1) || s>10 || !q) throw std::runtime_error("bad state configuration");
     }
     Entry &slot(U pc) {return table[(pc^(pc>>5)^(pc>>11))&(table.size()-1)];}
-    Features query(const Header &h,const Signal &s,U t,U occ) {
+    struct Ignore { void operator()(const Entry &) const {} };
+    template<class Publish=Ignore>
+    Features query(const Header &h,const Signal &s,U t,U occ,Publish publish={}) {
         while (!queue.empty() && queue.front().ready<t) {
             auto &u=queue.front();
             auto &e=slot(u.data.pc);
             collisions+=e.used && e.pc!=u.data.pc;
             e.add(u.data,u.stamp,shift);
+            publish(e);
             queue.pop_front();
         }
         Features x{};

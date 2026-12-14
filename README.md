@@ -2,9 +2,9 @@
 
 ## Dependent-access prefetching in gem5
 
-[Start here](gem5_neural_prefetch/README.md) · [Simulator](gem5_neural_prefetch/sim/np_ext/) · [Indicator training](gem5_neural_prefetch/analysis/indicator_train.py) · [Results and figures](gem5_neural_prefetch/measurement/indicator/README.md)
+[Start here](gem5_neural_prefetch/README.md) · [Simulator](gem5_neural_prefetch/sim/np_ext/) · [Indicator training](gem5_neural_prefetch/analysis/neural_train.py) · [Results and figures](gem5_neural_prefetch/measurement/neural/README.md)
 
-The simulator runs a bounded traversal engine alongside Stride and SPP. A separate replay tests when to start extra work. The current indicator uses a decision tree. The neural indicator is the next experiment.
+The simulator runs a bounded traversal engine alongside Stride and SPP. A separate replay tests when to start extra work. The neural indicator study compares decision trees, a scalar MLP and incremental causal convolutions at three history lengths. It reports timely coverage, transfer and hardware tradeoffs on recorded gem5 traffic.
 
 ## LLC prefetcher study
 

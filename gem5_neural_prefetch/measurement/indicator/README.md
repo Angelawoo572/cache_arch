@@ -1,5 +1,7 @@
 # When should we start a supplemental prefetch?
 
+[Follow-up with the neural indicator and five-seed comparisons](../neural/README.md)
+
 **Decision-tree baseline.** The current experiment tests a small score and lets the trigger determine the initial width. The strongest early-phase control predicts whether the linked consumer will have a gap within 1,024 cycles. It requests one slot at consumer commit, one at producer return and four on a typed fill. On later windows, the same fixed address rules reach **10.65% of Fast gaps** with this gate and **9.39%** without it. The gate saves **34.57% of reservations**. Almost all of the net gain comes from PageRank. The experiment exposes a much larger problem at commit, where the gate can find opportunities but our current rule rarely predicts the right line.
 
 [Eight figures in PDF](Indicator.pdf) · [Protocol and reproduction](methods.md) · [Labels](labels.md) · [Timing](timing.md) · [Time bins](bins.md) · [Issue rules](replay.md) · [Matched outcomes](same_paired.csv) · [Workloads](same_paired_windows.csv) · [Hardware](hardware.csv)
