@@ -2,7 +2,7 @@
 
 This file says what the gem5 capture records, when each field becomes visible to hardware, and how the capture is validated. The [design memo](README.md) explains why each stream exists.
 
-The capture is [`sim/np_ext/np_capture.cc`](sim/np_ext/np_capture.cc). It records S1 to S4, S6 and S8 with probe listeners only and changes no gem5 source file. The Stage 1 capture omits S5, S7, S9 and S10. The [M9 extension](measurement/m9/hardware.md) records S7 and S10 in m5out for the new arms. S5 and S9 are still proposals. The captures taken with it, their validation and what they show are in the [measurement findings](measurement/FINDINGS.md).
+The capture is [`sim/np_ext/np_capture.cc`](sim/np_ext/np_capture.cc). It records S1 to S4, S6 and S8 with probe listeners only and changes no gem5 source file. The Stage 1 capture omits S5, S7, S9 and S10. The [M9 extension](measurement/traversal/hardware.md) records S7 and S10 in m5out for the new arms. S5 and S9 are still proposals. The captures taken with it, their validation and what they show are in the [measurement findings](measurement/FINDINGS.md).
 
 ## Conventions
 

@@ -1,7 +1,7 @@
 /*
  * Commit-ordered differential matching for M9. No future outcomes, offline
  * slices, cache residency, or conventional candidates are predictor inputs.
- * See measurement/m9/detector.md for the sampling and port assumptions.
+ * See measurement/traversal/detector.md for the sampling and port assumptions.
  */
 #ifndef NP_EXT_M9_DETECTOR_HH
 #define NP_EXT_M9_DETECTOR_HH

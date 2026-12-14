@@ -1,12 +1,10 @@
 # cache_arch
 
-## gem5 study of dependent-access prefetching
+## Dependent-access prefetching in gem5
 
-**M9 completed on Sacramento.** [Measured IPC, coverage, traffic and hardware cost](gem5_neural_prefetch/measurement/m9/results/README.md) · [ML design discussion](gem5_neural_prefetch/measurement/m9/ML_DISCUSSION.md) · [Model comparison](gem5_neural_prefetch/measurement/m9/architecture_review.md)
+[Start here](gem5_neural_prefetch/README.md) · [Simulator](gem5_neural_prefetch/sim/np_ext/) · [Indicator training](gem5_neural_prefetch/analysis/indicator_train.py) · [Results and figures](gem5_neural_prefetch/measurement/indicator/README.md)
 
-This branch holds the gem5 study of a small slow path that plans dependent accesses beside conventional prefetchers: a design memo, a validated capture built on gem5 26.0, and a first measurement study on GAP. The measurements say what stride and signature-path prefetching leave, what names those addresses, and how early they can be known. The [M9 study](gem5_neural_prefetch/measurement/m9/README.md) adds a cycle-scheduled relation detector, early starts, a bounded traversal unit and a shared issue budget. The design discussion separates closed-loop measurements from offline estimates.
-
-[Measurement findings](gem5_neural_prefetch/measurement/FINDINGS.md) · [Design memo](gem5_neural_prefetch/README.md) · [Data-collection specification](gem5_neural_prefetch/DATA_COLLECTION.md) · [How to build and run](gem5_neural_prefetch/sim/README.md) · [Prompt for the next step](gem5_neural_prefetch/NEXT_STEP_PROMPT.md)
+The simulator runs a bounded traversal engine alongside Stride and SPP. A separate replay tests when to start extra work. The current indicator uses a decision tree. The neural indicator is the next experiment.
 
 ## LLC prefetcher study
 
