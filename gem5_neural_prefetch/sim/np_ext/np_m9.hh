@@ -37,6 +37,9 @@ class NpM9Cache : public Cache {
 namespace prefetch {
 class NpM9Stride : public Stride {
   public:
+    uint64_t activeSeq=0;
+    void calculatePrefetch(const PrefetchInfo &, std::vector<AddrPriority> &,
+                           const CacheAccessor &) override;
     explicit NpM9Stride(const NpM9StrideParams &p) : Stride(p) {}
     NpM9 *owner=nullptr;
     PacketPtr getPacket() override;
@@ -106,6 +109,9 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     void issue(unsigned level,const Track &);
     void report();
   public:
+    const bool traceStride;
+    o3::NpStream decisions;
+    bool tracingStride() const { return traceStride && roi && record; }
     explicit NpM9(const NpM9Params &p);
     void regProbeListeners() override;
     void access(int level,unsigned stage,const CacheAccessProbeArg &arg);

@@ -4,6 +4,8 @@
 
 [Measurement findings](measurement/FINDINGS.md) · [Exact data-collection specification](DATA_COLLECTION.md) · [How to build and run](sim/README.md) · [Prompt for the next step](NEXT_STEP_PROMPT.md) · [Earlier shared-LLC study](../llc_hybrid_prefetch/README.md) · [LLC LSTM study](https://github.com/Angelawoo572/cache_arch/blob/cb69439/llc_lstm_research/README.md)
 
+**M10 advance warning, 14 December 2026.** [Results and four figures](measurement/m10/README.md) · [Protocol](measurement/m10/methods.md). First breaks after confident Stride matches accounted for 2.00% of remaining Fast stall weight. A broader commit-time warning had more reach, with substantial drift in the activation rate across workloads. These findings are from offline probes on new gem5 captures.
+
 **M9 sweep completed on 14 December 2026.** [Closed-loop results](measurement/m9/results/README.md) · [ML design discussion](measurement/m9/ML_DISCUSSION.md) · [Model and hardware comparison](measurement/m9/architecture_review.md). Sacramento completed 1,152 runs and 140 validation groups. The preselected table design gained 34.45% IPC over matched Stride + SPP. The best fixed setting in this sample gained 38.71% at an 8.96% increase in DRAM bytes. The memo below preserves the earlier Stage 1 decisions.
 
 ## Short answers

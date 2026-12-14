@@ -36,6 +36,7 @@ class NpM9(ProbeListenerObject):
     out_dir = Param.String("M9 files under m5out")
     start_inst = Param.Counter("Committed warmup")
     measure_insts = Param.Counter("Fixed work")
+    trace_stride = Param.Bool(False, "Record native Stride decisions before queue filtering")
     record_events = Param.Bool("Write S7 and S10")
     starts = Param.Unsigned("1 step, 2 line, 4 fill, 8 value return")
     distance = Param.Unsigned("Same-PC instances")

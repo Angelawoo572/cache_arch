@@ -70,9 +70,39 @@ NpM9Cache::field(Addr pa,unsigned bytes,uint64_t &value) const
 }
 
 namespace prefetch {
+// Snapshot both sides of the native calculation. findEntry does not touch
+// replacement state. Training and address generation remain in gem5.
+void
+NpM9Stride::calculatePrefetch(const PrefetchInfo &pfi,
+    std::vector<AddrPriority> &out, const CacheAccessor &cache)
+{
+    if (!owner || !owner->tracingStride() || !pfi.hasPC()) {
+        Stride::calculatePrefetch(pfi,out,cache);
+        return;
+    }
+    const int ctx=useRequestorId ? pfi.getRequestorId() : 0;
+    const StrideEntry::KeyType key{pfi.getPC(),pfi.isSecure()};
+    auto t=pcTables.find(ctx);
+    const auto *before=t==pcTables.end() ? nullptr : t->second->findEntry(key);
+    const Addr addr=useCachelineAddr ? blockAddress(pfi.getAddr()) : pfi.getAddr();
+    const Addr last=before ? before->lastAddr : 0;
+    const uint64_t step=before ? uint64_t(before->stride) : 0;
+    const uint64_t conf=before ? uint64_t(before->confidence) : 0;
+    const uint64_t flags=(before ? 1u : 0u) | (pfi.isWrite() ? 2u : 0u)
+        | ((before && before->confidence.calcSaturation()>=threshConf) ? 4u : 0u)
+        | (useCachelineAddr ? 8u : 0u);
+    const auto n=out.size();
+    Stride::calculatePrefetch(pfi,out,cache);
+    const auto *after=pcTables.at(ctx)->findEntry(key);
+    owner->decisions.append({curTick(),activeSeq,pfi.getPC(),addr,last,step,conf,
+        flags,uint64_t(after->stride),uint64_t(after->confidence),
+        out.size()-n,out.size()==n ? 0 : out[n].first,uint64_t(ctx)});
+}
+
 void
 NpM9Stride::notify(const CacheAccessProbeArg &arg,const PrefetchInfo &pfi)
 {
+    activeSeq=sequence(arg.pkt);
     Stride::notify(arg,pfi);
     if (!owner) return;
     std::set<Addr> lines;
@@ -132,7 +162,7 @@ NpM9::NpM9(const NpM9Params &p)
       dir(p.out_dir),warm(p.start_inst),measure(p.measure_insts),
       record(p.record_events),meter(p.budget),
       engine({p.starts,p.distance,p.depth,p.width,p.budget},*this),
-      work([this]{engine.tick(cycle());}, name()+".tick")
+      work([this]{engine.tick(cycle());}, name()+".tick"),traceStride(p.trace_stride)
 {
     fatal_if(FullSystem || !stride || !spp || l2->getBlockSize()!=64 ||
              !measure, "NpM9 requires the fixed x86 SE hierarchy and ROI");
@@ -503,6 +533,7 @@ NpM9::begin()
     creditConflicts=0;
     engine.stats={};
     if (record) {
+        if (traceStride) decisions.open(dir,"stride",13);
         s7.open(dir,"s7",6);
         s10.open(dir,"s10",2);
     }
@@ -533,6 +564,7 @@ NpM9::end()
         emit({r.id,r.seq,r.pa,r.rel,16},8,3);
     });
     roi=false; done=true;
+    if (traceStride && record) decisions.close();
     s7.close(); s10.close();
     report();
 }

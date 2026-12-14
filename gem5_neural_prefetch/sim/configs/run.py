@@ -35,6 +35,7 @@ parser.add_argument(
     action="store_true",
     help="skip the architectural streams S1 to S3; they are equal in every arm",
 )
+parser.add_argument("--trace-stride", action="store_true")
 parser.add_argument("--stdout", type=Path, default=None)
 args = parser.parse_args()
 
@@ -50,6 +51,7 @@ board.set_se_binary_workload(
 if args.arm.startswith("m9_"):
     from m5.objects import NpM9
     cpu.m9 = NpM9(
+        trace_stride=args.trace_stride,
         manager=cpu, l1d=hierarchy.l1d, l2=hierarchy.l2, l3=hierarchy.l3,
         out_dir=str(m5.options.outdir), record_events=args.capture is not None,
         start_inst=args.warmup, measure_insts=args.measure,
