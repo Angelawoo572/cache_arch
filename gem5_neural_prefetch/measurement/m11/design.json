@@ -1,0 +1,12 @@
+{
+    "horizon": 1024,
+    "distances": [8, 16, 32, 64],
+    "page_entries": [0, 1, 4, 8, 16, 32],
+    "decision_cycles": [0, 4, 8, 16, 32, 64, 128],
+    "service_cycles": [64, 128, 256],
+    "translation_cycles": [3, 33],
+    "outputs": [1, 2, 4, 8, 16],
+    "intervals": [1, 4, 8, 16, 32],
+    "activation_periods": [1, 5, 10, 20, 50],
+    "reference": {"pages": 4, "relative": 64, "decision": 16, "service": 128, "translation": 3, "outputs": 4, "interval": 4, "activation": 10, "queue": 32}
+}

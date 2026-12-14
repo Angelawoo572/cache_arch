@@ -1,0 +1,55 @@
+profile,component,entries,bits_each,bits,packed_bytes,assumption
+cap_all_AB,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+cap_all_AB,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+cap_all_AB,Producer stream state,32,281,8992,1124.0,M9 stream state and latest 64-bit value
+cap_all_AB,Recent pages,4,53,212,26.5,"virtual page, valid"
+cap_all_AB,Page pointer,1,2,2,0.25,circular insertion position
+cap_all_AB,Pending outputs,32,402,12864,1608.0,one M9 task per output through handoff
+cap_all_AB,Fill snapshots,8,538,4304,538.0,"line, physical tag, valid, one copy per outstanding field query"
+cap_all_AB,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+cap_all_AB,total,,,55989,6999,"No weights, neural activations, SRAM rounding, or ports"
+compact_1,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+compact_1,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+compact_1,Producer tags,32,86,2752,344.0,"PC, PPN, width, valid"
+compact_1,Recent pages,0,53,0,0.0,"virtual page, valid"
+compact_1,Page pointer,1,0,0,0.0,circular insertion position
+compact_1,Pending outputs,8,402,3216,402.0,one M9 task per output through handoff
+compact_1,Fill snapshots,8,538,4304,538.0,"line, physical tag, valid, one copy per outstanding field query"
+compact_1,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+compact_1,total,,,39887,4986,"No weights, neural activations, SRAM rounding, or ports"
+compact_2,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+compact_2,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+compact_2,Producer tags,32,86,2752,344.0,"PC, PPN, width, valid"
+compact_2,Recent pages,0,53,0,0.0,"virtual page, valid"
+compact_2,Page pointer,1,0,0,0.0,circular insertion position
+compact_2,Pending outputs,8,402,3216,402.0,one M9 task per output through handoff
+compact_2,Fill snapshots,8,538,4304,538.0,"line, physical tag, valid, one copy per outstanding field query"
+compact_2,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+compact_2,total,,,39887,4986,"No weights, neural activations, SRAM rounding, or ports"
+compact_4,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+compact_4,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+compact_4,Producer tags,32,86,2752,344.0,"PC, PPN, width, valid"
+compact_4,Recent pages,0,53,0,0.0,"virtual page, valid"
+compact_4,Page pointer,1,0,0,0.0,circular insertion position
+compact_4,Pending outputs,8,402,3216,402.0,one M9 task per output through handoff
+compact_4,Fill snapshots,8,538,4304,538.0,"line, physical tag, valid, one copy per outstanding field query"
+compact_4,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+compact_4,total,,,39887,4986,"No weights, neural activations, SRAM rounding, or ports"
+compact_8,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+compact_8,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+compact_8,Producer tags,32,86,2752,344.0,"PC, PPN, width, valid"
+compact_8,Recent pages,0,53,0,0.0,"virtual page, valid"
+compact_8,Page pointer,1,0,0,0.0,circular insertion position
+compact_8,Pending outputs,8,402,3216,402.0,one M9 task per output through handoff
+compact_8,Fill snapshots,9,538,4842,605.25,"line, physical tag, valid, one copy per outstanding field query"
+compact_8,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+compact_8,total,,,40425,5054,"No weights, neural activations, SRAM rounding, or ports"
+compact_16,M9 detector,1,15520,15520,1940.0,"ring, contexts, relations, control"
+compact_16,Observation pipeline,69,195,13455,1681.875,"PC, VA, value, width, valid. 65 waiting and 4 in flight"
+compact_16,Producer tags,32,86,2752,344.0,"PC, PPN, width, valid"
+compact_16,Recent pages,0,53,0,0.0,"virtual page, valid"
+compact_16,Page pointer,1,0,0,0.0,circular insertion position
+compact_16,Pending outputs,8,402,3216,402.0,one M9 task per output through handoff
+compact_16,Fill snapshots,11,538,5918,739.75,"line, physical tag, valid, one copy per outstanding field query"
+compact_16,Control allowance,1,640,640,80.0,M9 control proxy for rates and queues
+compact_16,total,,,41501,5188,"No weights, neural activations, SRAM rounding, or ports"
