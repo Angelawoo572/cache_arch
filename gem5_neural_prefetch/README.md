@@ -2,9 +2,9 @@
 
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
-[Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+[Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
 
-**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The next address comparison can reuse its exact event admissions and handoff cycles on Sacramento.
+**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The commit address experiment reused its exact event admissions and handoff cycles. A small learned ranker and a frequency list recover similar numbers of loads. Both benefit from avoiding recent proposals.
 
 ## What runs today?
 
@@ -15,8 +15,9 @@ Stride and SPP keep running. A supplemental engine can predict a nearby line at 
 | Which addresses can arrive in time? | [Candidate generation](analysis/trigger_events.cc), [deadline scoring](analysis/trigger_score.cc) | [Three trigger points](measurement/triggers/README.md) |
 | Which launches are worth the slots? | [Online state](analysis/indicator_state.cc), [labels](analysis/indicator_labels.cc), [tree training](analysis/indicator_train.py), [integer inference](analysis/indicator_infer.cc), [replay](analysis/indicator_replay.cc) | [Matched gains and losses](measurement/indicator/same_paired.csv) |
 | Does the indicator need ordered history? | [Network](analysis/neural_model.py), [training](analysis/neural_train.py), [incremental inference](analysis/neural_infer.cc), [issuer](analysis/neural_issuer.cc) | [Five-seed comparison](measurement/neural/README.md), [hardware](measurement/neural/stream_cost.md) |
+| Which line should a commit predict? | [Causal inputs](analysis/address_history.cc), [labels](analysis/address_targets.cc), [training](analysis/address_model.py), [inference](analysis/address_infer.py) | [Address comparisons](measurement/address/README.md), [timing and costs](measurement/address/methods.md) |
 
-Only the table-based engine has run in closed-loop gem5. The tree, MLP and causal TCN run on recorded events with frozen integer weights and bounded online state. Learned address generation and end-to-end IPC evaluation remain open.
+Only the table-based engine has run in closed-loop gem5. The tree, MLP and causal TCN run on recorded events with frozen integer weights and bounded online state. Learned commit addresses have been tested on the same traces. Learned relation selection and end-to-end IPC evaluation remain open.
 
 ## See the results on either machine
 
@@ -24,6 +25,8 @@ From `cache/gem5_neural_prefetch`, use Python 3 with the checked-in tables. Thes
 
 ```sh
 python3 analysis/frozen_indicator.py
+python3 analysis/address_report.py
+python3 analysis/address_report.py --no-pr
 python3 analysis/flat_report.py --frozen
 python3 analysis/flat_report.py
 python3 analysis/neural_report.py
@@ -45,6 +48,6 @@ For the simulator and training runs on Sacramento, see [build and capture](sim/R
 
 ## Next question
 
-Outside PageRank, fixed address rules reach 2.33% of the later gaps with the frozen indicator. With the same slots, ideal line choice reaches 22.68%. How much of that difference can a causal address predictor recover?
+Outside PageRank, changing only the commit address increases whole-gap reach from 2.33% to 3.72%. Can producer returns and conventional fills recover more of the remaining gaps with a small relation or field selector?
 
 [Initial measurements](measurement/FINDINGS.md) · [Design memo](DESIGN.md) · [Trace schema](DATA_COLLECTION.md) · [Hardware accounting](measurement/indicator/hardware.csv)
