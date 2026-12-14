@@ -1,100 +1,149 @@
-# 从 M9 的剩余访问决定下一步学什么
+# What should a learned prefetcher predict after M9?
 
-**讨论稿，尚未选定或训练网络。** 先读[固定配置的闭环结果与逐窗图](paired/README.md)、[每次填充可产生几个独立地址](slots.md)和[硬件账](hardware.md)。下文的残余、时间和触发率均以 D64、H2、W4、B2 联合启动配置为例。单轴参数扫描和多参数交互应单独检验，不能把这个固定点视为最佳设置。
+**Design discussion · 14 December 2026**
 
-**我建议先验证两个可独立失败的假设。** 在已经拿到索引行时，是否能用很小的状态辨别哪些字段将构成下一批有用地址？在拿到行之前，能否借过去的地址、指令角色和跨 PC 边更早定位下一批根，或直接生成少量目标？前者的多目标机会主要来自 PR。后者更可能帮助部分 BFS、BC、CC 和 SSSP 窗口。两个假设都要允许不发，允许简单计数器胜出。
+[Closed-loop M9 results](results/README.md) · [Architecture and hardware comparison](architecture_review.md) · [Workload evidence](evidence.md) · [Collection specification](../../DATA_COLLECTION.md)
 
-## 1　现在有什么数据
+**My recommendation is to test a bounded, multi-address plan alongside a small independent direct-address predictor.** Start with separate experiments. Use the same issue cap, data visibility rules and timing model for both. Keep exact addresses, values and transformations in integer hardware. Give the learned component the choices that remain uncertain, such as when to start, which returned fields to follow, and when to stop.
 
-[工作负载](evidence.md)包含五种 GAP 算法、kron20 和 urand20 两类图。每图有 2²⁰ 个顶点，平均度 16。八种程序与图组合各有两个位置，每窗预热 5M 并测量 20M 条已提交指令，共 320M 条工作量、92,796,399 条已提交 load。另有 list、tree、hash、CSR 四个结构微基准，stride 是额外负对照。两个位置代表阶段变化，不等于两个独立样本。单核 x86 O3，4 GHz，L1D 48 KiB，L2 512 KiB，L3 2 MiB，DDR4，SE 模式。
+The measurements below come from gem5 with the table engine or from offline probes on its traces. No neural architecture has been selected, trained or deployed. The first decision for discussion is whether to prioritize better timing on known relations or recovery of missing independent address sources.
 
-| [采集流](../../DATA_COLLECTION.md) | 能回答的问题 | 不能直接当作在线特征的部分 |
+## 1. What the experiments tell us
+
+The [full sweep](results/report/grouped.csv) compared 56 configurations on each of 16 GAP windows and four structural microbenchmarks. A stepped root, same-line fields and conventional L2 prefetch fills can start the bounded traversal unit (BTU). Stride and SPP run independently. All three issuers share a cap of two cache deliveries per aligned 16 cycles in the comparisons below.
+
+| Fixed configuration | GAP IPC change vs Fast | DRAM bytes | Net timely first uses |
+|---|---:|---:|---:|
+| Stepped root, one link, D32 | +29.74% | +2.75% | +5,842,944 |
+| All early starts, D64 H2 W4, preselected | +34.45% | +10.15% | +6,855,047 |
+| All early starts, D32 H2 W4, selected on these windows | +38.71% | +8.96% | +6,527,623 |
+
+**Timely coverage alone would select the wrong distance.** Going from D64 to D32 trades 1,831,995 lost timely uses for 1,504,571 new ones. IPC rises 3.16% and DRAM bytes fall 1.08%. D32 produces more late merges but fewer repeat misses. Residual head-of-ROB stall weight falls from 322.15M to 304.27M cycles. A label for “this exact line appears again” misses both its timing and the cost of dispatching it.
+
+**Choosing a fixed configuration for each window has limited headroom on this sample.** Among 28 B2 choices, picking the fastest after observing each entire window buys another 6.33% IPC over D32. Selecting after excluding the target kernel yields 4.53% less IPC and 15.16% more traffic than D32. See the [selection experiment](results/comparisons/reference_summary.csv). Neither test estimates the performance of an event-level learned policy. They make a strong case for measuring transfer and crediting any gains from a simple distance rule separately.
+
+### What remains after D32
+
+The original population is 12,928,522 committed loads with a demand L2 miss in NoPF. D32 leaves 1,774,990 late merges and 2,468,486 repeat misses. The [same-load comparison](results/persistence_summary.csv) holds depth, width and budget fixed across eight distances. It splits these 4,243,476 residuals into three groups.
+
+| Observed outcome across distances | Loads | D32 residual stall weight | What to investigate |
+|---|---:|---:|---|
+| Timely at another distance | 2,737,609 | 48.91% | Time the root using past access intervals and observed service times |
+| Late or missed at every distance | 1,448,628 | 47.79% | Find an earlier root or a missing relation, recover a field, or decline an infeasible traversal |
+| No timely use, some other outcome | 57,239 | 3.30% | Check earlier uses of the same line and how first-use credit was assigned |
+
+The first row is a union over separate executions. An online policy has no access to the winning distance for the current load. Within the second group, 657,160 loads missed outright at all eight distances. These account for 31.82% of D32 residual stall weight. Of that weight, 97.18% is associated with an exact offline value relation originating on another page. A cross-page source can still be unavailable, ambiguous, untranslated or too late.
+
+Across all D32 value-dependent residuals, [91.61% of their pooled stall weight](results/mechanisms.csv) falls on loads where the gap between the earliest same-value return and consumer issue was shorter than the observed consumer service time. This is a retrospective timing diagnostic. The latency of a hypothetical prefetch could differ.
+
+### Why the workloads suggest different experiments
+
+[Kernel breakdown](results/comparisons/residual_by_kernel.csv) · [PC-level sites](results/sites.csv) · [Relation matches](results/relations.csv) · [Window-level traffic and IPC](results/report/per_window.csv)
+
+| Workload | Observation | Falsifiable next step |
 |---|---|---|
-| S1 至 S3，NoPF 的已提交微操作、部分整数源和目的、load/store 数据及地址 | 操作类型、宽度、近端写者、跨 PC 生产者、地址变换 | 全窗切片、未来消费者、整段拟合的关系。缺少完整重命名标签和所有操作数语义 |
-| S4，各臂的已提交 load 时间和物理地址 | 取指、重命名、发射、返回、到达 ROB 队首与提交的先后，服务时间和停顿 | 未来的实际发射、完成、停顿与是否最终提交 |
-| S6，分层 cache 事件 | miss、合并、填充、预取首次使用和相关请求 | 普通 L1D 命中未全部记录。推测事件和已提交 load 的口径不同 |
-| S7，新臂的预取生命周期 | 发射者、物理行、排队、丢弃、填充、使用、未用和窗口边界 | 没有相同物理行事件不能证明计算阶段没产生候选。尚未翻译时只有 VA |
-| S8，完整的 64 B L2 数据响应 | 已经到达的字段、位置、大小、数值形状、用途和时机 | 没到的字段值、当前填充最终会触发哪些消费者。真实读取时还需确认副本可读 |
-| S10 和原生统计 | 在指定采样点的队列和 MSHR 压力、DRAM 读写、DTLB 及控制器计数 | 全窗统计只作评价。没有完整的 S5 错路流、S9 逐次翻译或实际页表流量 |
+| PageRank | The index-to-property edge `0x404438 → 0x40443f` was detected in all four windows. It accounts for over 99% of D32 residual stalls in both later windows. A different distance was timely for targets carrying 53.18% of residual stall weight. | Hold the relation fixed. Compare a historical latency/interval rule, offset histograms and content-dependent field masks. Count distinct targets per returned line. |
+| BFS | Loads that missed at all eight distances carry 70.76% of residual stalls. The detector missed `0x4042b4 → 0x4042be` in three windows. On the first urand window a different leading edge was detected, but D64 lost 2.72% IPC while adding 44.81% traffic. D8 gained 19.69% for 8.75% more traffic. | Test missing producer recovery, bitmap transforms and direct page-relative outputs separately from distance selection. A model that only suppresses waste will leave missing edges unresolved. |
+| Connected components | `0x4047cb → 0x40415d` was absent in both later windows. On the first urand window, W16 at D64 created 286,206 net timely uses while losing 6.35% IPC. DRAM bytes reached 2.835× Fast. | Hold the root fixed and compare a forced stop with a second hop. Add duplicate checks and pressure-based admission before learning to choose more fields. |
+| BC and SSSP | Another distance was timely for targets carrying 80.39% and 73.46% of their respective stall weights. SSSP’s later window concentrates about 86% of stalls on `0x4046d2 → 0x4046fa`. | Measure interarrival and service-time drift, then test whether phase state helps beyond a clipped distance estimate. |
+| Structural controls | CSR gained 46.54% IPC at D32. List was flat. Tree and hash lost 6.80% and 2.79%. All 500,000 list misses persisted at every D. | Test whether an independent precursor is actually visible. Permit an empty output when the next pointer is first revealed too late or the branch is ambiguous. |
 
-各臂按提交 load 的序号对齐，动态 seq 只在本臂内使用。原始分母为 NoPF 中触发 L2 miss 的 12,928,522 条 load。第一层比较是 Fast 与表驱动 M9。学习实验要再做一层比较，使用同预算 Fast + M9 作为强参照。四个 BFS 和 SSSP 首窗跨臂值散列不一致，实际训练要重新采该臂特征，绝不能直接复制另一臂的值。原始捕获保留在 Sacramento，表格无法重建完整事件序列。
+An online relation log reports a key that survived warmup or became confirmed during the window. It does not establish that the entry was resident when any particular trigger occurred. Intersections of physical line histories in [S7](paired/lifecycle.csv) likewise cannot establish why an address was absent before translation.
 
-## 2　现在还剩下什么问题
+## 2. What the hardware can observe
 
-[配对表](paired/report/README.md)显示，等预算 Fast 与联合启动的 GAP IPC 几何均值分别为 0.4060 和 0.5459，IPC 比增加 34.45%，总 DRAM 字节比增加 10.15%。及时首次使用新增 7,017,560，丢失 162,513，净增 6,855,047。联合启动仍有 1,083,745 条晚到、2,867,837 条再次 miss。后一组共 3,951,582 条是研究补充预测的主要对象，也要追踪已及时的需求是否被挤掉。
+[The workload set](evidence.md) includes eight program/graph combinations on kron20 and urand20. Each graph has 2²⁰ vertices and average degree 16. Each combination has two preselected regions. Across the GAP windows there are 320M measured instructions and 92,796,399 committed loads, counted once per region. The simulator uses a single 4 GHz x86 O3 core, classic caches and SE mode. The two phases of a program are related observations.
 
-| 算法和[逐 PC 证据](paired/sites.csv) | 解释和下一项判别 |
-|---|---|
-| PR 的索引到属性访问。四窗均观察到 `0x404438 → 0x40443f`，后窗该边主导剩余停顿 | 要先判定索引行何时可见、其中哪些字段要并行跟随，精确的地址运算可交给整数逻辑。测单字段、顺序扫描、偏移频率与动态字段掩码 |
-| BFS 的队列与位图。三个窗口未见主要关系 `0x4042b4 → 0x4042be`。urand 首窗反而已经检测到首要边，净增 15,431 次及时使用仍损失 2.72% IPC，DRAM 字节增加 44.81% | 将缺边、位图变换、跨页冷启动与发射过多分开。urand 后窗直接输出可表示 115,445 / 116,768 个目标，但这是假设知道该选哪个时刻和偏移的上限 |
-| CC 首窗大量使用第二跳，后窗 `0x4047cb → 0x40415d` 未被在线表确认 | 边存在、边能及时学到、此刻该不该走第二跳是三件事。固定根后对比强制停止和有限继续。测相同字段多次指向已在途行的代价 |
-| BC 后窗有 300,321 次就绪队列满拒绝。SSSP 后窗约 86% 剩余停顿集中在 `0x4046d2 → 0x4046fa` | BC 先看去重、扇出和发射拥塞，SSSP 看变换是否稳定、根提前量是否随阶段改变。二者都应对照按历史服务时间和间隔设距离的规则 |
-| CSR 提升 47.60%，list 持平，tree 和 hash 分别下降 6.78% 和 2.79% | 这些结构区分顺序索引、串行指针、未知分支、散列桶等限制。list 的 499,978 个可命名字段没有一个满足 132 周期提前量。测不到独立根时应允许停发 |
-
-[剩余停顿](paired/report/diagnostics.csv)逐窗等权约 94.05% 含精确值依赖，绝大部分跨 PC。合并全部值依赖停顿后，约 90.41% 的来源返回到消费者发射间隔短于该消费者的实际服务时间。最直接的工程问题是能否更早拿到索引。使用实际时延做诊断并不能证明另一个预取请求必然来不及。[S7](paired/lifecycle.csv)还显示，逐窗等权约 46.3% 的剩余停顿最近的 BTU 同行事件早于 1,024 周期，约 36.3% 没有匹配记录。需要区分预热边界、过期、翻译前拒绝与尚未生成。
-
-## 3　每种信息究竟增加了什么
-
-[固定表探针](context.md)每 16 次已提交 load 随机抽样约一次，测试提交后 4 周期做决策、预测至多两个 ±64 行偏移、未来 1,024 周期内完成且至少提前 128 周期的任务。[结果](paired/context_summary.csv)只衡量同一窗口内的后半段。总计约 1,209 万个符合提前量的触发与目标配对中，仅 182,308 个落在输出半径内。
-
-| 信息 | 当前观察 | 建议追加的对照 |
+| Captured evidence | Valid use | Boundary |
 |---|---|---|
-| PC | 去重命中 13,223 / 2,219,853，约 0.60%。区分生产者身份最直接，但依赖二进制布局 | 比较原 PC、压缩标签、组内重编号、隐藏 PC，最终在重编译和新布局上测试 |
-| 地址历史 | 仅短历史 8,256，加 PC 后 11,721。当前表支持度和偏移空间都受限 | 同 PC delta、相邻访问间隔和重复步长分开。保留少量页槽，单测跨页与冷页 |
-| 指令语义 | 单独使用 8,744，给 PC 和历史再加语义为 12,054。槽位掩码只近似描述操作数角色 | 单独测试 load 宽度、微操作类、地址运算的基址与索引角色。有硬件来源才加入 |
-| 已返回值 | 11 个值一致的窗口中，给 PC、历史和语义加入值域，去重命中从 3,491 降至 3,388。但在[到达字段实验](fields.md)中，13 个可评估窗口有 12 个的留出损失下降 | 分开测粗值域与精确整数转换。字段任务保留零值、未使用和重复值，按同请求数比较 |
-| 数据流和跨 PC 边 | 直接寄存器写者表为 12,040，对照上一 load PC 的 12,054。短历史只含部分直接边，缺少经过算术和内存的长链 | 固定源 PC、槽数和位宽，比较顺序前驱、真实可见写者、在线检测关系与组内置换边。离线完整切片仅作诊断上界 |
+| NoPF S1–S3 committed micro-ops, partial integer inputs and destinations, load/store addresses and values | Derive operation classes, nearby writers and offline dependency slices | A full-window dependency graph, unseen operands and future consumers cannot be online features. Full rename tags are unavailable. |
+| S4 per-arm load timing, physical addresses and sequence numbers | Measure issue, return, ROB-head time and commit. Align committed loads across arms by ordinal. | Sequence numbers are valid only inside one execution. Later completion and eventual commitment are labels at an earlier decision. |
+| S6 cache events and S7 prefetch lifecycle | Track misses, fills, queues, first uses, drops and resolved outcomes | Ordinary L1D hits are filtered. A failed translation may leave no matching physical-line event. |
+| S8 complete 64-byte L2 responses | Study field positions and values after arrival | A physical fill gives no guaranteed producer PC. A hardware read still needs a valid readable copy and a port. |
+| S10 sampled queue/MSHR occupancy and native statistics | Estimate pressure at taps and compare traffic after execution | Use only live signals in the predictor. Whole-window counters and future occupancy are evaluation data. S5 wrong-path and S9 per-translation traces are absent. |
 
-直接输出上限远高于实际有限表的命中，两者触发频率、历史、成熟期、地址空间和分母不同，不能直接相减。[字段实验](fields.md)的留出样本中仅 0.742% 的字段与关系组合满足提前量。即使预测全部放弃也能取得很高分类准确率。需要按唯一动态目标、每千条指令实际请求和未发的正例共同评价。
+Four BFS windows and the first SSSP window have value-hash differences across arms. Their NoPF values are excluded from the direct value probe. Future training should capture features on the reference arm at the actual decision tap. The raw streams stay on Sacramento.
 
-## 4　输出应如何表示
+## 3. Which inputs carry additional information?
 
-[相同目标实验](slots.md)给了一个可推翻的判断。直接路径在任一 load 提交时允许输出 ±64 行或最近 16 次 load 涉及页内的行。另一条路径在 L2 填充时用前缀关系和字段做一次整数变换。对 2,219,722 个剩余目标，要求至少预留 128 周期取数、16 周期处理，字段再付 12 周期。
+The following [direct-output probe](context.md) and [field probes](slots.md) use the **preselected D64 arm** unless otherwise specified. They have different denominators and trigger rules. Repeat the decision-critical comparisons on the new D32 reference before choosing a network.
 
-- 用全部 L2 响应，前四分之一和前半窗建立的关系分别留下 60.24% 和 41.62% 的合并目标无法及时表示。三个早期缺少关系的窗口贡献了绝大部分变化。这是离线前缀剖析，能否在在线小表及时发现仍需验证。
-- 只看常规硬件预取带回的响应，前半窗关系下有 697,828 个直接路径够不到的字段机会。每次响应只能输出 1、2、4、8 个目标时，上限分别为 185,889、325,868、523,670、678,835。增量高度集中在 PR。不能将这些数当作多发的及时预取数。
-- 同一设置下常规填充独有的目标对应这批目标约 16.62% 的 ROB 队首停顿。训练应同时保留按行和按停顿的两种评价。仅靠增加输出宽度无法解决所有问题。
+The [fixed-capacity counter probe](paired/context_summary.csv) sampled about one in 16 committed loads. It allowed two signed offsets within 64 lines, with four decision cycles, 128 cycles of lead and a 1,024-cycle horizon. Only 182,308 of 12,087,318 eligible trigger–line pairs were in that vocabulary. The PC table reached 13,223 distinct demands out of 2,219,853 held-out residuals, or 0.60%.
 
-### 建议先讨论的输入、监督和输出
+| Information | Evidence with this restricted output | Test before paying for it |
+|---|---|---|
+| PC | 13,223 distinct hits. Good at distinguishing instruction roles within a binary. | Compare PC tags, remapped identities, semantic roles alone and unseen builds. |
+| Address history | Short history reached 8,256 unique demands. Adding PC reached 11,721. | Separate same-PC deltas, intervals, stride stability, recent pages and phase age. Report lost support as context fragments. |
+| Instruction semantics | Operation and operand-slot features alone reached 8,744. Adding them to PC plus history reached 12,054. | Isolate width, micro-op type and available base/index roles. Operand masks are only a proxy for role. |
+| Dynamic values | In the 11 value-aligned windows, coarse bins changed 3,491 distinct hits to 3,388. In a separate [Fast fill study](fields.md), bins reduced held-out field log loss in 12 of 13 windows with eligible relations. | Use value shape to score field usefulness and exact integer values to execute transforms. Compare with shuffled values and frequency tables. |
+| Dataflow and cross-PC relations | A recent cross-PC register writer reached 12,040 demands versus 12,054 with the preceding load PC. Yet almost all persistent value-related stall involved a different producer PC. | Compare recency, direct writer tags, online correlations and shuffled edges at equal capacity. Indirect chains through arithmetic or memory can escape the short writer history. |
 
-| 部分 | 可实现的定义 |
-|---|---|
-| Input | 当前已可见事件类型、PC 或槽号、宽度、页槽与偏移、最近步长及年龄、已发布关系与置信度、过去已返回值的量级和对齐、已结算反馈与当时的队列压力。仅填充或有效读取事件可用该行已返回的字段。绝不读 Stride 或 SPP 的候选、未来 consumer、全窗排名或未来队列 |
-| Label | 在固定强参照轨迹上，按动态需求分别建立未来虚拟行集合。每行只取首次有效需求，记录最早决策、需求发射、时限和停顿权重。只有因果上能表达且足够早的动作才为正例。保留晚到、原本及时、重复、无用途、无动作及被截尾的样本。未来停顿只作权重，不能输入。反事实的污染和 IPC 要靠配对执行检验 |
-| Output A | 独立生成零到 K 个绑定好的 `(页槽, 行偏移)` 或相对行位移，带可信度和优先级。页和行必须配对。去重后发给共享发射器，允许空集。先比较 K 为 1、2、4 |
-| Output B | 生成一个或多个有界计划。每个计划绑定 `(已有根或独立推算的根, 关系槽, 字段掩码, 步距, 剩余跳数, 截止时间, 优先级)`。下一行尚未返回时只存计划，不猜字段值。执行时验证槽版本、缓存副本和权限，再用精确整型变换产生目标。测固定字段数和可变字段数，单独核算输出头与调度成本 |
+The direct probe controls table size and confidence threshold. Feature changes alter table support and the number of predictions issued. The results do not rule out useful semantics or history under a wider output space.
 
-**输入可见性的关键限制。** [当前填充入口](../../sim/np_ext/m9_engine.hh)只接收物理行，用近期同物理页的记录和已发布关系推测来源。找不到时应显式标为无效，允许空计划。S8 不能用来补出线上未知的生产者 PC，整行值也不能免费读。K 统计不同的目标地址，一个字段可以用多条关系，多个字段也可能生成相同行。当前每周期最多启动一次读。假设第一个字段立刻读取，第 4 个字段形成地址最早需 10 + 3 + 2 = 15 周期。若顺序读满 16 个 32 位字段再决定，则至少 27 周期。另需计入查表、选择、推理和排队。改用 64 B 数据旁路时，要另算锁存、读口和布线。
+## 4. What should the network produce?
 
-一个例子是某生产者稳定步进时，控制逻辑先按过去的步长推算候选根。若此时只能判断可能用到的字段范围，计划只记录范围。根行真正到达、可读后，根据当前可见的值域和已发布的边缩小掩码。对同一个目标，两个字段可能生成相同地址，先合并再交给共享发射器。若出现新页且关系未确认，直接路径仍可独立尝试。没有证据时允许两个路径都不发。
+The [output study](frontier.md) compares two action spaces on the same 2,219,722 held-out D64 residual demands. A direct action names a nearby line or a line on a page from the last 16 committed loads. A plan uses a field in an arrived L2 line and a frozen integer transform. Both pay 128 service cycles and 16 decision cycles. The plan also pays 12 cycles for one read and transform.
 
-配对标签中的正例可以由多个时刻和多种动作达到。建议把能及时指向同一动态需求的动作归为一组，按该组计算一次命中，另计实际消耗的每个请求。多地址没有自然顺序，先比较位图监督和不依赖输出次序的槽匹配。只在候选可执行时训练对应的分支，给晚到和无用留不同的标签。保留窗口末端未成熟样本的掩码，不当作负例。
+Using all full L2 responses, fitting relations on the first quarter left 60.24% of pooled targets unreachable by either action. Extending the fit to the first half reduced this to 41.62% on exactly the same test targets. The two initial PR windows and one BFS window account for nearly all of that change. Online relation discovery deserves its own experiment.
 
-## 5　硬件允许什么样的状态更新
+Using the half-window profile and only conventional hardware prefetch fills, [maximum matching](paired/slots_summary.csv) finds **697,828 targets beyond the direct path’s ideal reach**. This grants perfect selection and ignores queueing, errors, resource conflicts and cache feedback.
 
-[已实现的硬件账](hardware.md)包含 9,292 B 新增逻辑状态。其中检测器 1,940 B，根历史 868 B，在途任务 4,824 B，就绪队列 764 B，反馈 816 B，控制 80 B。读字段和形成地址分别为 10、2 周期。DTLB 预查按 PCID 区分，入口 1 周期，命中和未命中分别再付 2、32 周期。固定延迟没有真实页表流量。当前数字不含网络、原有预取器、ECC、布线或端口。没有综合后的功耗和面积。
+| Distinct outputs allowed per fill | Extra targets beyond an ideal direct path | Fraction of unlimited extra reach |
+|---:|---:|---:|
+| 1 | 185,889 | 26.64% |
+| 2 | 325,868 | 46.70% |
+| 4 | 523,670 | 75.04% |
+| 8 | 678,835 | 97.28% |
+| 16 | 697,828 | 100% |
 
-[从实际联合启动臂统计的触发率](paired/decision_rates.csv)中，每千周期提交 70.26 至 380.07 条 load，中位数 161.24。再加入 BTU 已处理的常规预取填充检查，按[单个推理器的平均服务需求](paired/decision_capacity.csv)计算，表中数字为平均输入量已经超过处理能力的窗口数。流量取每窗自身测量值，未假设负载在周期内均匀分布。
+PR accounts for 92.84% of the increase from one to four outputs. The entire unlimited extra set accounts for just 16.62% of held-out residual stall weight. A four-output design is a useful experiment. Its value outside PR remains open. One field may support several relations, and several fields can map to the same line. Output count, fields examined and shared delivery budget must be charged separately.
 
-| 决策触发 | 每千周期中位请求 | 启动间隔 4 周期 | 8 周期 | 16 周期 | 32 周期 |
+### Proposed learning contract
+
+**Input.** Use the event type and validity bits, a bounded PC or producer slot, operation and width, byte offset, recent signed deltas, time since last access, published relation slots and ages, settled feedback, available queue space and current issue tokens. Use value features only when the operand or field has arrived and is readable. A fill with no inferred producer has an explicit unknown-source flag. Both paths generate their own actions independently of Stride and SPP candidates.
+
+**Label.** In the frozen, matched Fast + table reference, group future demands by virtual cache line. For each decision, record the first relevant issue time, whether the reference was timely, late or missed, and the observed head-of-ROB stall weight. A positive action must be expressible from the visible prefix and have time to finish before use. Estimate its latest issue time using a declared service assumption and sweep that assumption. Preserve already-covered lines, duplicates, late actions, unused fields, no-action examples and right-censored labels. Count multiple actions reaching one target only once while charging each request. Measure actual displacement, pollution and IPC in paired simulations.
+
+**Output A — autonomous address set.** Generate zero to K bound page-slot/line-offset pairs or relative line deltas, each with a priority and validity bit. Keep the pairing intact to avoid spurious page–line combinations. Deduplicate and translate through the shared issuer. Compare unordered slot matching with bitmap supervision.
+
+**Output B — executable plan.** Emit a bounded set of records binding a root or root rule, relation slot and version, field mask, step distance, remaining hops, expiry and priority. A plan can reserve work before the root arrives. It defers computation involving unknown data until a valid read completes. Revalidate the relation and readable copy, perform exact integer arithmetic, merge duplicate targets, then submit legal requests. Allow an empty plan and an explicit stop after each hop.
+
+### A candidate design to test
+
+1. **Update cheap state frequently.** Keep tagged root and relation slots in integer logic. A commit updates deltas, ages and compact summaries. A resolved use or eviction updates usefulness. Only completed writes are visible. A slot replacement changes its version so stale plans can be dropped.
+2. **Invoke a small shared scorer selectively.** At a stable root change or an eligible fill, combine a short summary of recent activity with each valid relation and field’s visible features. Reuse the same scoring function across slots to reduce sensitivity to PC identity. An event-level decision selects how much work to allow. Include a no-action score. Compute the direct outputs independently on commit-side events.
+3. **Pay for execution and feedback.** An integer datapath forms exact addresses, with at most the chosen number of distinct outputs. The shared issuer checks validity, duplicates, translation and budget. A state read racing a pending write either waits or consumes a deliberately modeled older version. Train weights offline and freeze them during evaluation.
+4. **Choose the internal state only after ablation.** Start with explicit statistics, linear scoring and a small nonlinear scorer. Add a local temporal filter only if ordering helps. Add gated state only if it tracks phase changes that counters miss. Test sparse producer lookup or one graph update only if correct edges matter after holding node features fixed. The [model appendix](architecture_review.md) compares MLP, CNN/TCN, recurrent networks, Transformers, self/cross/sparse/linear attention, GNNs, Mamba variants, RetNet, DeltaNet and hybrids.
+
+For example, a stable index stream can identify a future root even though its indices are unknown. A plan can choose when to fetch that root and which fields to inspect. When the data become readable, a second decision can suppress implausible fields, apply confirmed transforms and merge two indices that name the same cache line. A new page with no matched relation can still trigger the independent direct head. Either head may abstain.
+
+## 5. Does the design fit the machine?
+
+The current [9,292 B table engine](hardware.md) includes 1,940 B of detector state, 868 B of roots, 4,824 B of scheduled jobs, a 764 B FIFO, 816 B of feedback and 80 B of controls. It does not include neural weights, inference ports or buffers. A field read takes ten cycles and address formation takes two. With one read started per cycle, the fourth field cannot finish before cycle 15 from the first read start. Examining all sixteen 32-bit fields takes at least 27 cycles through address formation. A parallel 64 B bypass needs separately costed buffering and ports.
+
+[Measured D32 rates](results/decision_rates.csv) and [capacity estimates](results/decision_capacity.csv) below count conventional prefetch fill checks processed by the BTU, including untyped checks. Some earlier drops are absent. Entries give the number of windows out of 16 where average arrivals exceed one engine’s service capacity. Initiation interval controls throughput. End-to-end latency determines whether the address arrives in time.
+
+| Decisions requested | Median per 1,000 cycles | II 4 | II 8 | II 16 | II 32 |
 |---|---:|---:|---:|---:|---:|
-| 每次 load 提交 | 161.24 | 3 | 11 | 16 | 16 |
-| 每次 load 提交及填充检查 | 169.19 | 3 | 11 | 16 | 16 |
-| 每 4 次 load 提交及填充检查 | 46.70 | 0 | 0 | 4 | 11 |
-| 每 16 次 load 提交及填充检查 | 17.99 | 0 | 0 | 0 | 0 |
-| 仅填充检查 | 5.44 | 0 | 0 | 0 | 0 |
+| Every committed load | 163.01 | 3 | 11 | 16 | 16 |
+| Every committed load plus fill checks | 171.24 | 3 | 11 | 16 | 16 |
+| Every fourth load plus fill checks | 49.34 | 0 | 0 | 4 | 11 |
+| Every sixteenth load plus fill checks | 18.42 | 0 | 0 | 0 | 1 |
+| Fill checks only | 6.64 | 0 | 0 | 0 | 0 |
 
-[计算方法](../../analysis/m9_trigger_load.py)将 filled 与 untyped_fills 相加作为已处理的填充检查。入口更早掉落的请求未包含，因此这是一种特定负载情景。其中无法匹配来源的检查占比逐窗中位数为 70.98%。有匹配的检查每千周期中位数为 1.39 次，计数点是尝试安排字段读取，读取仍可能失败。固定每 N 条取一次按平均频率算。启动间隔决定吞吐，端到端延迟决定能否及时发出，两者必须分开。平均没有超限仍可能出现突发、同一状态读写冲突或队首等待。单纯降低调用频率也有损失。[同一组目标](paired/frontier_summary.csv)在 128+16 周期下，直接路径按每 1、4、16 条 load 触发时，逐窗平均可达率分别为 27.86%、24.51%、21.87%。合并目标计算则为 15.25%、13.04%、11.48%。只降低直接路径的决策频率，历史仍逐条更新，每个填充检查仍触发。即使每 16 条再加填充检查、启动间隔 32 周期时没有超限，最高平均负载也达 91.92%。文献比较表使用 M6 的起点 PC 和全部 L2 填充，不能把两张表的负载互换。
+At D32 the median across windows of the fraction of checks without an inferred source is 53.57%, versus [70.98% at D64](paired/decision_rates.csv). A matched source means a read was attempted. It may still fail. The busiest D32 window already consumes 84.47% of mean capacity at II 8 with one decision per four loads plus fill checks. Bursts, contention and dependent state updates require explicit simulation.
 
-**我的设计倾向是把轻量更新和完整推理分开。** 每个已提交事件更新少量带标签的精确槽，记录步长、年龄和已知边。关系、阶段或填充变化时才做较贵的联合决策。保留独立的直接输出和计划输出作为消融，先看单个分支是否比同资源的计数器有增益，再决定是否合并。权重离线训练后冻结。在线只更新有界状态，状态在计算完成后才可读。同一槽有在途写时比较等待、读取旧版本和合并事件，所有选择都要在模拟中扣费。
+[Illustrative model costs](architecture_review.md) assume 32 MACs per cycle and 16 B/cycle in each direction for state. At width eight, a two-layer MLP and a 16-field mask require 256 MACs per event. A full 16-page by 64-line output changes that to 8,320. Reading 16 key/value pairs per query takes 32 cycles on the example state port. These are lower bounds on resources under specific assumptions. Port timing, quantization, selection and output arbitration must be modeled before quoting a neural speedup.
 
-[模型调研与统一算例](architecture_review_zh.md)列了 17 个简化单元、不同输出编码及原始文献。MLP 和因果 CNN/TCN 适合测试当前字段和近邻模式，RNN、GRU、LSTM 与选择性 SSM 测阶段记忆。Self Attention 和 Transformer 检索灵活，但历史 KV 的读口很重。Cross 与稀疏注意力要证明比带标签查表更能找对来源。线性注意力、RetNet、DeltaNet 和 Mamba 系列需要验证键冲突、状态宽度与量化递推。GNN 只有在正确边能被及时观察且相对简单查边有增益时才值得。近期混合架构提供了慢更新摘要搭配少数精确槽等思路。没有把语言模型中的性能排名移植到预取器。
+## 6. Decision and evaluation plan
 
-## 6　确认方向后怎样判定成功
+**I would start with the structured plan and run the independent address head as a controlled comparison.** The plan tests a concrete multi-target opportunity on PR and SSSP. The direct head tests whether an earlier, independent observation can help BFS when the relation table misses an edge. A policy that only adjusts distance is an essential low-cost baseline.
 
-1. **先锁定评估。** 当前 16 个窗口都参与过诊断，全部属于探索数据。另选未参与选型的阶段、图种子和规模，留出整种算法，再用重编译和不同基址检查 PC 记忆。训练和验证在时间边界留出完整标签期。拆分前冻结强基线、预算、输出空间和停止条件。
-2. **先过简单对照。** 逐一测偏移频率、按历史服务时间和访问间隔估计根距离、按压力与重复率停发、在线相关表。固定带宽和特征预算，比较计数器、线性模型和最小非线性组合。在需求去重后同时报告精度、召回、错发、弃发和停顿权重。若简单规则效果相当，保留简单方案。
-3. **再做离线监督与因果检查。** 相同输入前缀接上两段不同未来，逐事件输出必须相同。用整数模拟复核量化前后的一致性、溢出、状态复位和缓存版本。输入逐组置换和去除，分开看新地址、提前时机和少发请求三类收益。
-4. **最后跑 gem5 闭环。** 在同一套程序、窗口和热身下运行 NoPF、传统各臂、同预算 Fast、单跳、表驱动、Fast 加独立预测、Fast 加表与独立预测。测真实延迟与发射间隔，分别对等额度和观测到的相近流量比较。并列 gained、lost、net、IPC、DRAM、翻译、MSHR、队列和最差回退。追加权重、状态、端口、每千周期读写与运算、缓存读、仲裁、流水寄存器和每次新增及时使用的开销。能耗或面积结论需要另有明确的工艺和综合数据。
+Before any training, agree on the primary goal. If it is broad transfer, make a held-out kernel and a new binary the first selection test. If it is maximal gain on dense indirect streams, prioritize multi-field selection but report the effect of removing PR. The present evidence favors the transfer test because the apparent benefit of wider outputs is concentrated.
 
-**需要讨论的取舍**是是否接受先把直接地址和结构计划作为两个独立实验，优先验证常规填充上有因果信息的多字段计划，同时保留 BFS 的小型直接路径作为反例。若希望首先追求跨程序收益，可以将换图、隐藏原始 PC 和留出程序设为第一轮筛选，避免只对 PR 进行优化。确认前不进入网络定型、训练或在线推理实现。
+- **Freeze the split.** All 16 current windows are exploratory. Reserve fresh phases, graph seeds and sizes, an unseen kernel and recompiled or relocated binaries before tuning. Separate train and validation regions by at least the longest label horizon.
+- **Test the information first.** Compare frequency tables, clipped past latency divided by the same-PC access interval, pressure-based admission and exact tagged lookup. Vary one feature group at a time at fixed output space, delay and issued volume. Report cold pages, abstentions, precision, unique timely targets and stall-weighted recall.
+- **Train offline after approval.** Test address-set and plan supervision separately. Include class imbalance, late and duplicate costs and a censored-tail mask. Compare a shared score with and without state. Check that identical prefixes yield identical decisions under different suffixes. Verify quantized inference and slot updates against an integer reference.
+- **Evaluate in gem5.** Compare NoPF, conventional controls, the one-link arm, preselected and tuned table arms, Fast plus the independent predictor, and Fast plus table plus predictor. Include equal-cap and overlapping-traffic comparisons. Report IPC, gained/lost/net timely uses, late merges, total bytes, translations, pressure, worst regressions and generalization. Account for weights, recurrent state, buffers, ports, arithmetic, queues and energy per useful delivery. Area, power and frequency claims require explicit technology and synthesis evidence.
+
+The decision to proceed should depend on incremental closed-loop benefit over the strongest budget-matched simple control, including the cost of all inference and state updates.

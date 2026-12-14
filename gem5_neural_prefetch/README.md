@@ -4,7 +4,7 @@
 
 [Measurement findings](measurement/FINDINGS.md) · [Exact data-collection specification](DATA_COLLECTION.md) · [How to build and run](sim/README.md) · [Prompt for the next step](NEXT_STEP_PROMPT.md) · [Earlier shared-LLC study](../llc_hybrid_prefetch/README.md) · [LLC LSTM study](https://github.com/Angelawoo572/cache_arch/blob/cb69439/llc_lstm_research/README.md)
 
-**M9 implementation checkpoint.** [Workload evidence, model comparison and validation plan](measurement/m9/README.md). The table engine runs in gem5 on Sacramento. The measurements quoted in the original memo below remain Stage 1 results.
+**M9 sweep completed on 14 December 2026.** [Closed-loop results](measurement/m9/results/README.md) · [ML design discussion](measurement/m9/ML_DISCUSSION.md) · [Model and hardware comparison](measurement/m9/architecture_review.md). Sacramento completed 1,152 runs and 140 validation groups. The preselected table design gained 34.45% IPC over matched Stride + SPP. The best fixed setting in this sample gained 38.71% at an 8.96% increase in DRAM bytes. The memo below preserves the earlier Stage 1 decisions.
 
 ## Short answers
 

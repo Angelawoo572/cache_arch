@@ -12,10 +12,10 @@ from m9_opportunity import read, write
 ARM = "m9_all_d64_h2_w4_b2"
 
 
-def deployment(rows):
+def deployment(rows, arm=ARM):
     names = set()
     for row in rows:
-        if row["arm"] != ARM or not row["workload"].startswith("gap_"):
+        if row["arm"] != arm or not row["workload"].startswith("gap_"):
             continue
         name = row["workload"] + "__o" + row["offset"]
         if name in names or int(row["instructions"]) != 20000000:
@@ -25,12 +25,12 @@ def deployment(rows):
         commit = int(row["loads"]) * scale
         typed = int(row["m9.filled"]) * scale
         other = int(row["m9.untyped_fills"]) * scale
-        yield dict(window=name, arm=ARM, cycles=float(row["cycles"]),
+        yield dict(window=name, arm=arm, cycles=float(row["cycles"]),
                    commits_per_kc=commit, typed_per_kc=typed, untyped_per_kc=other,
                    other_hwpf_taps_per_kc=typed + other,
                    dropped_all_starts_per_kc=int(row["m9.trigger_drops"]) * scale)
     if len(names) != 16:
-        raise ValueError("incomplete GAP anchor")
+        raise ValueError("incomplete GAP selection")
 
 
 def scenarios(rows):
@@ -54,8 +54,10 @@ def scenarios(rows):
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("paired", type=Path)
-    folder = parser.parse_args().paired
-    events = list(deployment(read(folder / "windows.csv")))
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--arm", choices=(ARM, "m9_all_d32_h2_w4_b2"), default=ARM)
+    args = parser.parse_args()
+    folder = args.folder
+    events = list(deployment(read(folder / "windows.csv"), args.arm))
     write(folder / "decision_rates.csv", events)
     write(folder / "decision_capacity.csv", list(scenarios(events)))

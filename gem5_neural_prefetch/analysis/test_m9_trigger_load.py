@@ -20,6 +20,13 @@ class RateTest(unittest.TestCase):
         self.assertEqual(rows[0, 1, 8]["max_decisions_per_kc"], 5)
         self.assertEqual(rows[4, 1, 8]["max_decisions_per_kc"], 36.25)
 
+    def test_one_arm_only(self):
+        arm = "m9_all_d32_h2_w4_b2"
+        mixed = self.rows + [dict(r, arm=arm, loads=45) for r in self.rows]
+        subset = list(deployment(mixed, arm))
+        self.assertEqual(len(subset), 16)
+        self.assertTrue(all(r["arm"] == arm and r["commits_per_kc"] == 45 for r in subset))
+
     def test_rejects_incomplete_or_duplicate(self):
         for data in (self.rows[:-1], [*self.rows, self.rows[1]]):
             with self.assertRaises(ValueError):

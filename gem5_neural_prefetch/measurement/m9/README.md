@@ -1,4 +1,14 @@
-# M9 实验进度与设计讨论
+# M9 · Closed-loop measurements and design discussion
+
+**[Full English results](results/README.md)** · **[ML design discussion](ML_DISCUSSION.md)** · **[Model and hardware appendix](architecture_review.md)** · [Per-window data](results/report/per_window.csv) · [Validation](results/validation.csv)
+
+Sacramento completed the planned 1,152 runs and 140 validation groups. On 16 GAP windows the preselected D64 configuration improved IPC by 34.45% over matched Fast. The best measured fixed configuration, D32 H2 W4 B2, improved it by 38.71% at 8.96% more DRAM bytes. The ML proposal awaits discussion.
+
+## 实验结果与资料索引
+
+[完整参数扫描](results/report/README.md) · [启动方式逐窗图](results/starts.png) · [四个参数的敏感度](results/sensitivity.png) · [八档步距下持续晚到或再次 miss 的访问](results/persistence.csv)
+
+D32 相比 D64 少了 327,424 次及时命中，IPC 却高 3.16%。BFS 中八档均未命中的访问占 D32 残余停顿的 70.76%，PR 只有 17.34%。[英文讨论稿](ML_DISCUSSION.md)据此分别提出恢复地址来源、选择启动时机和多地址输出的实验。
 
 **[固定配置的结论、逐窗图与学习机会](paired/README.md)**　[16 个 GAP 窗口](paired/report/README.md)中，联合启动相对同预算 Fast 的 IPC 几何平均比为 1.3445，DRAM 总字节比为 1.1015。15 窗 IPC 提升，BFS urand 首窗下降。该配置预先选定，其他参数单独比较。
 
