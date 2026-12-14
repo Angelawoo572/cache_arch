@@ -1,79 +1,73 @@
-# M10 · Can we see a costly prefetch gap before the demand issues?
+# M10 · When will conventional prefetching fall behind?
 
-**Yes, for a subset of demands. A change in stride is a narrow trigger.** In the 16 GAP windows, the first observed break after a confident Stride match accounted for 2.00% of the stall weight that Stride and SPP left behind. The larger opportunity was to ask, at a load's commit, whether a later access at this PC would still be waiting for memory.
+**Keep Level 3. Give it a timing question.** At a committed load, which upcoming demand is likely to miss or merge late under the running conventional prefetchers? How much time remains before that demand issues? A change in stride is one clue. A gap can also appear without any change in stride.
 
-At 32 loads of lookahead, the full probe flagged **58.30% of sampled residual stall weight** with at least 144 cycles of lead when allowed to select the highest-scoring 10% in each later window. A simpler 15-input probe reached 59.84% in an exploratory comparison. The difficult part was keeping the alert rate near 10% on workloads the predictor had yet to see.
+[Level 3 design discussion](level3.md) · [Results by input set](fast_levels.csv) · [Results by window](fast_windows.csv) · [Timing by distance](fast_timing.csv) · [Stride diagnostic and four more figures](stride_study.md) · [M9 results](../m9/results/README.md)
 
-These are offline warnings from new gem5 traces. An alert names a stream and a risk. M10 does not supply the future line to hardware, issue learned requests, or measure neural IPC.
+## What we measured on Sacramento
 
-[Experiment protocol and reproduction](methods.md) · [Demand classification](failures.md) · [New gem5 captures](captures.csv) · [Micro controls](micro_native.csv) · [M9 reference](../m9/results/README.md)
+The conventional pair in this experiment is **Fast B2**. L1D Stride and L2 SPP share two cache handoffs per aligned 16 cycles. We restored 16 GAP windows on a 4 GHz x86 O3 core in gem5. The [capture checks](captures.csv) match M9 Fast timing, load identities and retained streams. The two [micro controls](micro.csv) check Stride observations separately. The learned probes ran offline.
 
-## 1. Where a stride warning can help
+We checked all **92,796,399 committed Fast loads**. A gap means a demand L2 miss or a late merge attributed to either prefetcher, visible by commit. We joined S6 and S7 to the Fast load sequence and rejected feedback after commit. The [counts](fast_state.csv) give 10,791,843 demand misses and 560,325 late merges. The two sets overlap on 42,172 loads, leaving **11,309,996 distinct gaps**. A gap describes the demand's outcome. It does not identify which candidate was wrong or whether prefetching caused the delay.
 
-![Residual stall distribution and opportunity at native first breaks](opportunity.png)
+The [earlier diagnostic](stride_study.md) restricted demands to loads that missed L2 with prefetching disabled. First breaks after confident native Stride matches accounted for 2.00% of that cohort's remaining stall weight. SPP supplied 6,086 of 16,345 timely first uses at program-order stable breaks. The main study removes the NoPF filter and evaluates the joint outcome. Only Stride + SPP has been evaluated with this new label.
 
-We restored the same Fast B2 checkpoints on Sacramento and captured 92,796,399 committed loads and 29,274,539 native Stride calculations. The original timing, cache, fill, prefetch and pressure streams match the M9 records byte for byte in all 16 GAP windows and both micro controls. The new trace observes confidence, stride and generated candidates before queue filtering. We also collected architectural values in the same execution.
+## Can we warn while the current load still has no gap?
 
-There are two ways to describe a change.
+![First-gap warnings at equal selection rates, with changes by workload](conventional.png)
 
-* **Program order.** At one load PC, three equal virtual-line moves followed by a different move account for 2.32% of the remaining stall weight. Histories outside the short categories account for 93.64%. Those histories may still contain longer patterns. SPP supplied 6,086 of the 16,345 timely first uses on stable breaks. A change in stride alone would have interrupted useful conventional work.
-* **Native observation order.** After a confident matched step, we observed 151,919 first breaks with a committed owner. Of these, 27,780 still took the expected virtual step in program order. The native prefetcher works on a filtered, out-of-order sequence of physical lines. In the fixed-stride control all 682 native breaks kept the programmed virtual step. In CSR all 183 did. The two definitions count different events.
+We sampled 5,799,766 positions uniformly before labeling, one sixteenth of each window rounded down, with seed 811. In the eight later windows, 2,684,924 sampled commits had no current gap and at least 32 later loads at their PC. We looked for the first gap within those 32 loads. Several commits can point to one demand. We credit the earliest selected warning once per demand.
 
-Only 74,481 first breaks were also Fast gaps in the original NoPF L2-miss cohort. They carried 10.65M of 533.27M residual stall cycles. Of those 74,481 loads, 21,092 remained gaps in the D32 table execution. In contrast, **94.30% of all Fast residuals produced no new Stride candidate at their own notification**. That statistic describes the notification at the demand. A previous request could already have targeted the line.
-
-Looking back up to one, eight and 32 matched native steps leaves at least 144 cycles before 20,942, 55,659 and 55,667 respective gap targets. These counts allow perfect selection among eligible triggers. The opportunity nearly saturates at eight native steps.
-
-[Per-window native counts](native.csv) · [Program-order counts](failure_summary.csv) · [Per-window classification](failure_windows.csv)
-
-## 2. What information improves an early warning?
-
-![Cumulative input comparisons for native and commit-time predictions](inputs.png)
-
-A small gradient-boosted tree ensemble measured information content before choosing a neural architecture. We trained on the earlier region of each program and graph, then scored the eight later regions. The two tasks have different positive rates, so compare rows within a panel. AP means average precision.
-
-| At eight steps | PC only | Through timing | Through feedback | Add semantics | All inputs |
-|---|---:|---:|---:|---:|---:|
-| Native first-break AP | 13.01% | 20.59% | 20.35% | 20.35% | 20.23% |
-| Future Fast-gap AP at commit | 23.56% | 28.77% | 32.78% | 34.60% | 32.87% |
-
-**Native warning.** A Level 1 reaction sees the mismatch after issue. For advance warning, the same-PC history probe already captured most of the signal. Adding the latest retired value and a short writer signature did little for first-break AP. Restricting each tree to three leaves yielded 21.92% AP with history, compared with 20.35% for seven leaves and 19.54% for fifteen. More capacity did not help on this comparison.
-
-**Commit-time warning.** Address history, observed service time and instruction semantics were useful. We repeated the input sweep at 32 loads after seeing the strong lead-time result. That second comparison is exploratory. Under the same 10% ranking budget, adding semantics to history moved the share of sampled residual stall weight warned at least 144 cycles early from 49.70% to 59.84%. All inputs reached 58.30%. Dropping semantics alone from the full probe yielded 56.95%. The effects depend on what else the model sees.
-
-These are context proxies. A recent register writer can miss an earlier producer. Coarse low bytes and value magnitude do not test the value of exact address arithmetic. The commit control also repeats the PC tag in its recent-PC group, so dropping only the explicit PC feature does not remove PC identity.
-
-[Native scores and ablations](probes.csv) · [Native window results](by_window.csv) · [Training cutpoints](thresholds.csv) · [Commit scores](control.csv) · [Commit window results](control_windows.csv)
-
-## 3. Warning time and the 90/10 idea
-
-![Lookahead sensitivity and fixed-threshold drift](lead_time.png)
-
-The commit-time control sampled one in 16 load positions and asked about the first, eighth or 32nd future load at that PC. Each distance has its own eligible sample. The table gives shares of **sampled Fast residual stall weight** with at least 144 cycles between warning and issue. The top 10% are chosen separately within each test window.
-
-| Predictor | 1 load | 8 loads | 32 loads |
+| Available information | Inputs | Distinct demands warned at least 144 cycles early | Share of first-gap stall weight |
 |---|---:|---:|---:|
-| Random | 0.96% | 5.57% | 8.79% |
-| PC tag | 8.52% | 33.20% | 40.83% |
-| PC, address, timing and history | 8.61% | 47.20% | 49.70% |
-| All 26 inputs | 8.55% | 49.31% | 58.30% |
-| All inputs, target algorithm held out | — | 22.75% | 53.94% |
+| Random | 0 | 12,379 | 7.91% |
+| Local PC, address, timing and history | 11 | 44,569 | 26.13% |
+| Level 2 with joint feedback and pressure | 25 | 49,724 | 31.57% |
+| Level 2 plus published M9 relations | 35 | 52,561 | **34.54%** |
+| Also include instruction semantics | 39 | 50,768 | 32.23% |
+| Also include generic values, PC context and writer signatures | 50 | 47,802 | 29.82% |
 
-At 32 loads, 312,413 alerts from 3,124,119 eligible sampled queries flagged 144,600 future gaps before issue. Of those, 107,447 had 144 cycles of lead and **44,665** also remained late or missed in D32. The latter intersection is a promising target set for address studies. The lead time comes from Fast. D32 changes execution timing.
+The equal-budget comparison takes the highest-scoring 10% of eligible queries in each test window, 268,492 alerts in total. The denominator includes all 267,694 distinct first gaps, even those already issued. We weight each demand by its Fast cycles waiting for data at the head of the reorder buffer, clipped at zero. The share measures **advance warning**. An alert still needs a valid address, translation, issue credit and timely delivery. No neural IPC gain has been measured.
 
-The signal differed sharply across workloads. With a separate 10% budget in each window, the 32-load full probe flagged 90.63% and 95.65% of the two BFS windows' eligible stall weight with that lead. The two PageRank windows reached 12.96% and 16.68%. Ranking by gap probability and prioritizing expensive stalls are different objectives.
+The relation inputs added 2,837 early warnings on balance. Connected components (CC) supplied 93% of the net increase in warned stall weight. The change was +14.23 percentage points on CC urand and −1.36 on BC kron. At eight loads of lookahead the pooled change was smaller, from 28.48% to 28.80%.
 
-**A global threshold drifted.** A threshold calibrated to 10% on the training sample fired on 14.73% of later 32-load queries. It fired on 43.26% and 43.90% in PageRank, only 21 and eight times in the two BFS windows, and zero times in SSSP. Its stall share was 53.29%. With the target algorithm excluded from training, the fixed threshold fired on 5.49% and the share fell to 31.03%. The ranking comparison measures potential under equal budgets. A deployed gate must allocate that budget causally.
+## How much time is actually left?
 
-## 4. What a native alert buys
+![Lead by distance to first gap and median cycles for the same range on different workloads](timing.png)
 
-![Native warning budget and delay sensitivity](budget.png)
+For each target we took the earliest eligible **sampled** commit, before applying any score. At that point 135,785 demands had already issued or issued in the same tick. Another 48,645 had positive lead below 144 cycles. The remaining 83,264 had at least 144 cycles. These are opportunities under this sampling rule. Looking at every commit or an earlier producer could change the counts.
 
-At eight steps, 1,450,188 scoreable native triggers in the later regions could warn about 12,749 distinct gap demands before issue. Taking the top 10% per window with the full probe identified 6,517 of them. The median lead among these distinct gaps was 988 cycles. A total of 5,935 retained at least 144 cycles, representing **0.50% of all Fast residual stall weight in the later regions**. Ranking by lower confidence alone retained 5,640. Charging 16 cycles plus each observed demand service time instead left 5,409 with the full probe. The actual latency of a speculative request remains unknown.
+With 9–16 same-PC loads to go, median lead was **+3,349.5 cycles on BFS urand and −341.5 cycles on PageRank urand**. An out-of-order core can issue a consumer before an older load commits. We need a forecast in cycles alongside program distance. The 144-cycle screen reserves 16 decision cycles and 128 service cycles as a sensitivity point. Actual service and contention vary.
 
-One [recorded BFS example](examples.csv) illustrates the distinction. In the later urand window, a frozen-threshold alert preceded load 2,938,072 by 199 cycles. It passed the 144-cycle screen. The demand itself took 204 cycles, so it failed the stricter service-time screen. The examples table selects the warning closest to median lead in each window with a successful frozen native warning.
+## Does the result transfer?
 
-## 5. Decision for discussion
+| First gap within 32 loads | Level 2 activation | With relations | Level 2 stall share | With relations |
+|---|---:|---:|---:|---:|
+| Later phase, equal ranking budget | 10.00% | 10.00% | 31.57% | 34.54% |
+| Later phase, frozen training threshold | 7.18% | 6.89% | 32.73% | 33.80% |
+| Unseen algorithm, equal ranking budget | 10.00% | 10.00% | 35.91% | 36.18% |
+| Unseen algorithm, frozen training threshold | 7.58% | 4.12% | 31.53% | 30.28% |
 
-Keep the first-break signal as a low-cost feature and widen the question to expensive future gaps. As a starting point, retain PC, address and timing history, completed service times and load semantics. Test the richer value and cross-PC inputs when they identify an actual producer. The 15-input result needs confirmation on fresh data. H=32 is the strongest of three **warning** distances in this sample. It is not a selected prefetch distance.
+Ranking needs the entire test window. The frozen threshold uses training scores alone, calibrated to 10%. Both activation and the workload mix drift. On a held-out algorithm the relation advantage falls to 0.27 percentage points at equal budget and reverses under the frozen threshold. This argues for measuring the cost and value of the relation lookup separately.
 
-The next study should ask which early warnings can already name a legal line or a feasible producer plan. Measure that separately for new addresses beyond D32 and earlier delivery of known addresses. Require a fair test of hardware size and traffic before committing to TCN, attention or delta memory. No learned prefetcher has been enabled in this stage.
+**A continuing gap is a different task.** When we allow a current gap and ask about exactly the 32nd later load, Level 1 reacts on 14.06% of sampled queries and warns on 59.63% of that task's stall weight. Capping reactive alerts at 10% per window without adding any healthy triggers gives 6.32% activation and 40.02% share. At equal 10% ranking, Level 2 reaches 58.81% and adding relations gives 58.78%. With the algorithm held out those figures become 59.45% and 43.13%. Level 1 is silent by construction on the first-gap task.
+
+## Protocol and reproduction
+
+[Input definitions, state costs and next questions](level3.md) · [Collection and extraction](methods.md) · [Outcome labels](../../analysis/m10_fast.py) · [History replay](../../analysis/m10_history.cc) · [Scoring](../../analysis/m10_levels.py) · [Lead distributions](../../analysis/m10_timing.py)
+
+For both tasks we exclude incomplete horizons uniformly. Training positives require a gap and positive lead from query commit to demand issue. Fit up to 40,000 queries per earlier window using 32 rounds of histogram gradient boosting with seven leaves, 128 bins and learning rate 0.12. Test the eight later windows. For algorithm transfer, remove every early window of the target algorithm. The two regions of a program and graph are related observations. Future issue times, target IDs, stalls and eventual outcomes stay on the label side.
+
+After the [Fast extraction](methods.md#reproduction), run from the gem5 study directory on Sacramento.
+
+```sh
+source sim/env.sh
+export PYTHONPATH="$CACHE_ROOT/.runtime/m10/deps"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 MPLCONFIGDIR="$CACHE_ROOT/.runtime/mpl"
+c++ -std=c++17 -O3 -I sim/np_ext -shared -fPIC analysis/m10_history.cc -o raw/m10/history.so
+nice -n 18 python analysis/m10_fast.py --jobs 8
+nice -n 18 python analysis/m10_levels.py --jobs 14
+python analysis/m10_timing.py
+python analysis/test_m10_fast.py
+python analysis/m10_charts.py --pdf raw/m10/M10-Conventional.pdf
+```

@@ -60,7 +60,7 @@ def page(n, title, subtitle):
         fontsize=11.5,
         weight="bold",
     )
-    f.text(0.955, 0.943, f"{n:02d}   /   04", ha="right", color=MUTED, weight="bold")
+    f.text(0.955, 0.943, f"{n:02d}   /   06", ha="right", color=MUTED, weight="bold")
     f.text(0.041, 0.87, title, fontsize=24, weight="bold")
     f.text(0.043, 0.822, subtitle, fontsize=13.3, color=MUTED)
     return f
@@ -83,24 +83,224 @@ def clean(ax):
     ax.tick_params(axis="both", length=0, pad=6)
 
 
+def combined():
+    rows = read("fast_levels")
+    f = page(
+        1,
+        "Can we see the first gap while Fast is still working?",
+        "Fast = L1D Stride + L2 SPP. The current load has no gap. Forecast the first miss or late merge in the next 32 loads at its PC.",
+    )
+    f.text(0.043, 0.732, "01    What the warning can reach", size=16, weight="bold")
+    f.text(
+        0.043,
+        0.689,
+        "Share of first-gap stall weight flagged at least 144 cycles early",
+        size=11.3,
+        color=MUTED,
+    )
+    ax = f.add_axes([0.156, 0.236, 0.306, 0.405])
+    names = ["random", "local", "L2", "L2_rel", "L3", "L3_full"]
+    labels = ["Random", "Local history", "Level 2", "+ M9 relations", "+ Semantics", "All features"]
+    shares = [
+        float(
+            pick(rows, task="first", horizon=32, inputs=k, transfer="time", policy="rank")[
+                "lead_share"
+            ]
+        )
+        for k in names
+    ]
+    clean(ax)
+    ax.barh(range(6), shares, height=0.58, color=[MUTED, MUTED, BLUE, GREEN, PURPLE, PURPLE])
+    ax.invert_yaxis()
+    ax.set_yticks(range(6), labels)
+    ax.set_xlim(0, 0.425)
+    ax.xaxis.set_major_formatter(PercentFormatter(1, 0))
+    ax.set_xticks([0, 0.1, 0.2, 0.3, 0.4])
+    for i, v in enumerate(shares):
+        ax.text(v + 0.006, i, f"{v:.2%}", va="center", weight="bold")
+    f.text(0.54, 0.732, "02    Where M9 relations help", size=16, weight="bold")
+    f.text(
+        0.54,
+        0.689,
+        "Change from Level 2 after adding published producer records",
+        color=MUTED,
+        size=11.3,
+    )
+    win = [
+        r
+        for r in read("fast_windows")
+        if r["task"] == "first"
+        and r["horizon"] == "32"
+        and r["transfer"] == "time"
+        and r["policy"] == "rank"
+    ]
+    diff = []
+
+    def fraction(r):
+        return float(r["ready_weight"]) / float(r["weight"])
+
+    for r in win:
+        if r["inputs"] != "L2":
+            continue
+        _, kernel, graph = r["window"].split("__")[0].split("_")
+        value = 100 * (fraction(pick(win, window=r["window"], inputs="L2_rel")) - fraction(r))
+        diff.append((value, kernel.upper() + " " + graph.replace("20", "")))
+    diff.sort(reverse=True)
+    right = f.add_axes([0.636, 0.255, 0.311, 0.392])
+    clean(right)
+    right.barh(
+        range(len(diff)),
+        [v for v, _ in diff],
+        height=0.53,
+        color=[GREEN if v > 0 else ORANGE for v, _ in diff],
+    )
+    right.set_yticks(range(len(diff)), [label for _, label in diff], fontsize=10.7)
+    right.axvline(0, color=MUTED, linewidth=1.1)
+    right.invert_yaxis()
+    a, b = min(v for v, _ in diff), max(v for v, _ in diff)
+    pad = 0.165 * (b - a)
+    right.set_xlim(a - pad, b + pad)
+    for j, (v, _) in enumerate(diff):
+        right.text(
+            v + (0.12 if v >= 0 else -0.12),
+            j,
+            "≈0.00" if abs(v) < 0.005 else f"{v:+.2f}",
+            va="center",
+            ha="left" if v >= 0 else "right",
+            size=10.3,
+            weight="bold",
+        )
+    right.xaxis.set_major_locator(MaxNLocator(nbins=5))
+    right.set_xlabel("Percentage points")
+    finish(
+        f,
+        "conventional",
+        "Level 1 sees a gap. Level 2 tracks recent outcomes and pressure. Level 3 forecasts when the next gap will occur.",
+        "Later windows, top 10% of eligible sampled queries per window. Count the earliest warning per target. This measures warning time, before address generation.",
+    )
+
+
+def timing():
+    rows = read("fast_timing")
+    pooled = [r for r in rows if r["window"] == "all"]
+    all_gaps = pooled[0]
+    f = page(
+        2,
+        "How many cycles do we actually have?",
+        f"First gap within 32 loads at the same PC. Count each of {int(all_gaps['targets']):,} demands once, at its earliest eligible sampled commit.",
+    )
+    f.text(0.043, 0.732, "01    Lead time by distance to the first gap", size=15.5, weight="bold")
+    f.text(0.043, 0.685, "Rows group demands by distance in same-PC loads", size=11.3, color=MUTED)
+    groups = pooled[1:]
+    ax = f.add_axes([0.125, 0.255, 0.332, 0.313])
+    clean(ax)
+    labels = [
+        a if a == b else a + "–" + b for a, b in ((r["min_step"], r["max_step"]) for r in groups)
+    ]
+    left = np.zeros(len(groups))
+    for key, label, color in (
+        ("issued", "Already issued", MUTED),
+        ("short", "0 < lead < 144", ORANGE),
+        ("possible", "144+ cycles", GREEN),
+    ):
+        frac = np.array([int(r[key]) / int(r["targets"]) for r in groups])
+        ax.barh(range(len(groups)), frac, left=left, height=0.66, color=color, label=label)
+        for j, val in enumerate(frac):
+            if val > 0.10:
+                ax.text(
+                    left[j] + val / 2,
+                    j,
+                    f"{val:.0%}",
+                    ha="center",
+                    va="center",
+                    size=10.6,
+                    weight="bold",
+                    color="white",
+                )
+        left += frac
+    ax.invert_yaxis()
+    ax.set_yticks(range(len(groups)), labels)
+    ax.set_xlim(0, 1)
+    ax.set_xticks(np.arange(0, 1.01, 0.25))
+    ax.xaxis.set_major_formatter(PercentFormatter(1, 0))
+    ax.set_xlabel("Share of distinct demands", labelpad=8)
+    ax.legend(
+        loc="lower left",
+        bbox_to_anchor=(-0.225, 1.025),
+        ncol=3,
+        frameon=False,
+        handlelength=1.2,
+        columnspacing=1.4,
+        fontsize=10.8,
+    )
+    f.text(0.523, 0.732, "02    Hold the distance at 9–16 loads", size=15.5, weight="bold")
+    f.text(0.523, 0.685, "Share with at least 144 cycles left", size=11.3, color=MUTED)
+    f.text(0.951, 0.685, "Median lead", size=11.3, color=MUTED, ha="right")
+    wins = [r for r in rows if r["window"] != "all" and r["min_step"] == "9"]
+    wins.sort(key=lambda r: float(r["median_cycles"]), reverse=True)
+    right = f.add_axes([0.612, 0.236, 0.228, 0.402])
+    clean(right)
+    names = []
+    for j, r in enumerate(wins):
+        _, kernel, graph = r["window"].split("__")[0].split("_")
+        names.append(kernel.upper() + " " + graph.replace("20", ""))
+        frac = int(r["possible"]) / int(r["targets"])
+        median = float(r["median_cycles"])
+        color = GREEN if median >= 144 else BLUE if median > 0 else ORANGE
+        right.barh(j, frac, height=0.59, color=color)
+        right.text(frac + 0.02, j, f"{frac:.1%}", va="center", weight="bold", size=10.3)
+        right.text(
+            1.49,
+            j,
+            f"{median:,.1f}".removesuffix(".0") + " cyc",
+            va="center",
+            ha="right",
+            color=color,
+            weight="bold",
+            size=10.6,
+        )
+    right.set_yticks(range(len(wins)), names, fontsize=10.7)
+    right.invert_yaxis()
+    right.set_xlim(0, 1)
+    right.set_xticks([0, 0.5, 1])
+    right.xaxis.set_major_formatter(PercentFormatter(1, 0))
+    finish(
+        f,
+        "timing",
+        "An out-of-order core can issue a later load before this one commits. A negative lead means the demand has already issued.",
+        "Lead = demand issue time − query commit time. The 144-cycle screen assumes 16 cycles for the decision and 128 for service. These are timing opportunities before prediction.",
+    )
+
+
 def overview():
     rows = read("failure_summary")
     native = read("native")
     f = page(
-        1,
+        3,
         "How much of the problem starts with a broken stride?",
         "16 GAP windows  /  Fast B2 combines L1D Stride with L2 SPP. A residual is a late merge or a repeat miss in the NoPF L2-miss cohort.",
     )
     left = f.add_axes([0.145, 0.257, 0.335, 0.422])
-    labels = ["Other irregular", "Stable break", "Steady stride", "Same line", "Alternating", "Cold"]
+    labels = [
+        "Other irregular",
+        "Stable break",
+        "Steady stride",
+        "Same line",
+        "Alternating",
+        "Cold",
+    ]
     keys = ["irregular", "stable_break", "regular", "same_line", "alternating", "cold"]
     f.text(0.043, 0.736, "01    Retired load sequence", size=16, weight="bold")
-    f.text(0.043, 0.696, "Share of residual stall weight by same-PC pattern", color=MUTED, size=11.4)
+    f.text(
+        0.043, 0.696, "Share of residual stall weight by same-PC pattern", color=MUTED, size=11.4
+    )
     vals = [float(pick(rows, kernel="ALL", pattern=k)["residual_stall"]) for k in keys]
     v = np.array(vals) / sum(vals)
     order = np.argsort(-v)
     clean(left)
-    left.barh(np.arange(6), v[order], height=0.55, color=[ORANGE if i == 1 else BLUE for i in order])
+    left.barh(
+        np.arange(6), v[order], height=0.55, color=[ORANGE if i == 1 else BLUE for i in order]
+    )
     left.set_yticks(np.arange(6), np.array(labels)[order], fontsize=11.5)
     left.invert_yaxis()
     left.set_xlim(0, 1.13)
@@ -111,7 +311,9 @@ def overview():
     right = f.add_axes([0.523, 0.202, 0.434, 0.565])
     right.set_axis_off()
     right.text(0, 0.945, "02    Native Stride observations", size=16, weight="bold")
-    right.text(0, 0.87, "Read-side breaks following a confident, correct step", size=11.4, color=MUTED)
+    right.text(
+        0, 0.87, "Read-side breaks following a confident, correct step", size=11.4, color=MUTED
+    )
     names = [
         "Fast residual demands",
         "At a native first break",
@@ -123,7 +325,9 @@ def overview():
         y = 0.735 - 0.143 * j
         right.text(0, y, name, va="center", fontsize=12)
         right.text(0.765, y, f"{val:,.0f}", ha="right", va="center", fontsize=14, weight="bold")
-        right.text(1, y, f"{val / vals[0]:.3%}", ha="right", va="center", color=PURPLE, weight="bold")
+        right.text(
+            1, y, f"{val / vals[0]:.3%}", ha="right", va="center", color=PURPLE, weight="bold"
+        )
         right.axhline(y - 0.07, color=GRID, lw=1)
     right.text(
         0, 0.12, "Each demand counts once. The earliest eligible query may", size=11, color=MUTED
@@ -142,7 +346,7 @@ def ablation():
     rows = read("probes")
     ctrl = read("control")
     f = page(
-        2,
+        4,
         "Which inputs warn of trouble before a load issues?",
         "Fit on the earlier region of each program and graph. Measure on the later region. Both tasks use eight steps of lookahead.",
     )
@@ -191,7 +395,9 @@ def ablation():
         ref = float(pick(candidates, model="random")[key])
         ax = f.add_axes([x + 0.094, 0.243, 0.315, 0.405])
         clean(ax)
-        ax.barh(np.arange(8), vals, color=[base if i < 4 else PURPLE for i in range(8)], height=0.60)
+        ax.barh(
+            np.arange(8), vals, color=[base if i < 4 else PURPLE for i in range(8)], height=0.60
+        )
         ax.axvline(ref, ls="--", color=ORANGE, lw=2)
         ax.invert_yaxis()
         ax.set_yticks(np.arange(8), names)
@@ -199,8 +405,12 @@ def ablation():
         ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
         ax.xaxis.set_major_formatter(PercentFormatter(1, 1))
         for i, val in enumerate(vals):
-            ax.text(val + max(vals) * 0.022, i, f"{val:.2%}", va="center", fontsize=10.5, weight="bold")
-        f.text(x, 0.175, f"Average precision   /   base rate {ref:.2%}", color=ORANGE, fontsize=11.3)
+            ax.text(
+                val + max(vals) * 0.022, i, f"{val:.2%}", va="center", fontsize=10.5, weight="bold"
+            )
+        f.text(
+            x, 0.175, f"Average precision   /   base rate {ref:.2%}", color=ORANGE, fontsize=11.3
+        )
     finish(
         f,
         "inputs",
@@ -212,7 +422,7 @@ def ablation():
 def transfer():
     rows = read("control")
     f = page(
-        3,
+        5,
         "How often does an early warning leave enough time?",
         "Commit-time control  /  Predict whether the same PC will have a late merge or miss again. The left panel requires at least 144 cycles of lead.",
     )
@@ -241,7 +451,9 @@ def transfer():
         values.extend(v)
         ax.bar(np.arange(3) + (k - 1.5) * 0.20, v, 0.18, color=c, label=label, zorder=3)
     for j, v in enumerate(values[-3:]):
-        ax.text(j + 0.30, v + 0.012, f"{v:.1%}", ha="center", color=PURPLE, weight="bold", fontsize=11)
+        ax.text(
+            j + 0.30, v + 0.012, f"{v:.1%}", ha="center", color=PURPLE, weight="bold", fontsize=11
+        )
     ax.legend(
         frameon=False,
         loc="upper left",
@@ -312,12 +524,14 @@ def horizon():
         and r["leaves"] == "7"
     ]
     f = page(
-        4,
+        6,
         "How much does an early Stride warning buy?",
         "Native task  /  The same trigger can warn repeatedly about one demand. Only its earliest warning earns credit.",
     )
     f.text(0.043, 0.736, "01    Budget and reach", size=16, weight="bold")
-    f.text(0.043, 0.692, "Share of reachable gap demands warned before issue", size=11.4, color=MUTED)
+    f.text(
+        0.043, 0.692, "Share of reachable gap demands warned before issue", size=11.4, color=MUTED
+    )
     ax = f.add_axes([0.09, 0.276, 0.38, 0.364])
     sequence = [
         ("random", "Random", MUTED),
@@ -355,7 +569,9 @@ def horizon():
         columnspacing=1.25,
     )
     f.text(0.54, 0.736, "02    Time left to act", size=16, weight="bold")
-    f.text(0.54, 0.692, "Unique Fast gaps with enough lead, all inputs at 10%", size=11.4, color=MUTED)
+    f.text(
+        0.54, 0.692, "Unique Fast gaps with enough lead, all inputs at 10%", size=11.4, color=MUTED
+    )
     right = f.add_axes([0.60, 0.276, 0.34, 0.364])
     row = pick(rows, model="E7", budget=0.1)
     d = [0, 4, 8, 16, 32, 64]
@@ -395,12 +611,14 @@ def horizon():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pdf", type=Path, help="optional four-page slide handout")
+    parser.add_argument("--pdf", type=Path, help="optional six-page slide handout")
     args = parser.parse_args()
     if args.pdf:
         from matplotlib.backends.backend_pdf import PdfPages
 
         PDF = PdfPages(args.pdf, metadata={"Title": "M10 | Advance warning in gem5"})
+    combined()
+    timing()
     overview()
     ablation()
     transfer()

@@ -1,6 +1,6 @@
 # Measuring advance warning in gem5
 
-[Findings and figures](README.md) · [Demand patterns](failures.md) · [M9 reference](../m9/results/README.md)
+[Combined Conventional study and Level 3 protocol](README.md) · [Stride diagnostic and original figures](stride_study.md) · [Demand patterns](failures.md) · [M9 reference](../m9/results/README.md)
 
 ## What the processor could see
 
@@ -26,7 +26,7 @@ The [GAP ledger](captures.csv) and [micro ledger](micro.csv) give per-stream SHA
 
 The trigger uses only information available at its native notification. Earlier retired context must have a strictly smaller commit tick. We exclude unresolved tails from scoring and report eligible triggers separately in [native.csv](native.csv). In particular, test activation rates are rates on scoreable triggers. The last partially observed runs cannot supply complete labels.
 
-**Level 1** observes the mismatch itself. That feedback can help later accesses. It cannot warn of its own demand before issue. **Level 2** uses the PC's address, interval, run and confidence history. **Level 3** adds observable context from other instructions and tries to warn before the demand issues. To isolate the benefit of context, both E3 and E7 attempt the same early label. A positive label requires
+For this Stride diagnostic only, **Level 1** observes the mismatch itself. That feedback can help later accesses. It cannot warn of its own demand before issue. **Level 2** uses the PC's address, interval, run and confidence history. **Level 3** adds observable context from other instructions and tries to warn before the demand issues. To isolate the benefit of context, both E3 and E7 attempt the same early label. A positive label requires
 
 ```text
 first break at a distance of 1 through H distinct observations
