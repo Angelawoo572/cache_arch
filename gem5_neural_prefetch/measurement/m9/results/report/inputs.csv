@@ -1,0 +1,4 @@
+input_folder,file,rows,sha256
+results,windows.csv,1580,3977ff72d31b3f955648c62fb35bab9dfcdfe1f01f4e3ca52c8394684a42b65f
+results,mechanisms.csv,18960,104880a953f9e4d52104a9e6e413314108a9b8f88bd27f63cefc6862c2a92e78
+results,lifecycle.csv,420,9394a901efa24b68dcc39b57bce2d6f45a9b68e7f259420c77382ba7ab6284f8
