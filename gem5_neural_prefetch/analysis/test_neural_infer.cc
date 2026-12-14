@@ -55,13 +55,40 @@ void stream(int depth,int width) {
         assert(std::equal(cold.begin(),cold.end(),t.lookup(slot,false)));
     }
 }
+void flatHistory() {
+    Sequence seq{};
+    FlatRow row{};
+    // The first two real steps exercise both signs of half-way line steps.
+    seq[13]={Byte(0b10101),12,1,134};
+    seq[14]={Byte(0b01011),5,4,126};
+    seq[15]={Byte(0b11111),0,12,122};
+    for(unsigned span:{4,8,16}) {
+        row.fill(-99);
+        flatten(seq,span,row);
+        auto start=row.end()-8*span;
+        assert(std::all_of(row.begin(),start,[](auto x){return x==-99;}));
+        assert(std::all_of(start,row.end()-24,[](auto x){return x==0;}));
+        Value last[]={32,0,32,0,32,32,3,2, 32,32,0,32,0,13,11,0, 32,32,32,32,32,0,32,-2};
+        assert(std::equal(row.end()-24,row.end(),last));
+    }
+    std::mt19937 rng(9);
+    for(auto &s:seq)
+        s={Byte(1|(rng()%32)),Byte(rng()%13),Byte(rng()%13),Byte(1+rng()%255)};
+    flatten(seq,history::Depth,row);
+    for(unsigned span:{1,2,4,8,16}) {
+        FlatRow suffix{};
+        flatten(seq,span,suffix);
+        assert(std::equal(suffix.end()-8*span,suffix.end(),row.end()-8*span));
+    }
+}
 } // namespace
 
 int main() {
+    flatHistory();
     assert(requantize(5,-1)==2 && requantize(7,-1)==4);
     assert(requantize(-5,-1,-128)==-2 && requantize(-7,-1,-128)==-4);
     assert(requantize(-40,3)==0 && requantize(40,3)==128);
     for(int depth:{2,3,4})
         for(int width:{2,4}) stream(depth,width);
-    std::cout<<"Streaming TCN and full convolution agree\n";
+    std::cout<<"Flat history packing and streaming TCN tests passed\n";
 }

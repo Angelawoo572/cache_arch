@@ -2,7 +2,9 @@
 
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
-[Neural indicator](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+[Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+
+**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The next address comparison can reuse its exact event admissions and handoff cycles on Sacramento.
 
 ## What runs today?
 
@@ -21,6 +23,9 @@ Only the table-based engine has run in closed-loop gem5. The tree, MLP and causa
 From `cache/gem5_neural_prefetch`, use Python 3 with the checked-in tables. These commands read existing measurements.
 
 ```sh
+python3 analysis/frozen_indicator.py
+python3 analysis/flat_report.py --frozen
+python3 analysis/flat_report.py
 python3 analysis/neural_report.py
 python3 analysis/neural_report.py --no-pr
 python3 analysis/neural_report.py --timing split
@@ -40,6 +45,6 @@ For the simulator and training runs on Sacramento, see [build and capture](sim/R
 
 ## Next question
 
-The MLP transfers best in the omitted-algorithm test, but a shared 32-lane array misses many triggers. Can a small front end identify which events deserve a neural query? At commit, can a learned address choice recover more of the opportunities that the fixed rule misses?
+Outside PageRank, fixed address rules reach 2.33% of the later gaps with the frozen indicator. With the same slots, ideal line choice reaches 22.68%. How much of that difference can a causal address predictor recover?
 
 [Initial measurements](measurement/FINDINGS.md) · [Design memo](DESIGN.md) · [Trace schema](DATA_COLLECTION.md) · [Hardware accounting](measurement/indicator/hardware.csv)

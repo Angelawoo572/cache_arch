@@ -161,7 +161,7 @@ def integer(spec, packed, x, h, exact=False, fusion_only=False):
     count = spec.depth if spec.arch == "tcn" else 0
     x = to_input(x, 5 if count or fusion_only else 7)
     if spec.history:
-        h = to_input(h, 7)
+        h = to_input(h, 5 if fusion_only else 7)
     for i in range(count):
         h = layer(h.reshape(-1, packed[i][0].shape[0]), i)
     if spec.history:

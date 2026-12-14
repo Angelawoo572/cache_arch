@@ -182,6 +182,20 @@ struct Temporal {
     }
 };
 
+// All flat models read a suffix of the same published steps. Decode once
+// per query at the scalar input scale. A missing tag gives an all-zero row.
+using FlatRow = std::array<Value,8*history::Depth>;
+
+void flatten(const Sequence &steps,unsigned span,FlatRow &row) {
+    Value *p=row.end()-8*span;
+    for(auto s=steps.end()-span;s!=steps.end();++s) {
+        for(unsigned b=0;b<5;++b) *p++=32*((s->flags>>b)&1);
+        *p++=divide(32*s->interval,12);
+        *p++=divide(32*s->service,12);
+        *p++=divide(int(s->delta)-128,4);
+    }
+}
+
 struct Node { int left,right,feature,cut,utility,gap; };
 
 struct Model {
@@ -192,6 +206,7 @@ struct Model {
     std::array<int,257> lut;
     Temporal temporal;
     bool shuffled;
+    unsigned flatSpan=0;
     std::ofstream out;
 
     Model(const std::string &dir,const std::string &arg,int slots) {
@@ -204,7 +219,12 @@ struct Model {
         in>>arch>>span>>kernel>>depth>>channels>>hidden>>heads>>nx>>nh;
         shuffled=arch=="shuffled";
         bool tcn=arch=="tcn" || shuffled;
-        if(heads!=2 || (tcn && (kernel!=2 || span!=(1<<depth))) || (!tcn && span))
+        if(arch=="flat") {
+            if(span<1 || unsigned(span)>history::Depth || nh!=8 || channels || kernel || depth)
+                throw std::runtime_error("invalid flat history shape");
+            flatSpan=span;
+        }
+        if(heads!=2 || (tcn && (kernel!=2 || span!=(1<<depth))) || (!tcn && !flatSpan && span))
             throw std::runtime_error("expected dual-head tree, MLP or causal binary TCN");
         std::vector<int> ids(nx),fields(nh);
         for(int &k:ids) in>>k;
@@ -214,7 +234,10 @@ struct Model {
             scalar.emplace_back(k,maximum,arch=="tree"?128:32);
         }
         for(int &k:fields) in>>k;
-        features.resize(nx+channels);
+        if(flatSpan && fields!=std::vector<int>{0,1,2,3,4,5,6,7})
+            throw std::runtime_error("flat history field order");
+        int fan=nx+channels+8*flatSpan;
+        features.resize(fan);
         for(int &q:lut) in>>q;
         in>>count;
         if(arch=="tree") {
@@ -223,14 +246,15 @@ struct Model {
         } else {
             if(count!=(tcn?depth:0)+2) throw std::runtime_error("wrong neural depth");
             if(tcn) temporal.load(in,depth,channels,span,fields,shuffled?0:slots);
-            layers.emplace_back(in,nx+channels,hidden);
+            layers.emplace_back(in,fan,hidden);
             layers.emplace_back(in,hidden,heads);
         }
         out.exceptions(std::ios::failbit|std::ios::badbit);
         out.open(dir+"/"+arg.substr(0,eq)+".u8",std::ios::binary);
     }
 
-    Scores score(const Features &x,unsigned slot,unsigned valid,const Sequence *seq,uint32_t event) {
+    Scores score(const Features &x,unsigned slot,unsigned valid,const Sequence *seq,uint32_t event,
+                 const FlatRow &flat) {
         Value *p=features.data();
         for(auto &c:scalar)
             *p++=c.lookup[std::min<size_t>(x[c.index],c.lookup.size()-1)];
@@ -242,6 +266,7 @@ struct Model {
             }
             return {Byte(nodes[i].utility),Byte(nodes[i].gap)};
         }
+        if(flatSpan) std::copy(flat.end()-8*flatSpan,flat.end(),p);
         if(temporal.channels) {
             auto y=shuffled ? temporal.shuffle(valid?seq[slot]:Sequence{},valid,event)
                             : temporal.lookup(slot,valid!=0);
@@ -262,9 +287,12 @@ int main(int argc,char **argv) {
     State state(slots,std::stoul(argv[4]),std::stoul(argv[5]),std::stoul(argv[6]));
     std::vector<Model> models;
     std::vector<Sequence> seq;
+    FlatRow flat{},cold{};
+    unsigned span=0;
     for(int i=8;i<argc;++i) {
         models.emplace_back(argv[7],argv[i],slots);
-        if(models.back().shuffled) seq.resize(slots);
+        span=std::max(span,models.back().flatSpan);
+        if(models.back().shuffled || span) seq.resize(slots);
     }
 
     auto publish=[&](const Entry &e) {
@@ -291,8 +319,9 @@ int main(int argc,char **argv) {
         while(pos<occ.size() && occ[pos].tick<h.tick) ++pos;
         auto x=state.query(h,s,h.tick/period,pos?occ[pos-1].packed:0,publish);
         unsigned slot=&state.slot(s.consumer)-state.table.data();
+        if(span && x[7]) flatten(seq[slot],span,flat);
         for(auto &m:models) {
-            Scores q=m.score(x,slot,x[7],seq.data(),n);
+            Scores q=m.score(x,slot,x[7],seq.data(),n,x[7]?flat:cold);
             m.out.write(reinterpret_cast<const char*>(q.data()),q.size());
         }
         ++n;

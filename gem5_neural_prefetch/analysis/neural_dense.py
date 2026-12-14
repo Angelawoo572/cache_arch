@@ -12,16 +12,16 @@ from neural_data import CFG, OUT, WORK, write
 from neural_train import selected
 
 
-def replay(row, config=None, work=WORK, modeldir=OUT / "models"):
+def replay(row, config=None, work=WORK, modeldir=OUT / "models", binary=WORK / "infer"):
     start = perf_counter()
     w = row["window"]
     path = work / w
     config = config or selected()
-    tag = config["tcn"]["tag"]
+    tag = next(iter(config.values()))["tag"]
     assert all(r["tag"] == tag for r in config.values())
     profile = next(r for r in CFG["updates"] if r[0] == tag)
     models = {f"{m}_{s}": modeldir / f"{m}_{s}.txt" for s in CFG["replicas"] for m in config}
-    args = [str(WORK / "infer"), str(RAW / w), row["period"], *map(str, profile[1:]), str(path)]
+    args = [str(binary), str(RAW / w), row["period"], *map(str, profile[1:]), str(path)]
     subprocess.run(args + [f"{k}={v}" for k, v in models.items()], check=True)
     n = len(arrays(w))
     ids = np.fromfile(RAW / w / "sample.bin", "<u4")

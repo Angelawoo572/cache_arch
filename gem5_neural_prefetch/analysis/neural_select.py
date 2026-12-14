@@ -18,13 +18,15 @@ from neural_search import average, encode, fit, predict
 
 
 def coded(s, model, bits):
-    return pack(model, bits, fusion_only=True) if s.arch == "mlp" else encode(s, model, bits)
+    return (
+        pack(model, bits, fusion_only=True) if s.arch in ("mlp", "flat") else encode(s, model, bits)
+    )
 
 
 def infer(s, encoded, bits, x, h):
     return (
         integer(s, encoded, x, h, fusion_only=True)
-        if s.arch == "mlp"
+        if s.arch in ("mlp", "flat")
         else predict(s, encoded, bits, x, h)
     )
 
@@ -57,6 +59,8 @@ def query_ii(x, spec):
     if spec.arch == "tree":
         return 1
     groups = CFG["mac_lanes"] // 8
+    if spec.arch == "flat":
+        x += 8 * spec.history
     return math.ceil((x + spec.channels) / 8) * math.ceil(spec.hidden / groups) + math.ceil(
         spec.hidden / 8
     ) * math.ceil(2 / groups)

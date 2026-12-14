@@ -130,7 +130,7 @@ def run(job, work=WORK, modeldir=OUT / "models"):
         examples=len(x),
         seconds=seconds,
     )
-    key = f"{family}_{seed}"
+    key = f"{row.get('name', family)}_{seed}"
     if not omit:
         export(modeldir / (key + ".txt"), family, s, weights)
     tests = []

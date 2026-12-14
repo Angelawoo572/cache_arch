@@ -1,5 +1,7 @@
 # Does the prefetch indicator need ordered history?
 
+**Follow-up.** The [flat-history comparison](flat/README.md) selected a four-unit scalar MLP for the [frozen indicator](frozen/README.md). The MLP below is the original eight-unit baseline.
+
 **Keep the small MLP as the neural candidate. Keep the credit tree as the system baseline.** The MLP transfers better when the fit excludes an entire algorithm. The ordered TCN fails to beat both the MLP and a retrained shuffled TCN on timely reach outside PageRank at any tested length. Even the best gate here leaves a large gap between knowing when to act and finding the right line.
 
 [Eight figures](Neural-Indicator.pdf) · [Methods and commands](methods.md) · [Integer models](models/) · [Five-seed results](comparison.csv) · [Architecture search](stream_search.csv) · [State updates](history.md) · [Hardware](stream_cost.md)

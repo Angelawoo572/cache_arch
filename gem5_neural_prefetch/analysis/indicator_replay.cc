@@ -204,6 +204,13 @@ constexpr auto Columns=
     "preset,preset_ticks,preset_d32,preset_d32_ticks,preset_onset,preset_onset_ticks,"
     "preset_C,preset_P,preset_F\n";
 
+// Earliest handoff before shared reservations. Both the label-free schedule
+// and the retrospective evaluator charge the same lookup and tap delay.
+inline I readyCycle(I at,I tap,const Config &z) {
+    constexpr unsigned address[3]={1,2,12};
+    return at+2+z.decision+address[tap]+3+1;
+}
+
 Result run(const Dataset &d,const Config &z,const std::vector<Byte> &scores,
            const std::vector<Byte> &lanes={}, std::vector<Byte> *outcomes=nullptr) {
     if (!lanes.empty() && lanes.size()!=d.events.size())
@@ -215,12 +222,11 @@ Result run(const Dataset &d,const Config &z,const std::vector<Byte> &scores,
     Result r;
     std::vector<Byte> reach(d.gaps.size()), packed(d.gaps.size()), preset(d.gaps.size());
     std::vector<std::pair<I,I>> eligible;
-    constexpr unsigned address[3]={1,2,12};
     for (size_t i=0;i<d.events.size();++i) {
         if (scores[i]<z.cutoff) continue;
         const Event &e=d.events[i];
         ++r.selected[e.tap];
-        I ready=e.at+2+z.decision+address[e.tap]+3+1;
+        I ready=readyCycle(e.at,e.tap,z);
         // Each accepted call is charged even if it yields no address at all.
         I predicted=lanes.empty() ? z.outputs : lanes[i];
         I width=std::clamp(predicted,1u,z.outputs);
