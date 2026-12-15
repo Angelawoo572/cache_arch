@@ -113,8 +113,9 @@ struct Net {
 struct Stream {
     std::array<Sample,Ring> ring{};
     std::array<Context,Rows> streams{};
+    static I set(U pc){return ((pc^(pc>>5)^(pc>>11))&((Rows/4)-1))*4;}
     Context &find(U pc,I idx){
-        unsigned start=((pc^(pc>>5)^(pc>>11))&((Rows/4)-1))*4;
+        unsigned start=set(pc);
         Context *slot=&streams[start];
         for(unsigned i=start;i<start+4;i++){
             auto &r=streams[i];
@@ -172,7 +173,12 @@ struct Learner {
     struct Update {U pc,root,value; Edge e; I ready;};
     struct Record {U producer=0,last=0,lastValue=0;Edge e;I published=0;};
     Stream hist;
-    std::array<Record,16> table{};
+    // One producer tag per way. Preserve the original flat primary array
+    // for single-record replay. Additional payloads share the producer tag.
+    static constexpr I MaxFanout=4, Producers=16;
+    I fanout=1;
+    std::array<Record,Producers> table{};
+    std::array<std::array<Record,MaxFanout-1>,Producers> siblings{};
     std::deque<Update> updates;
     Net net;
     int mode=0;
@@ -189,30 +195,101 @@ struct Learner {
         if(!in)throw std::runtime_error("incomplete typed B model "+file);
     }
     static I set(U pc){return ((pc^(pc>>5)^(pc>>11))&3)*4;}
-    const Record *read(U pc) const {
-        for(I i=set(pc);i<set(pc)+4;i++)if(table[i].producer==pc)return &table[i];
-        return nullptr;
+    const Record &record(I way,I lane) const {
+        return lane?siblings[way][lane-1]:table[way];
+    }
+    I wayOf(U pc) const {
+        for(I i=set(pc);i<set(pc)+4;i++)if(table[i].producer==pc)return i;
+        return Producers;
+    }
+    // Without a specified consumer the highest support wins. A tie keeps
+    // the earlier physical lane, so equal votes do not alternate at commit.
+    const Record *read(U pc,U consumer=0) const {
+        I way=wayOf(pc);
+        if(way==Producers)return nullptr;
+        const Record *best=nullptr;
+        for(I k=0;k<fanout;k++){
+            const auto &r=record(way,k);
+            if(!r.e.width || (consumer && consumer!=r.e.consumer))continue;
+            if(!best || r.e.support>best->e.support)best=&r;
+        }
+        return best;
+    }
+    Edge describe(const Record &r,I at) const {
+        Edge out=r.e;
+        out.age=at-r.published;
+        out.distance=distance?distance:leads[out.form()];
+        return out;
     }
     Edge lookup(U pc,I at) const {
         auto *p=read(pc);
         if(!p || p->published>=at || p->e.support<required)return {};
-        Edge out=p->e;
-        out.age=at-p->published;
-        out.distance=distance?distance:leads[out.form()];
+        return describe(*p,at);
+    }
+    using Edges=std::array<Edge,MaxFanout>;
+    Edges candidates(U pc,I at,I width,const Context &c) const {
+        Edges out{};
+        if(!c.strength || !c.stride || c.width!=width)return out;
+        I way=wayOf(pc);
+        if(way==Producers)return out;
+        I count=0;
+        for(I k=0;k<fanout;k++){
+            const auto &r=record(way,k);
+            if(!r.e.width || r.e.width!=width || r.published>=at || r.e.support<required)continue;
+            I pos=count++;
+            while(pos && r.e.support>out[pos-1].support){
+                out[pos]=out[pos-1];
+                --pos;
+            }
+            out[pos]=describe(r,at);
+            out[pos].stride=c.stride;
+        }
         return out;
+    }
+    // Read after step(), using its retired producer context. This access
+    // neither advances the stride a second time nor publishes pending work.
+    Edges alternatives(U pc,I at,unsigned width) const {
+        for(I i=Stream::set(pc);i<Stream::set(pc)+4;i++){
+            const auto &c=hist.streams[i];
+            if(c.pc==pc)return candidates(pc,at,width,c);
+        }
+        return {};
     }
     static bool same(const Edge &a,const Edge &b){
         return a.consumer==b.consumer && a.width==b.width && a.shift==b.shift && a.base==b.base;
     }
+    I lastWrite(I way) const {
+        I stamp=table[way].published;
+        for(I k=1;k<fanout;k++)stamp=std::max(stamp,record(way,k).published);
+        return stamp;
+    }
+    Record &destination(const Update &u){
+        I way=set(u.pc);
+        for(I i=set(u.pc);i<set(u.pc)+4;i++){
+            if(table[i].producer==u.pc){way=i;break;}
+            if(!table[i].producer || lastWrite(i)<lastWrite(way))way=i;
+        }
+        auto &primary=table[way];
+        if(fanout==1)return primary;
+        if(primary.producer!=u.pc){
+            siblings[way]={};
+            return primary;
+        }
+        // The consumer owns its slot even if its transform changes. Only a
+        // new consumer may replace the oldest confirmed observation outright.
+        Record *victim=&primary;
+        for(I k=0;k<fanout;k++){
+            auto &r=k?siblings[way][k-1]:primary;
+            if(!r.e.width || r.e.consumer==u.e.consumer)return r;
+            if(r.published<victim->published)victim=&r;
+        }
+        *victim={};
+        return *victim;
+    }
     void publish(I at){
         while(!updates.empty() && updates.front().ready<at){
             auto u=updates.front();updates.pop_front();
-            Record *r=&table[set(u.pc)];
-            for(I i=set(u.pc);i<set(u.pc)+4;i++){
-                auto &a=table[i];
-                if(a.producer==u.pc){r=&a;break;}
-                if(!a.producer || a.published<r->published)r=&a;
-            }
+            Record *r=&destination(u);
             if(r->producer!=u.pc)*r={};
             else if(!same(r->e,u.e)){
                 if(r->e.support>1){--r->e.support;continue;}
@@ -232,15 +309,13 @@ struct Learner {
         hist.generate(c,at,idx,va,width,service,flags,h,mode==2,f);
         hist.retire(c,at,idx,va,width,value,service);
         // Reading a trained producer never depends on the success of a new key job.
-        Edge out=lookup(pc,at);
-        if(out.width!=width || !c.strength || !c.stride)out={};
-        else out.stride=c.stride;
+        Edge out=candidates(pc,at,width,c)[0];
         if(!f.n)return out;
         ++queries;
         I ready=at;
         int pick=0,margin=0;
         auto &first=f.keys[0];
-        const auto *seen=read(first.producer);
+        const auto *seen=f.n==1?read(first.producer,pc):nullptr;
         if(f.n==1 && seen && seen->e.support>=required &&
            seen->e.consumer==pc && seen->e.base==first.base &&
            seen->e.shift==first.shift && seen->e.width==first.width){

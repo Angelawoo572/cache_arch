@@ -1,0 +1,13 @@
+{
+  "arm": "broad",
+  "config": [
+    2,
+    2,
+    1,
+    0
+  ],
+  "price": "0.25",
+  "unrestricted": "broad",
+  "alternate_witness": -1,
+  "seed": 811
+}

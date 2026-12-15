@@ -124,13 +124,29 @@ Tick
 NpM9Stride::nextPrefetchReadyTime() const
 {
     Tick t=Stride::nextPrefetchReadyTime();
-    return owner?owner->next(t,false):t;
+    return owner?owner->next(t,1):t;
 }
 Tick
 NpM9Spp::nextPrefetchReadyTime() const
 {
     Tick t=NpSignaturePathV2::nextPrefetchReadyTime();
-    return owner?owner->next(t,true):t;
+    return owner?owner->next(t,2):t;
+}
+Tick
+NpM9Sink::nextPrefetchReadyTime() const
+{
+    return owner?owner->next(MaxTick,3):MaxTick;
+}
+PacketPtr
+NpM9Sink::getPacket()
+{
+    if (!owner || !owner->hasTraversal(3) || !owner->allowed()) return nullptr;
+    auto pkt=owner->traversal(false,3);
+    if (pkt) {
+        prefetchStats.pfIssued++;
+        ++issuedPrefetches;
+    }
+    return pkt;
 }
 PacketPtr
 NpM9Stride::getPacket()
@@ -149,8 +165,8 @@ NpM9Spp::getPacket()
     bool fastReady=NpSignaturePathV2::nextPrefetchReadyTime()<=curTick();
     if (!owner->allowed())
         return nullptr;
-    bool slowPresent=owner->hasTraversal();
-    if (auto pkt=owner->traversal(fastReady)) return pkt;
+    bool slowPresent=owner->hasTraversal(2);
+    if (auto pkt=owner->traversal(fastReady,2)) return pkt;
     if (!fastReady && slowPresent) return nullptr;
     return owner->conventional(2,NpSignaturePathV2::getPacket());
 }
@@ -161,6 +177,7 @@ NpM9::NpM9(const NpM9Params &p)
       l1(p.l1d),l2(p.l2),l3(p.l3),
       stride(dynamic_cast<prefetch::NpM9Stride*>(l1->pf())),
       spp(dynamic_cast<prefetch::NpM9Spp*>(l2->pf())),
+      sink(dynamic_cast<prefetch::NpM9Sink*>(l3->pf())),allLLC(p.ml_dest=="LLC"),
       dir(p.out_dir),warm(p.start_inst),measure(p.measure_insts),
       record(p.record_events),meter(p.budget),
       engine({p.starts,p.distance,p.depth,p.width,p.budget},*this),
@@ -171,6 +188,13 @@ NpM9::NpM9(const NpM9Params &p)
 {
     fatal_if(FullSystem || !stride || !spp || l2->getBlockSize()!=64 ||
              !measure, "NpM9 requires the fixed x86 SE hierarchy and ROI");
+    fatal_if((p.ml_dest!="L2" && !allLLC && p.ml_dest!="LEAF") ||
+             (p.ml_dest!="L2")!=bool(sink) || (sink && p.neural_config.empty()),
+             "ML destination and attached cache ports disagree");
+    if (sink) {
+        l3->observer=this;
+        sink->owner=this;
+    }
     l1->observer=l2->observer=this;
     stride->owner=this;
     spp->owner=this;
@@ -192,8 +216,8 @@ NpM9::regProbeListeners()
     connectListener<ProbeListenerArg<NpM9,Inst>>(this,"Commit",&NpM9::onCommit);
     connectListener<ProbeListenerArg<NpM9,Data>>(
         this,"DataAccessComplete",&NpM9::onComplete);
-    for (int level:{1,2}) {
-        ProbeManager *pm=(level==1?l1:l2)->getProbeManager();
+    for (int level=1;level<=(sink?3:2);++level) {
+        ProbeManager *pm=(level==1?l1:level==2?l2:l3)->getProbeManager();
         for (unsigned stage:{1u,2u,4u}) {
             const auto label=stage==1?"Hit":stage==2?"Miss":"Fill";
             listeners.push_back(pm->connect<ProbeListenerArgFunc<CacheAccessProbeArg>>(
@@ -220,12 +244,13 @@ NpM9::wake(Word when)
 void
 NpM9::packetReady(Word when)
 {
-    l2->schedMemSideSendEvent(at(meter.eligible(when)));
+    auto *dest=target(engine.terminal())==3?l3:l2;
+    dest->schedMemSideSendEvent(at(meter.eligible(when)));
 }
 Tick
-NpM9::next(Tick t,bool allowSlow) const
+NpM9::next(Tick t,unsigned level) const
 {
-    if (allowSlow && engine.ready()!=m9::Never)
+    if (hasTraversal(level) && engine.ready()!=m9::Never)
         t=std::min(t,at(engine.ready()));
     if (t==MaxTick) return t;
     return std::max(t,at(meter.eligible(cycle())));
@@ -241,20 +266,47 @@ NpM9::allowed()
 m9::State
 NpM9::probe(Word pa)
 {
+    return probeFor(pa,false);
+}
+m9::State
+NpM9::probeFor(Word pa,bool terminal)
+{
     if (l1->writing(pa) || l2->writing(pa)) return m9::State::Conflict;
     if (l1->inCache(pa,false) || l2->inCache(pa,false))
         return m9::State::Resident;
     if (l1->inMissQueue(pa,false) || l2->inMissQueue(pa,false))
         return m9::State::Pending;
+    // A terminal LLC request cannot force promotion to an upper cache.
+    // An intermediate LEAF request can still fetch a resident LLC line to L2.
+    if (target(terminal)==3) {
+        if (l3->writing(pa)) return m9::State::Conflict;
+        if (l3->inCache(pa,false)) return m9::State::Resident;
+        if (l3->inMissQueue(pa,false)) return m9::State::Pending;
+    }
     return m9::State::Missing;
+}
+unsigned
+NpM9::readCycles(Word) const
+{
+    // Charge the configured read path even if the line subsequently migrates.
+    return (allLLC ? l3 : l2)->fieldCycles();
 }
 bool
 NpM9::read(Word pa,unsigned bytes,Word &value)
 {
-    // A newer private copy can be dirty. Never fall through to L2 when
-    // an L1 copy exists but is unreadable, nor read through a writeback.
-    if (l1->writing(m9::line(pa)) || l2->writing(m9::line(pa))) return false;
-    return (l1->inCache(pa,false)?l1:l2)->field(pa,bytes,value);
+    // A newer private copy can be dirty. Never fall through to a lower
+    // level if an upper copy is present but unreadable or being written.
+    const Addr line=m9::line(pa);
+    if (l1->writing(line) || l2->writing(line)) return false;
+    auto *src=l1->inCache(pa,false)?l1:l2;
+    if (allLLC && src==l2 && !l2->inCache(pa,false)) {
+        if (l3->writing(line) || l1->inMissQueue(line,false) ||
+            l2->inMissQueue(line,false)) return false;
+        src=l3;
+    }
+    if (!src->field(pa,bytes,value)) return false;
+    if (roi && learned) ++totals.ml[src==l1?1:src==l2?2:3].fieldReads;
+    return true;
 }
 m9::Xlat
 NpM9::translate(Word va,Word,Word &)
@@ -302,8 +354,21 @@ NpM9::onCommit(const Inst &inst)
             std::memcpy(&value,inst->memData,bytes);
         else
             bytes=0;
+        unsigned flags=0;
+        if (roi && learned) {
+            auto it=mlOutcome.find(inst->seqNum);
+            if (it!=mlOutcome.end()) {
+                flags=it->second;
+                for (unsigned l:{2u,3u}) {
+                    unsigned state=(it->second>>(2*l))&3;
+                    if (state&2) ++totals.ml[l].committedLate;
+                    else if (state&1) ++totals.ml[l].committedHits;
+                }
+                mlOutcome.erase(it);
+            }
+        }
         if (outcomes)
-            outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum);
+            outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum,flags);
         engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
         if (learned)
             learned->commit(cycle(),inst->seqNum,inst->pcState().instAddr(),
@@ -414,19 +479,34 @@ NpM9::conventional(unsigned level,PacketPtr pkt)
 }
 
 PacketPtr
-NpM9::traversal(bool fastReady)
+NpM9::traversal(bool fastReady,unsigned level)
 {
-    if (fastReady && !preferBtu) return nullptr;
+    if (!hasTraversal(level) || (fastReady && !preferBtu)) return nullptr;
     m9::Request r{};
-    if (!engine.pop(cycle(),r)) return nullptr;
-    preferBtu=false;
-    auto req=std::make_shared<Request>(r.pa,64,0,requestor);
+    const bool ready=engine.pop(cycle(),r);
+    // The calling cache polls its own queue again. An expired or redundant
+    // head can also expose a request destined for the other port.
+    auto handoff=[&]{
+        if (engine.occupancy() && !hasTraversal(level))
+            packetReady(std::max(cycle()+1,engine.ready()));
+    };
+    if (!ready) { handoff(); return nullptr; }
+    if (level==2) preferBtu=false;
+    auto req=std::make_shared<Request>(r.pa,64,0,mlId(level));
     req->taskId(context_switch_task_id::Prefetcher);
     auto *pkt=new Packet(req,MemCmd::HardPFReq);
     pkt->allocate();
-    issue(2,{r.id,r.seq,r.pa,r.rel,16});
+    issue(level,{r.id,r.seq,r.pa,r.rel,16});
+    handoff();
     if (learned) {
-        feedbackTags.issue(2,r.pa,::online::FeedbackDirectory::Learned);
+        if (roi) {
+            auto &m=totals.ml[level];
+            ++m.issued;
+            if (r.source==m9::LocalPlan) ++m.local;
+            else if (r.source==m9::PointerPlan) ++m.roots;
+            else ++m.children;
+        }
+        feedbackTags.issue(level,r.pa,::online::FeedbackDirectory::Learned);
         learned->issued(cycle(),r);
     }
     if (r.rel) {
@@ -476,14 +556,14 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     auto &credit=credits[(pa>>6)%credits.size()];
     const bool tracked=level==2 && credit.rel && credit.pa==pa;
     const bool fill=stage==4;
-    if (outcomes && !pkt->isEviction())
+    if (level<=2 && outcomes && !pkt->isEviction())
         outcomes->access(level,stage,curTick(),pa,sequence(pkt),prefetchPacket(pkt),
             pkt->cmd.isSWPrefetch(),stage==1 && arg.cache.hasBeenPrefetched(pa,false));
     if (fill) {
         if (learned) {
             const auto id=pkt->req->requestorId();
             unsigned source=0;
-            if (id==requestor) source=::online::FeedbackDirectory::Learned;
+            if (id==mlId(level)) source=::online::FeedbackDirectory::Learned;
             else if (id==stride->sourceId()) source=::online::FeedbackDirectory::Stride;
             else if (id==spp->sourceId()) source=::online::FeedbackDirectory::Spp;
             feedbackTags.fill(level,pa,source);
@@ -498,12 +578,15 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
             engine.fill(cycle(),pa);
         if (it==q.end() || it->second.filled) return;
         auto &t=it->second;
-        const RequestorID expected=t.unit==16?requestor:
+        const RequestorID expected=t.unit==16?mlId(level):
                                     t.unit==1?stride->sourceId():spp->sourceId();
         if (pkt->req->requestorId()!=expected) return;
         t.filled=true;
         emit(t,5);
-        if (roi) ++totals.fills[t.unit];
+        if (roi) {
+            ++totals.fills[t.unit];
+            if (t.unit==16 && learned) ++totals.ml[level].filled;
+        }
         if (t.late) q.erase(it);
         return;
     }
@@ -527,7 +610,10 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     if (stage==1 && it!=q.end() && it->second.filled &&
         (!demand || !arg.cache.hasBeenPrefetched(pa,false))) {
         emit(it->second,10,2,sequence(pkt));
-        if (roi) ++totals.diverted;
+        if (roi) {
+            ++totals.diverted;
+            if (it->second.unit==16 && learned) ++totals.ml[level].diverted;
+        }
         q.erase(it);
         if (level==2 && demand) sample();
         return;
@@ -538,10 +624,22 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     auto &t=it->second;
     if (!t.filled && stage==2) {
         t.late=true;
-        if (roi) ++totals.late[t.unit];
+        if (roi) {
+            ++totals.late[t.unit];
+            if (t.unit==16 && learned) {
+                ++totals.ml[level].late;
+                if (sequence(pkt)) mlOutcome[sequence(pkt)]|=2u<<(2*level);
+            }
+        }
         emit(t,6,2,sequence(pkt));
     } else if (t.filled && stage==1) {
-        if (roi) ++totals.used[t.unit];
+        if (roi) {
+            ++totals.used[t.unit];
+            if (t.unit==16 && learned) {
+                ++totals.ml[level].used;
+                if (sequence(pkt)) mlOutcome[sequence(pkt)]|=1u<<(2*level);
+            }
+        }
         emit(t,6,1,sequence(pkt));
         q.erase(it);
     }
@@ -549,13 +647,17 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
 void
 NpM9::squashed(NpM9Cache *cache,Addr pa)
 {
-    if (learned) feedbackTags.discard(cache==l1?1:2,pa,false);
+    const unsigned level=cache==l1?1:cache==l2?2:3;
+    if (learned) feedbackTags.discard(level,pa,false);
     if (cache==l2) feedback(pa,false);
-    auto &q=outstanding[cache==l1?1:2];
+    auto &q=outstanding[level];
     auto it=q.find(pa);
     if (it==q.end() || it->second.filled) return;
     emit(it->second,10,1);
-    if (roi) ++totals.squashes;
+    if (roi) {
+        ++totals.squashes;
+        if (it->second.unit==16 && learned) ++totals.ml[level].squashed;
+    }
     q.erase(it);
 }
 
@@ -570,7 +672,10 @@ NpM9::invalidate(int level,const CacheDataUpdateProbeArg &arg)
     if (level==2 && credit.pa==pa && credit.filled) feedback(pa,false);
     auto it=q.find(pa);
     if (it==q.end() || !it->second.filled) return;
-    if (roi) ++totals.unused[it->second.unit];
+    if (roi) {
+        ++totals.unused[it->second.unit];
+        if (it->second.unit==16 && learned) ++totals.ml[level].unused;
+    }
     emit(it->second,7);
     q.erase(it);
 }
@@ -593,7 +698,7 @@ NpM9::begin()
     roi=true;
     engine.relations([this](const m9::Relation &r){seen(r);});
     // Warmup survivors are left-censored. Do not count them as new issues.
-    for (unsigned l:{1u,2u}) {
+    for (unsigned l=1;l<=(sink?3u:2u);++l) {
         for (const auto &e:outstanding[l]) emit(e.second,9,e.second.filled?2:1);
         for (const auto &e:staged[l]) emit(e.second,9,3);
     }
@@ -604,7 +709,7 @@ NpM9::begin()
 void
 NpM9::end()
 {
-    for (unsigned l:{1u,2u}) {
+    for (unsigned l=1;l<=(sink?3u:2u);++l) {
         for (const auto &e:outstanding[l]) {
             if (!e.second.late) {
                 emit(e.second,8);
@@ -636,7 +741,30 @@ NpM9::report()
     std::map<std::string,Word> fields;
     fields["online_ticks"]=curTick()-roiStart;
     if (learned) learned->report(fields);
-    if (learned) fields["learned_feedback_conflicts"]=feedbackTags.conflicts;
+    if (learned) {
+        fields["learned_feedback_conflicts"]=feedbackTags.conflicts;
+        fields["ml_root_level"]=target(false);
+        fields["ml_leaf_level"]=target(true);
+        fields["ml_read_cycles"]=readCycles(0);
+        fields["ml_field_reads_l1"]=totals.ml[1].fieldReads;
+        for (unsigned l:{2u,3u}) {
+            const auto &m=totals.ml[l];
+            std::string suffix="_l"+std::to_string(l);
+            fields["issued_btu"+suffix]=m.issued;
+            fields["filled_btu"+suffix]=m.filled;
+            fields["used_btu"+suffix]=m.used;
+            fields["late_btu"+suffix]=m.late;
+            fields["unused_btu"+suffix]=m.unused;
+            fields["diverted_btu"+suffix]=m.diverted;
+            fields["squashed_btu"+suffix]=m.squashed;
+            fields["ml_field_reads"+suffix]=m.fieldReads;
+            fields["ml_local"+suffix]=m.local;
+            fields["ml_roots"+suffix]=m.roots;
+            fields["ml_children"+suffix]=m.children;
+            fields["ml_committed_hits"+suffix]=m.committedHits;
+            fields["ml_committed_late"+suffix]=m.committedLate;
+        }
+    }
     auto &s=engine.stats;
     fields["roi_insts"]=committed-warm;
     fields["s7_rows"]=s7.rows(); fields["s10_rows"]=s10.rows();

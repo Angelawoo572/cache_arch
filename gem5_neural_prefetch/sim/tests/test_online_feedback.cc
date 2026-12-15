@@ -44,6 +44,16 @@ int main() {
     assert(!hit(2, even).flags && !hit(1, even).flags);
     assert(!d.conflicts);
 
+    // An LLC use can return credit but never fabricates an L2 first use.
+    d.issue(3, even, Directory::Learned);
+    d.fill(3, even, Directory::Learned);
+    assert(miss(2, even).flags == (1 | 16));
+    assert(hit(3, even).rescued && !hit(3, even).rescued);
+    d.issue(3, odd, Directory::Learned);
+    assert(!miss(3, odd).flags);
+    d.fill(3, odd, Directory::Learned);
+    assert(!hit(3, odd).rescued);
+
     // A stale fill or eviction cannot consume a replacement, including a
     // replacement whose source and within-page line offset happen to match.
     d.issue(2, even, Directory::Learned);

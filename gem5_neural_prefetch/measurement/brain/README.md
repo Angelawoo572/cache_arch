@@ -1,5 +1,9 @@
 # Where can a neural prefetcher help?
 
+**[Follow-up with multiple consumers and cache placement](lists/README.md)** · [Updated figures](lists/Address-Lists.pdf) · [Reproduction](lists/methods.md)
+
+## Original joint design
+
 The joint prefetcher raised IPC **23.43% ± 0.14 percentage points** over Stride plus SPP. It finished ahead of the stronger D32 engine on both BFS and both connected-components windows. Across all eight windows, **D32 was faster and used less DRAM traffic**. The neural design had 8.36% lower IPC and 10.33% more traffic than D32.
 
 [English briefing](Neural-Prefetching.pdf) · [Architecture on one page](architecture.pdf) · [Inputs, labels and execution](design.md) · [How to reproduce](methods.md) · [Hardware budget](storage.md)

@@ -87,6 +87,45 @@ void route(const std::string &config,bool allow){
     r.load(0x4125,root+20,130);r.step(32);
     assert(r.get("evaluated")==2);
 }
+void spatial(){
+    brain_c::C c;
+    c.spatialRange(32);
+    auto observe=[&](unsigned t,unsigned line,unsigned flags,bool rescued=false){
+        c.observe(t,1,line*64,4,9,flags,rescued,{});
+    };
+    observe(0,100,0);
+    observe(5,102,1);
+    observe(8,101,1);
+    assert(c.witnesses(1)==0); // the gap at 5 is not yet visible
+    observe(9,230,1);
+    assert(c.witnesses(1)==1 && c.witnesses(33)==0);
+    observe(15,231,0,true);
+    observe(23,232,0);
+    assert(c.witnesses(1)==2); // neither a backward nor a distant jump counts
+    for(unsigned i=0;i<9;++i)observe(30+i*5,240+i,0);
+    assert(!c.witnesses(1));
+}
+void sharedRoot(const std::string &config,bool allow){
+    Fixture r(config);
+    for(Word i=0;i<3;i++){
+        Word id=5+i*19;
+        r.load(0x4125,root+4*i,id); r.step(24);
+        r.load(0x4373,base+4*id,0); r.step(24);
+        r.load(0x4499,2*base+8*id,0); r.step(24);
+    }
+    Word predicted=root+4*(3+8);
+    r.mem.data[predicted]=123;
+    r.load(0x4125,root+12,99);
+    r.step(96);
+    assert(r.get("list_eligible")==1 && r.get("list_scored")==1);
+    if(!allow){
+        assert(!r.get("list_granted") && r.mem.translations.empty());
+        return;
+    }
+    assert(r.get("authorized_links")==2 && r.get("list_children")==1);
+    assert((r.mem.reads==V{predicted}));
+    assert((r.mem.translations==V{predicted,base+4*123,2*base+8*123}));
+}
 void chain(const std::string &config){
     Fixture r(config);
     Relation first{1,2,base,4,2},second{2,3,root,8,-6};
@@ -110,8 +149,11 @@ void logOutcomes(){
     out.access(1,1,15,128,5,false,false,true);
     out.access(2,2,15,128,6,false,false,false);
     out.access(2,4,16,128,0,false,false,false);
-    for(int i=4;i<=7;i++)out.commit(1,2,i);
+    for(int i=4;i<=7;i++)out.commit(1,2,i,(i-4)*64);
     out.finish();
+    std::ifstream levels("ml_levels.bin",std::ios::binary);
+    for(int want:{0,4,8,12})assert(levels.get()==want);
+    assert(levels.get()==EOF);
     std::ifstream in("outcomes.bin",std::ios::binary);
     for(int want:{1,0,2,3}){
         in.ignore(16);assert(in.get()==want);
@@ -121,5 +163,6 @@ void logOutcomes(){
 }
 int main(){
     route("yes",true);route("no",false);
+    spatial();sharedRoot("list_yes",true);sharedRoot("list_no",false);
     chain("yes");logOutcomes();
 }

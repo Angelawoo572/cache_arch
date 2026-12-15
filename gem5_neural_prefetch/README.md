@@ -1,5 +1,11 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Latest gem5 results](measurement/brain/lists/README.md)** · [Figures](measurement/brain/lists/Address-Lists.pdf) · [Run the comparison](measurement/brain/lists/methods.md) · [Design questions](measurement/brain/lists/discussion.md)
+
+Across eight later GAP windows and five seeds, the neural prefetcher at L2 improved IPC 34.27% over Stride plus SPP. It finished 0.31% behind conventional D32 on average, with a 2.47 percentage point spread across seeds. The new B can follow two consumers from one returned value. In BC, the first consumer often determines whether both get a chance. The study separates relation storage, list width, gate calibration, local prediction and L2 versus LLC placement.
+
+## Original joint model
+
 **[Full gem5 comparison](measurement/brain/README.md)** · [English briefing](measurement/brain/Neural-Prefetching.pdf) · [Reproduce on Sacramento](measurement/brain/methods.md)
 
 Across eight later windows and five training seeds, the joint model raised IPC 23.43% over Stride plus SPP and increased DRAM bytes per thousand instructions by 14.32%. It beat D32 on BFS and connected components, but finished 8.36% behind D32 overall. In a follow-up, the neural Indicator with B alone gained 28.98% over Stride plus SPP, 4.24% behind D32.

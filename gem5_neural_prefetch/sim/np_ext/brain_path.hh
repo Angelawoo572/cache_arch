@@ -22,7 +22,14 @@ class Path final : public online::Interface {
         U pc;
         Edge e;
         bool need;
+        // A cached grant cannot transfer to a newly learned sibling.
+        std::array<m9::Relation,3> extra{};
         bool matches(const Key &k)const{
+            for(I i=0;i<extra.size();i++){
+                const auto &a=extra[i], &b=k.extra[i];
+                if(a.consumer!=b.consumer || a.base!=b.base || a.bytes!=b.bytes ||
+                   a.shift!=b.shift)return false;
+            }
             return pc==k.pc && need==k.need && typed_b::Learner::same(e,k.e) &&
                 e.stride==k.e.stride && e.distance==k.e.distance;
         }
@@ -30,12 +37,12 @@ class Path final : public online::Interface {
     struct Cache {Key key; I expiry,at,published; Output decision;};
     struct Work {
         Key key;
-        Edge next;
+        std::array<m9::Relation,4> next{};
         U seq,va;
         I at;
         brain_c::Input x;
         Output y;
-        bool scored;
+        bool scored,local;
     };
     struct Prev {U pc,va;};
     m9::Engine &port;
@@ -43,7 +50,7 @@ class Path final : public online::Interface {
     typed_b::Learner b;
     brain_c::C c;
     std::string router,ttl;
-    I depth=0,passive=0;
+    I depth=0,passive=0,limit=1,minLocal=0,byNeed=0;
     bool runA=false,runB=false;
     dist::Recent recent;
     std::array<dist::Entry,32> bank{};
@@ -88,10 +95,16 @@ class Path final : public online::Interface {
         const auto &e=w.key.e;
         U target=w.va+int64_t(e.stride)*e.distance;
         if(!e.width || (target&63)+e.width>64){++count["bad_root"];return;}
-        if(port.predictChain(base+w.at,base+ready+1,w.key.pc,target,w.seq,link(e),link(w.next))){
+        std::array<m9::Relation,4> first{};
+        first[0]=link(e);
+        I n=1;
+        for(const auto &r:w.key.extra)if(r.bytes)first[n++]=r;
+        if(port.predictList(base+w.at,base+ready+1,w.key.pc,target,w.seq,first,w.next,n)){
+            count["authorized_links"]+=n;
+            if(n>1)++count["list_plans"];
             ++count["root_plans"];
             ++count[e.shift<0?"bitmap_plans":e.shift?"scaled_plans":"direct_plans"];
-            if(w.next.consumer)++count["two_link_plans"];
+            if(w.next[0].consumer)++count["two_link_plans"];
         }
     }
     void proposeA(I now,const Work &w,bool active){
@@ -142,7 +155,21 @@ class Path final : public online::Interface {
         }
         if(router=="charged"){w.y.a=true;w.y.b=bool(w.key.e.consumer);}
         if(router=="open_b")w.y.b=bool(w.key.e.consumer);
-        bool x=w.y.a && runA,y=w.y.b && runB;
+        bool x=w.y.a && w.local,y=w.y.b && runB;
+        if(w.local)++count["local_scored"];
+        if(w.key.e.consumer)++count["linked_scored"];
+        if(w.local && w.key.e.consumer)++count["shared_scored"];
+        if(router=="neural"){
+            bool qa=w.local && w.y.scoreA>=c.cutA;
+            bool qb=w.key.e.consumer && w.y.scoreB>=c.cutB;
+            if(qa)++count["pass_a"];
+            if(qb)++count["pass_b"];
+            if(qa && qb)++count["pass_pair"];
+        }
+        if(w.key.extra[0].bytes){
+            ++count["list_scored"];
+            if(y)++count["list_granted"];
+        }
         ++count[x?(y?"both":"a_only"):(y?"b_only":"neither")];
         ++count[w.y.timing==0?"none":w.y.timing==1?"near":"far"];
         count["decision_cycles"]+=now-w.at;
@@ -159,10 +186,18 @@ class Path final : public online::Interface {
         f>>kind>>local>>keys>>gate>>router>>ttl>>mode>>depth>>degree>>distance>>passive>>spacing;
         if(!f || kind!="joint1" || !spacing || !depth || depth>2 || mode<0 || mode>3)
             throw std::runtime_error("invalid joint configuration "+path);
+        std::string extension;
+        if(f>>extension){
+            if(extension!="list1" || !(f>>b.fanout>>limit>>minLocal>>byNeed) ||
+               !(b.fanout==1 || b.fanout==2 || b.fanout==4) || !limit ||
+               limit>b.fanout || minLocal>8 || byNeed>1)
+                throw std::runtime_error("bad list configuration "+path);
+        }
         c.load(gate);
         runA=local!="off";runB=keys!="off";
         if(runA){
             a.load(local);
+            c.spatialRange(a.bank.hi(a.bank.bins-1));
             if(a.bank.slots!=bank.size())throw std::runtime_error("invalid A bank");
             if(degree==UINT32_MAX){a.counts=true;a.ii=a.macs=0;a.latency=2;a.degree=1;}
             else if(degree)a.degree=degree;
@@ -231,22 +266,59 @@ class Path final : public online::Interface {
             else ++count["feedback_overflow"];
         };
         record(frag,0);record(rescued&~frag,d.credit);
-        Edge e{},next{};
+        Edge e{};
+        typed_b::Learner::Edges choices{};
         if(runB){
             e=b.step(t,ordinal,pc,va,width,value,service,flags,[&](I at,I mac,I ii,I latency){
                 return reserve(at,mac,ii,latency,"mac_b");
             });
             if(e.consumer){
                 ++count["edges"];
-                if(depth==2)next=b.lookup(e.consumer,t);
+                choices[0]=e;
+                if(b.fanout>1){
+                    choices=b.alternatives(pc,t,width);
+                    // Each permission covers one root. Consult published
+                    // consumer histories before adding this producer event.
+                    if(byNeed) {
+                        unsigned best=0;
+                        for(I i=1;i<b.fanout && choices[i].consumer;i++){
+                            if(c.consumerNeed(t,choices[i].consumer)>
+                               c.consumerNeed(t,choices[best].consumer))best=i;
+                        }
+                        if(best)std::swap(choices[0],choices[best]);
+                    }
+                    e=choices[0];
+                    if(choices[1].consumer)++count["multi_edges"];
+                }
             }
         }
         auto x=c.observe(t,pc,va,width,service,flags,rescued,
                          {e.consumer,e.stride,e.support,e.shift,e.distance});
-        if(!e.consumer && (!runA || !width))return;
-        schedule(t+Lookup,{{pc,e,bool((flags&3)||rescued)},next,seq,va,t,x,{},false});
+        // Filter before taking a gate queue slot, including on reuse.
+        bool local=runA && width && c.witnesses(pc)>=minLocal;
+        if(local)++count["local_eligible"];
+        if(local && e.consumer)++count["shared_eligible"];
+        if(!e.consumer && !local){++count["bypassed"];return;}
+        Work w{{pc,e,bool((flags&3)||rescued)}, {},seq,va,t,x,{},false,local};
+        I n=0;
+        for(const auto &r:choices){
+            if(!r.consumer)break;
+            if(r.distance!=e.distance){++count["other_lead"];continue;}
+            if(n==limit){++count["capped"];continue;}
+            if(n)w.key.extra[n-1]=link(r);
+            if(depth==2)w.next[n]=link(b.lookup(r.consumer,t));
+            ++n;
+        }
+        if(n>1)++count["list_eligible"];
+        // Serialize additional descriptor reads and charge the need reduction.
+        I extra=(n>1?n-1:0)+(byNeed && choices[1].consumer);
+        count["extra_lookup_cycles"]+=extra;
+        schedule(t+Lookup+extra,w);
     }
     void report(std::map<std::string,U> &fields) override{
+        count["list_reads"]=port.stats.list_reads;
+        count["list_children"]=port.stats.list_children;
+        count["list_duplicates"]=port.stats.list_duplicates;
         count["attention_jobs"]=b.queries;count["link_drops"]=b.discards;
         count["key_bypass"]=b.fast;count["link_full"]=b.full;
         count["chosen"]=b.accepted;count["null"]=b.rejected;count["history_drops"]=c.drops;

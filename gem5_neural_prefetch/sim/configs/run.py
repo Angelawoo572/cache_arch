@@ -24,6 +24,7 @@ import np_machine
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--neural-config", default="")
+parser.add_argument("--ml-dest", choices=("L2", "LLC", "LEAF"), default="L2")
 parser.add_argument("--binary", required=True)
 parser.add_argument("--args", default="")
 parser.add_argument("--checkpoint", required=True, type=Path)
@@ -40,7 +41,10 @@ parser.add_argument("--trace-stride", action="store_true")
 parser.add_argument("--stdout", type=Path, default=None)
 args = parser.parse_args()
 
-board, hierarchy, cpu = np_machine.measured_board(args.arm)
+if args.ml_dest != "L2" and (not args.arm.startswith("m9_") or not args.neural_config):
+    parser.error("A nondefault --ml-dest requires an ML configuration")
+
+board, hierarchy, cpu = np_machine.measured_board(args.arm, args.ml_dest)
 board.set_se_binary_workload(
     BinaryResource(local_path=args.binary),
     arguments=shlex.split(args.args),
@@ -53,6 +57,7 @@ if args.arm.startswith("m9_"):
     from m5.objects import NpM9
     cpu.m9 = NpM9(
         neural_config=args.neural_config,
+        ml_dest=args.ml_dest,
         trace_stride=args.trace_stride,
         manager=cpu, l1d=hierarchy.l1d, l2=hierarchy.l2, l3=hierarchy.l3,
         out_dir=str(m5.options.outdir), record_events=args.capture is not None,
@@ -98,6 +103,7 @@ info = {
     "args": args.args,
     "checkpoint": str(args.checkpoint),
     "arm": args.arm,
+    "ml_dest": args.ml_dest,
     "prefetchers": np_machine.ARMS[args.arm],
     "signature_path_class": ("NpM9Spp" if args.arm.startswith("m9_")
                              else np_machine.SPP_CLASS.__name__),

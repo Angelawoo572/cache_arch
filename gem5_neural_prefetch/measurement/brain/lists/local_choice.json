@@ -1,0 +1,6 @@
+{
+  "label": "fast",
+  "mode": "shared",
+  "epoch": 10,
+  "degree": 4
+}

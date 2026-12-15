@@ -11,9 +11,10 @@ class Outcomes {
     struct Wait { U fill=0; bool pf=false; std::vector<U> loads; };
     std::unordered_map<U,Wait> waits[3];
     std::unordered_map<U,unsigned> flags;
-    std::ofstream out;
+    std::ofstream out,levels;
   public:
-    explicit Outcomes(const std::string &dir):out(dir+"/outcomes.bin",std::ios::binary){}
+    explicit Outcomes(const std::string &dir):out(dir+"/outcomes.bin",std::ios::binary),
+        levels(dir+"/ml_levels.bin",std::ios::binary){}
     void access(unsigned level,unsigned stage,U at,U line,U seq,bool pf,bool sw,bool marked){
         if(stage==4){
             auto &w=waits[level][line];
@@ -30,7 +31,7 @@ class Outcomes {
             }
         }
     }
-    void commit(U pc,U va,U seq){
+    void commit(U pc,U va,U seq,unsigned ml=0){
         auto i=flags.find(seq);
         unsigned x=i!=flags.end()?i->second:0;
         if(i!=flags.end())flags.erase(i);
@@ -39,10 +40,14 @@ class Outcomes {
         out.write(reinterpret_cast<const char*>(&pc),8);
         out.write(reinterpret_cast<const char*>(&va),8);
         out.put(char(y));
+        // Same load ordinal as outcomes.bin. Two bits per cache (hit, late).
+        // A timely LLC use can coexist with a private miss on the same load.
+        levels.put(char((ml>>4)&15));
     }
     void finish(){
         out.close();
-        if(!out)throw std::runtime_error("outcome stream failed");
+        levels.close();
+        if(!out || !levels)throw std::runtime_error("outcome stream failed");
     }
 };
 } // namespace brain

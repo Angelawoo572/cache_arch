@@ -9,6 +9,7 @@ namespace brain {class Outcomes;}
 #include <set>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 
 #include "mem/cache/cache.hh"
@@ -20,6 +21,7 @@ namespace brain {class Outcomes;}
 #include "params/NpM9.hh"
 #include "params/NpM9Cache.hh"
 #include "params/NpM9Spp.hh"
+#include "params/NpM9Sink.hh"
 #include "params/NpM9Stride.hh"
 #include "sim/eventq.hh"
 
@@ -33,12 +35,23 @@ class NpM9Cache : public Cache {
     bool sendMSHRQueuePacket(MSHR *mshr) override;
     prefetch::Base *pf() const { return prefetcher; }
     bool field(Addr pa, unsigned bytes, uint64_t &value) const;
+    unsigned fieldCycles() const { return static_cast<unsigned>(dataLatency); }
     unsigned inflight() const { return mshrQueue.numInService(); }
     bool full() const { return mshrQueue.isFull(); }
     bool writing(Addr line) const { return writeBuffer.findMatch(line,false); }
 };
 
 namespace prefetch {
+// The passive LLC port uses the same authorized FIFO as the L2 adapter.
+class NpM9Sink : public Base {
+  public:
+    explicit NpM9Sink(const NpM9SinkParams &p) : Base(p) {}
+    NpM9 *owner=nullptr;
+    PacketPtr getPacket() override;
+    Tick nextPrefetchReadyTime() const override;
+    RequestorID sourceId() const {return requestorId;}
+    void notify(const CacheAccessProbeArg &,const PrefetchInfo &) override {}
+};
 class NpM9Stride : public Stride {
   public:
     uint64_t activeSeq=0;
@@ -74,7 +87,13 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
         unsigned unit;
         bool filled=false, late=false;
     };
+    struct Level {
+        Word issued=0, filled=0, used=0, late=0, unused=0, diverted=0;
+        Word roots=0, children=0, local=0, squashed=0, fieldReads=0;
+        Word committedHits=0, committedLate=0;
+    };
     struct Totals {
+        Level ml[4]{};
         Word issued[17]{}, used[17]{}, late[17]{}, unused[17]{}, fills[17]{};
         Word pollsBlocked=0, samples=0, full1=0, full2=0, full3=0;
         Word in1=0,in2=0,in3=0,q1=0,q2=0,qb=0,max2=0,max3=0;
@@ -85,6 +104,12 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     NpM9Cache *l1,*l2,*l3;
     prefetch::NpM9Stride *stride;
     prefetch::NpM9Spp *spp;
+    prefetch::NpM9Sink *sink;
+    const bool allLLC;
+    unsigned target(bool leaf) const { return sink && (allLLC || leaf) ? 3 : 2; }
+    RequestorID mlId(unsigned level) const {
+        return level==3 ? sink->sourceId() : requestor;
+    }
     const std::string dir;
     const Word warm, measure;
     const bool record;
@@ -101,7 +126,10 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     // Host-side accounting only. The hardware feedback directory is
     // a separate finite structure. None of these maps drive prediction.
     std::set<RelKey> confirmed;
-    std::map<Addr,Track> outstanding[3], staged[3];
+    std::map<Addr,Track> outstanding[4], staged[4];
+    // One use per retired load and level. A late fragment overrides an early
+    // fragment at the same level. Neither count changes L1/L2 outcomes.bin.
+    std::unordered_map<Word,unsigned> mlOutcome;
     struct Credit { Addr pa=0; Word rel=0; bool filled=false; };
     std::array<Credit,128> credits{};
     Word creditConflicts=0;
@@ -126,12 +154,18 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     void squashed(NpM9Cache *cache,Addr pa);
     void invalidate(int level,const CacheDataUpdateProbeArg &arg);
     void fastQueue(unsigned level,Word trigger,const std::set<Addr> &lines);
-    Tick next(Tick conventional,bool allowSlow) const;
+    Tick next(Tick conventional,unsigned level) const;
     bool allowed();
-    bool hasTraversal() const { return engine.occupancy()!=0; }
+    bool hasTraversal(unsigned level) const {
+        return engine.occupancy() && level==target(engine.terminal());
+    }
     PacketPtr conventional(unsigned level,PacketPtr pkt);
-    PacketPtr traversal(bool fastReady);
+    PacketPtr traversal(bool fastReady,unsigned level);
     m9::State probe(Word pa) override;
+    m9::State probeFor(Word pa,bool terminal) override;
+    bool separateLeafQueue() const override {return sink && !allLLC;}
+    bool waitOnMigration() const override {return allLLC;}
+    unsigned readCycles(Word pa) const override;
     bool read(Word pa,unsigned bytes,Word &value) override;
     m9::Xlat translate(Word va,Word pc,Word &pa) override;
     bool finishTranslation(Word va, Word pc, Word &pa, bool hit) override;

@@ -49,7 +49,7 @@ _TUNABLES = ":".join(
 )
 WORKLOAD_ENV = ["NP_GEM5=1", f"GLIBC_TUNABLES={_TUNABLES}"]
 
-# Arm name -> prefetcher at L1D and at L2. The LLC has none in any arm.
+# The optional LLC ML port issues authorized lines and makes no predictions.
 ARMS = {
     "nopf": {"l1d": None, "l2": None},
     "stride": {"l1d": "stride", "l2": None},
@@ -132,7 +132,7 @@ def make_cache(level, prefetcher=NULL, cache_type=Cache):
 class ThreeLevelHierarchy(AbstractClassicCacheHierarchy):
     """Private L1I, L1D and L2 over one L3, for a single core."""
 
-    def __init__(self, arm):
+    def __init__(self, arm, ml_dest="L2"):
         super().__init__()
         if arm.startswith("m9_"):
             from m9_config import parameters
@@ -152,7 +152,12 @@ class ThreeLevelHierarchy(AbstractClassicCacheHierarchy):
             from m5.objects import NpM9Cache, NpM9Spp, NpM9Stride
             self.l1d = make_cache("l1d", NpM9Stride(), NpM9Cache)
             self.l2 = make_cache("l2", NpM9Spp(), NpM9Cache)
-            self.l3 = make_cache("l3", NULL, NpM9Cache)
+            sink = NULL
+            if ml_dest != "L2":
+                from m5.objects import NpM9Sink
+
+                sink = NpM9Sink()
+            self.l3 = make_cache("l3", sink, NpM9Cache)
         else:
             self.l1d = make_cache("l1d", make_prefetcher(choice["l1d"]))
             self.l2 = make_cache("l2", make_prefetcher(choice["l2"]))
@@ -213,8 +218,8 @@ def checkpoint_board():
     return build_board(CPUTypes.ATOMIC, NoCache())
 
 
-def measured_board(arm):
-    hierarchy = ThreeLevelHierarchy(arm)
+def measured_board(arm, ml_dest="L2"):
+    hierarchy = ThreeLevelHierarchy(arm, ml_dest)
     board = build_board(CPUTypes.O3, hierarchy)
     cpu = board.get_processor().get_cores()[0].get_simobject()
     for name, value in O3_SIZES.items():

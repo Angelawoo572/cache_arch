@@ -47,7 +47,7 @@ ROWS = constant(C, r"Slots\s*=\s*(\d+)")
 WRITES = constant(C, r"Writes\s*=\s*(\d+)")
 RING = constant(B, r"Ring\s*=\s*(\d+)")
 CONTEXTS = constant(B, r"Rows\s*=\s*(\d+)")
-LINKS = constant(B, r"array<Record,\s*(\d+)")
+LINKS = constant(B, r"Producers\s*=\s*(\d+)")
 PENDING = constant(B, r"Pending\s*=\s*(\d+)")
 FEATURES = constant(B, r"Features\s*=\s*(\d+)")
 LANES = 32

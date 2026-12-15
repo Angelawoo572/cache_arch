@@ -1,7 +1,7 @@
 """M9-only extensions. All original arms retain their original SimObjects."""
 from m5.objects.Cache import Cache
 from m5.objects.NpSppGuard import NpSignaturePathPrefetcherV2
-from m5.objects.Prefetcher import StridePrefetcher
+from m5.objects.Prefetcher import BasePrefetcher, StridePrefetcher
 from m5.objects.Probe import ProbeListenerObject
 from m5.params import *
 from m5.proxy import Parent
@@ -25,6 +25,19 @@ class NpM9Spp(NpSignaturePathPrefetcherV2):
     cxx_header = "np_ext/np_m9.hh"
 
 
+class NpM9Sink(BasePrefetcher):
+    """Receive ML packets at the LLC. No training or predictions at this port."""
+
+    type = "NpM9Sink"
+    cxx_class = "gem5::prefetch::NpM9Sink"
+    cxx_header = "np_ext/np_m9.hh"
+    prefetch_on_pf_hit = False
+    on_read = False
+    on_write = False
+    on_inst = False
+    on_data = False
+
+
 class NpM9(ProbeListenerObject):
     type = "NpM9"
     cxx_class = "gem5::NpM9"
@@ -43,5 +56,6 @@ class NpM9(ProbeListenerObject):
     depth = Param.Unsigned("Maximum links")
     width = Param.Unsigned("Maximum fields or lanes per start")
     budget = Param.Unsigned("Combined handoffs per aligned 16 cycles, 0 uncapped")
+    ml_dest = Param.String("L2", "ML issue port: L2, LLC or LEAF")
     neural_config = Param.String("", "Online model descriptor, empty for the table baseline")
 

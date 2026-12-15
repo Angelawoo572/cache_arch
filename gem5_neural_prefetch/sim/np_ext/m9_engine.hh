@@ -6,6 +6,7 @@
 #include <deque>
 #include <limits>
 #include <map>
+#include <memory>
 #include <stdexcept>
 
 #include "m9_detector.hh"
@@ -44,6 +45,10 @@ enum class Xlat { Hit, Miss, Fault };
 struct Port {
     virtual ~Port() = default;
     virtual State probe(Word pa) = 0;
+    virtual State probeFor(Word pa,bool) {return probe(pa);}
+    virtual bool separateLeafQueue() const {return false;}
+    virtual bool waitOnMigration() const {return false;}
+    virtual unsigned readCycles(Word) const {return 10;}
     // Returns false if absent, not readable or not ready at the read cycle.
     virtual bool read(Word pa, unsigned bytes, Word &value) = 0;
     virtual Xlat translate(Word va, Word pc, Word &pa) = 0;
@@ -65,21 +70,44 @@ struct Counters {
     Word jobs_full=0, issue_full=0, present=0, inflight=0, duplicates=0;
     Word max_jobs=0, max_queue=0, contradictions=0, feedback_lost=0;
     Word hops[4]{};
+    // Multi-consumer roots only. Children count additional first-hop lines
+    // scheduled for launch, before translation and cache admission.
+    Word list_reads=0, list_children=0, list_duplicates=0;
 };
 struct Request {
     Word id, seq, pa, rel, expires, ready;
     unsigned hop, source;
     Word va=0;
+    bool terminal=false;
 };
 
 class Engine {
     enum Op { Observe, Feedback, Root, Tap, Link, Translate, Probe, Read, Wait };
+    using Chain = std::array<Relation,2>;
+    struct Branch {
+        Word va=0;
+        Chain chain{};
+        bool sameFieldAndLink(const Branch &b) const {
+            const auto &x=chain[1], &y=b.chain[1];
+            return va==b.va && x.consumer==y.consumer && x.bytes==y.bytes &&
+                   x.base==y.base && x.shift==y.shift;
+        }
+    };
+    // Each sibling consumes one of the existing 96 full job slots, even
+    // before the shared root returns. The simulator groups them by handle.
+    // Hardware can link those slots with 7 bits per job including null (84 B).
+    struct Siblings {
+        unsigned n=0;
+        std::array<Branch,3> entries{};
+    };
     struct Job {
         Op op;
         Word pc=0, va=0, pa=0, seq=0, expires=0, value=0, id=0, rel=0;
         unsigned bytes=0, hop=0, source=0, lanes=1;
         int displacement=0;
-        std::array<Relation,2> chain{};
+        Chain chain{};
+        std::shared_ptr<const Siblings> siblings{};
+        unsigned slots() const {return siblings?1+siblings->n:1;}
     };
     struct Stream {
         Word pc=0, va=0, ppn=0, delta=0;
@@ -91,6 +119,7 @@ class Engine {
     Detector detector;
     std::array<Stream,32> streams{};
     std::multimap<Word,Job> jobs;
+    unsigned occupied=0;
     std::deque<Request> out;
     Word nextId=0, trainFree=0, triggerFree=0, lookupFree=0, xlatFree=0;
     Word probeFree=0, readFree=0, linkFree=0, recheckFree=0;
@@ -104,7 +133,7 @@ class Engine {
         return true;
     }
     static constexpr unsigned Slots=96, Queue=32;
-    static constexpr unsigned HitCycles=2, MissCycles=32, ReadCycles=10;
+    static constexpr unsigned HitCycles=2, MissCycles=32;
     static constexpr unsigned LinkCycles=2, Retry=16;
     static unsigned index(Word pc) { return (pc ^ (pc>>5)) & 31; }
 
@@ -112,9 +141,10 @@ class Engine {
         port.trace(stage,reason,j.id,j.seq,physical ? j.pa : j.va,physical);
     }
     bool enqueue(Word due, Job j) {
-        if (jobs.size()>=Slots) { ++stats.jobs_full; return false; }
+        if (occupied+j.slots()>Slots) { ++stats.jobs_full; return false; }
+        occupied+=j.slots();
         jobs.emplace(due,j);
-        stats.max_jobs=std::max<Word>(stats.max_jobs,jobs.size());
+        stats.max_jobs=std::max<Word>(stats.max_jobs,occupied);
         port.wake(due);
         return true;
     }
@@ -169,7 +199,7 @@ class Engine {
                 if (line(f.pa)!=line(j.pa) || (f.pa&63)+j.bytes>64) break;
                 f.source=Line;
                 f.lanes=1;
-                schedule(now,f,Read,readFree,ReadCycles);
+                schedule(now,f,Read,readFree,port.readCycles(f.pa));
             }
         }
         if (cfg.starts&Return) {
@@ -192,7 +222,7 @@ class Engine {
                 Job f=j;
                 f.pc=s.pc; f.pa=line(j.pa)+off; f.bytes=s.bytes;
                 f.source=Fill;
-                schedule(now,f,Read,readFree,ReadCycles);
+                schedule(now,f,Read,readFree,port.readCycles(f.pa));
                 --remaining;
             }
             if (!remaining) break;
@@ -200,7 +230,65 @@ class Engine {
         if (remaining==cfg.width) ++stats.untyped_fills;
         else ++stats.filled;
     }
+    void expandList(Word now, const Job &j, Word value) {
+        ++stats.list_reads;
+        // Reserve one transform per cycle, including candidates that collide.
+        // A list becomes visible after its last in-time result. Its entries
+        // then compete in rank order for the same launch port as every plan.
+        std::array<Branch,4> lanes{};
+        unsigned n=0;
+        Word ready=0;
+        for (unsigned i=0;i<j.slots();++i) {
+            const Word start=std::max(now,linkFree);
+            if (start+LinkCycles>j.expires) {
+                stats.expired+=j.slots()-i;
+                break;
+            }
+            linkFree=start+1;
+            ready=start+LinkCycles;
+            const auto &chain=i?j.siblings->entries[i-1].chain:j.chain;
+            lanes[n++]={chain[0].apply(value),chain};
+        }
+        // Same virtual line implies the same translation here. Preserve any
+        // distinct dependent fields on that line, including a later candidate
+        // with a continuation when the first candidate was terminal.
+        std::array<bool,4> merged{};
+        for (unsigned i=0;i<n;++i) {
+            if (merged[i]) continue;
+            auto &first=lanes[i];
+            std::shared_ptr<Siblings> rest;
+            for (unsigned k=i+1;k<n;++k) {
+                const auto &lane=lanes[k];
+                if (merged[k] || line(first.va)!=line(lane.va)) continue;
+                merged[k]=true;
+                ++stats.list_duplicates;
+                if (!lane.chain[1].bytes) continue;
+                if (!first.chain[1].bytes) {first=lane; continue;}
+                if (first.sameFieldAndLink(lane)) continue;
+                if (!rest) rest=std::make_shared<Siblings>();
+                bool repeated=false;
+                for (unsigned a=0;a<rest->n;++a)
+                    repeated |= rest->entries[a].sameFieldAndLink(lane);
+                if (!repeated) rest->entries[rest->n++]=lane;
+            }
+            Job child=j;
+            child.op=Link;
+            child.source=ChildPlan;
+            child.va=first.va;
+            child.pc=first.chain[0].consumer;
+            child.bytes=first.chain[1].bytes;
+            child.chain=first.chain;
+            child.siblings=rest;
+            child.id=0;
+            child.hop=1;
+            if (enqueue(ready,child) && i) ++stats.list_children;
+        }
+    }
     void expand(Word now, const Job &j, Word value) {
+        if (j.source==PointerPlan && j.siblings) {
+            expandList(now,j,value);
+            return;
+        }
         // Both edges are snapshots taken at authorization. The payload is
         // available only after the translated line has actually returned.
         if (j.hop<j.chain.size() && j.chain[j.hop].bytes) {
@@ -240,8 +328,13 @@ class Engine {
             schedule(now,child,Link,linkFree,LinkCycles);
         });
     }
-    bool queued(Word pa) const {
-        for (const auto &q:out) if (q.pa==line(pa)) return true;
+    bool queued(Word pa,bool terminal=false) const {
+        // An LLC-only line cannot satisfy an L2 operand read. Conversely,
+        // a pending private fill already covers a terminal request.
+        for (const auto &q:out) if (q.pa==line(pa)) {
+            if (!terminal && q.terminal && port.separateLeafQueue()) continue;
+            return true;
+        }
         return false;
     }
     void waitForLine(Word now, Job j) {
@@ -249,10 +342,31 @@ class Engine {
         if (now+Retry>j.expires) ++stats.expired;
         else enqueue(now+Retry,j);
     }
+    void readFields(Word now, Job j) {
+        // The root keeps its complete list during the one shared field read.
+        // Only a resident first-hop line splits into individual read jobs.
+        if (j.source!=ChildPlan || !j.siblings) {
+            schedule(now,j,Read,readFree,port.readCycles(j.pa));
+            return;
+        }
+        const auto rest=j.siblings;
+        j.siblings.reset();
+        schedule(now,j,Read,readFree,port.readCycles(j.pa));
+        for (unsigned i=0;i<rest->n;++i) {
+            const auto &b=rest->entries[i];
+            j.va=b.va;
+            j.pa=line(j.pa)+(j.va&63);
+            j.pc=b.chain[0].consumer;
+            j.bytes=b.chain[1].bytes;
+            j.chain=b.chain;
+            schedule(now,j,Read,readFree,port.readCycles(j.pa));
+        }
+    }
     void admit(Word now, Job j) {
         ++stats.probes;
-        const auto state=port.probe(line(j.pa));
-        const bool duplicate=queued(j.pa);
+        const bool terminal=j.source==LocalPlan || (j.source==ChildPlan && !j.bytes);
+        const auto state=port.probeFor(line(j.pa),terminal);
+        const bool duplicate=queued(j.pa,terminal);
         if (state==State::Conflict) {
             ++stats.contradictions; log(j,2,2,true); return;
         }
@@ -265,7 +379,7 @@ class Engine {
         } else if (out.size()>=planQueue) {
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
-            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va});
+            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal});
             stats.max_queue=std::max<Word>(stats.max_queue,out.size());
             log(j,3,0,true);
             port.packetReady(now+1);
@@ -273,7 +387,7 @@ class Engine {
         if (j.source!=PointerPlan && !(j.source==ChildPlan && j.bytes) &&
             (j.source>=LocalPlan || j.hop>=cfg.depth || !hasRelation(j.pc))) return;
         if (state==State::Resident)
-            schedule(now,j,Read,readFree,ReadCycles);
+            readFields(now,j);
         else
             waitForLine(now,j);
     }
@@ -334,7 +448,7 @@ class Engine {
             ++stats.probes;
             const auto state=port.probe(line(j.pa));
             if (state==State::Resident)
-                schedule(now,j,Read,readFree,ReadCycles);
+                readFields(now,j);
             else if (state==State::Pending || queued(j.pa)) {
                 ++stats.retries;
                 waitForLine(now,j);
@@ -351,9 +465,17 @@ class Engine {
             if (port.read(j.pa,j.bytes,value)) {
                 ++stats.reads;
                 expand(now,j,value);
-            } else if (port.probe(line(j.pa))==State::Resident) {
-                ++stats.retries;
-                schedule(now,j,Read,readFree,ReadCycles);
+            } else {
+                const State state=port.probe(line(j.pa));
+                if (state==State::Resident) {
+                    ++stats.retries;
+                    schedule(now,j,Read,readFree,port.readCycles(j.pa));
+                } else if (state==State::Pending && port.waitOnMigration()) {
+                    // A newer private copy can be moving while an LLC field
+                    // read is in flight. Re-probe under the same deadline.
+                    ++stats.retries;
+                    waitForLine(now,j);
+                }
             }
             break;
           }
@@ -389,6 +511,26 @@ class Engine {
         if(ready>=j.expires || ready<=start) {++stats.expired;return false;}
         return enqueue(ready,j);
     }
+    // One authorized producer address and one field width. The caller groups
+    // candidates by projected root. Each first edge owns its optional next
+    // edge (zero bytes means terminal). All branches share the root deadline.
+    bool predictList(Word start,Word ready,Word pc,Word va,Word seq,
+                     const std::array<Relation,4> &first,
+                     const std::array<Relation,4> &second,unsigned n) {
+        if (!n || n>first.size() || !first[0].bytes) return false;
+        if (n==1) return predictChain(start,ready,pc,va,seq,first[0],second[0]);
+        if (ready>=start+cfg.lifetime || ready<=start) {++stats.expired;return false;}
+        auto rest=std::make_shared<Siblings>();
+        for (unsigned i=1;i<n;++i) {
+            if (first[i].bytes!=first[0].bytes) return false;
+            rest->entries[rest->n++].chain={first[i],second[i]};
+        }
+        Job j{Link};
+        j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
+        j.source=PointerPlan;j.bytes=first[0].bytes;j.chain={first[0],second[0]};
+        j.siblings=rest;
+        return enqueue(ready,j);
+    }
     void commit(Word now,Word pc,Word va,Word value,unsigned bytes) {
         if (!cfg.starts) return;
         Job j{Observe,pc,va,0,0,now+64,value,0,0,bytes};
@@ -415,15 +557,17 @@ class Engine {
     void tick(Word now) {
         while (!jobs.empty() && jobs.begin()->first<=now) {
             auto j=jobs.begin()->second;
+            occupied-=j.slots();
             jobs.erase(jobs.begin());
             run(now,j);
         }
         if (!jobs.empty()) port.wake(jobs.begin()->first);
     }
-    Word pendingJobs() const { return jobs.size(); }
+    Word pendingJobs() const { return occupied; }
     Word ready() const {
         return out.empty()?Never:std::max(recheckFree,out.front().ready);
     }
+    bool terminal() const {return !out.empty() && out.front().terminal;}
     Word occupancy() const { return out.size(); }
     template<class F> void relations(F fn) const { detector.all(fn); }
     template<class F> void pending(F fn) const { for (const auto &r:out) fn(r); }
@@ -433,7 +577,7 @@ class Engine {
         if (ready()<=now) {
             recheckFree=now+1;
             r=out.front(); out.pop_front();
-            auto state=port.probe(r.pa);
+            auto state=port.probeFor(r.pa,r.terminal);
             if (now<=r.expires && state==State::Missing) {
                 ++stats.hops[r.hop]; return true;
             }

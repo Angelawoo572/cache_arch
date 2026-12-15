@@ -36,14 +36,14 @@ class C {
     struct Entry {
         U pc=0,line=0;
         I at=0,lastGap=0,interval=0,service=0;
-        unsigned count=0,run=0,gaps=0,late=0,stride=0,spp=0;
+        unsigned count=0,run=0,gaps=0,late=0,stride=0,spp=0,local=0;
         int step=0;
     };
     struct Write {U pc,line; I at,ready,service; unsigned flags;};
     std::array<Entry,Slots> entries{};
     std::array<Write,Writes> pending{};
     I head=0,size=0,free=0,delay=3,shift=2;
-    unsigned features=0,hidden=0,right=0;
+    unsigned features=0,hidden=0,right=0,range=0;
     std::array<unsigned,32> ix{};
     int8_t w[MaxHidden][32]{},v[Heads][MaxHidden]{};
     int b[MaxHidden]{},d[Heads]{};
@@ -56,6 +56,10 @@ class C {
             auto &u=pending[head];
             auto &e=entries[slot(u.pc)];
             if(e.pc!=u.pc){e={};e.pc=u.pc;}
+            // Spatial witnesses use the same delayed write as ordinary need bits.
+            // They keep updating even if the local CNN is never queried.
+            bool near=e.count && (u.flags&19) && u.line>e.line && u.line-e.line<=range;
+            e.local=((e.local<<1)|near)&255;
             if(e.count){
                 int diff=int(std::clamp<int64_t>(int64_t(u.line)-int64_t(e.line),-127,127));
                 e.run=e.count>1 && diff==e.step?std::min(15u,e.run+1):0;
@@ -79,6 +83,16 @@ class C {
     int cutA=0,cutB=0,cutJoint=0;
     void configure(unsigned updateDelay,unsigned smoothingShift){
         delay=updateDelay;shift=smoothingShift;
+    }
+    void spatialRange(unsigned lines){range=lines;}
+    unsigned witnesses(U pc)const{
+        const auto &e=entries[slot(pc)];
+        return e.pc==pc?__builtin_popcount(e.local):0;
+    }
+    unsigned consumerNeed(I t,U pc){
+        publish(t);
+        const auto &e=entries[slot(pc)];
+        return e.pc==pc?__builtin_popcount(e.gaps):0;
     }
     Input observe(I t,U pc,U va,unsigned width,unsigned service,
                   unsigned flags,bool rescued,const Edge &edge){

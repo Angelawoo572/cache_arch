@@ -5,5 +5,5 @@ if env['CONF']['BUILD_ISA']:
     Source('np_capture.cc')
     SimObject('NpSppGuard.py', sim_objects=['NpSignaturePathPrefetcherV2'])
     Source('np_spp_guard.cc')
-    SimObject('NpM9.py', sim_objects=['NpM9Cache', 'NpM9Stride', 'NpM9Spp', 'NpM9'])
+    SimObject('NpM9.py', sim_objects=['NpM9Cache', 'NpM9Stride', 'NpM9Spp', 'NpM9Sink', 'NpM9'])
     Source('np_m9.cc')

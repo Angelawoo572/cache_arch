@@ -1,5 +1,6 @@
 // Finite, physical-line provenance for online predictor inputs. The simulator's
-// detailed issue and lifecycle logs are independent of these two direct maps.
+// detailed issue and lifecycle logs are independent of these direct maps.
+// The third map is active only when an LLC ML port is configured.
 #pragma once
 
 #include <array>
@@ -14,7 +15,7 @@ class FeedbackDirectory {
         unsigned source = 0;
         bool filled = false;
     };
-    std::array<std::array<Slot, Entries>, 2> levels{};
+    std::array<std::array<Slot, Entries>, 3> levels{};
 
     Slot& lookup(unsigned level, U pa) {
         return levels[level - 1][(pa >> 6) & (Entries - 1)];
