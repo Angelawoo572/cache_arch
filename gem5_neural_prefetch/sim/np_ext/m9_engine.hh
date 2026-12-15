@@ -79,6 +79,7 @@ class Engine {
         Word pc=0, va=0, pa=0, seq=0, expires=0, value=0, id=0, rel=0;
         unsigned bytes=0, hop=0, source=0, lanes=1;
         int displacement=0;
+        std::array<Relation,2> chain{};
     };
     struct Stream {
         Word pc=0, va=0, ppn=0, delta=0;
@@ -200,6 +201,20 @@ class Engine {
         else ++stats.filled;
     }
     void expand(Word now, const Job &j, Word value) {
+        // Both edges are snapshots taken at authorization. The payload is
+        // available only after the translated line has actually returned.
+        if (j.hop<j.chain.size() && j.chain[j.hop].bytes) {
+            const auto &r=j.chain[j.hop];
+            Job child=j;
+            child.va=r.apply(value);
+            child.source=ChildPlan;
+            child.pc=r.consumer;
+            child.hop++;
+            child.bytes=child.hop<j.chain.size()?j.chain[child.hop].bytes:0;
+            child.id=0;
+            schedule(now,child,Link,linkFree,LinkCycles);
+            return;
+        }
         if (j.source==PointerPlan) {
             // Only return here from an authorized root with live cache data.
             if (value<4096 || value>=(Word(1)<<47)) return;
@@ -255,7 +270,8 @@ class Engine {
             log(j,3,0,true);
             port.packetReady(now+1);
         }
-        if (j.source!=PointerPlan && (j.source>=LocalPlan || j.hop>=cfg.depth || !hasRelation(j.pc))) return;
+        if (j.source!=PointerPlan && !(j.source==ChildPlan && j.bytes) &&
+            (j.source>=LocalPlan || j.hop>=cfg.depth || !hasRelation(j.pc))) return;
         if (state==State::Resident)
             schedule(now,j,Read,readFree,ReadCycles);
         else
@@ -362,6 +378,14 @@ class Engine {
         j.source=root?PointerPlan:LocalPlan;
         j.displacement=displacement;
         j.bytes=root?8:0;
+        if(ready>=j.expires || ready<=start) {++stats.expired;return false;}
+        return enqueue(ready,j);
+    }
+    bool predictChain(Word start,Word ready,Word pc,Word va,Word seq,
+                      Relation first,Relation second) {
+        Job j{Link};
+        j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
+        j.source=PointerPlan;j.bytes=first.bytes;j.chain={first,second};
         if(ready>=j.expires || ready<=start) {++stats.expired;return false;}
         return enqueue(ready,j);
     }

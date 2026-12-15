@@ -36,7 +36,19 @@ struct Model {
     }
 };
 
-class Path {
+struct Interface {
+    virtual ~Interface()=default;
+    virtual void tick(U)=0;
+    virtual void reset()=0;
+    virtual void complete(U,U)=0;
+    virtual void mark(U,unsigned)=0;
+    virtual void issued(U,const m9::Request &)=0;
+    virtual void used(U,U)=0;
+    virtual void commit(U,U,U,U,U,unsigned,U)=0;
+    virtual void report(std::map<std::string,U>&)=0;
+};
+
+class Path final : public Interface {
     struct Demand {U seq=0,complete=0; unsigned flags=0; I credit=0;};
     struct Prefetch {U line=0;I handoff=0,source=0;};
     struct Decision {

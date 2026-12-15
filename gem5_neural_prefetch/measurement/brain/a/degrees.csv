@@ -1,0 +1,16 @@
+width,bins,kernel,inputs,label,macs,ii,latency,degree,cutoff,seed,shape,omitted,lr,epoch,taps,context,budget,dev,proposals,multi,credit,tag,model
+8,8,3,full,onset,27,3,6,1,16675,811,b8_8_8_16_4,full,0.015,3,127 26 35,98 -18 -1,0.5,65536,13007,0,723,degree1,measurement/brain/a/models/degree1_811.txt
+8,8,3,full,onset,27,3,6,1,15052,1627,b8_8_8_16_4,full,0.015,3,118 37 31,127 -19 -18,0.5,65536,13007,0,734,degree1,measurement/brain/a/models/degree1_1627.txt
+8,8,3,full,onset,27,3,6,1,12987,3203,b8_8_8_16_4,full,0.015,3,100 16 26,127 -12 -3,0.5,65536,12963,0,713,degree1,measurement/brain/a/models/degree1_3203.txt
+8,8,3,full,onset,27,3,6,1,14000,6419,b8_8_8_16_4,full,0.015,3,106 16 30,127 -12 1,0.5,65536,13006,0,708,degree1,measurement/brain/a/models/degree1_6419.txt
+8,8,3,full,onset,27,3,6,1,11283,12829,b8_8_8_16_4,full,0.015,3,90 30 22,127 -16 -17,0.5,65536,13007,0,730,degree1,measurement/brain/a/models/degree1_12829.txt
+4,8,5,mass,onset,40,2,6,2,16130,811,b8_4_4_16_4,full,0.015,10,127 82 80 20 42,0 0 0,1.0,65536,25996,12011,1466,degree2,measurement/brain/a/models/degree2_811.txt
+4,8,5,mass,onset,40,2,6,2,16130,1627,b8_4_4_16_4,full,0.015,10,127 82 79 16 45,0 0 0,1.0,65536,25934,11955,1459,degree2,measurement/brain/a/models/degree2_1627.txt
+4,8,5,mass,onset,40,2,6,2,16130,3203,b8_4_4_16_4,full,0.015,10,127 81 79 15 45,0 0 0,1.0,65536,25867,11899,1449,degree2,measurement/brain/a/models/degree2_3203.txt
+4,8,5,mass,onset,40,2,6,2,16145,6419,b8_4_4_16_4,full,0.015,10,127 83 80 18 44,0 0 0,1.0,65536,26014,12018,1471,degree2,measurement/brain/a/models/degree2_6419.txt
+4,8,5,mass,onset,40,2,6,2,16130,12829,b8_4_4_16_4,full,0.015,10,127 82 80 15 42,0 0 0,1.0,65536,25922,11939,1450,degree2,measurement/brain/a/models/degree2_12829.txt
+4,8,5,full,onset,43,3,9,4,7327,811,b8_4_4_16_4,full,0.015,10,44 28 28 3 10,127 -12 2,1.0,65536,25999,7517,1740,degree4,measurement/brain/a/models/degree4_811.txt
+4,8,5,full,onset,43,3,9,4,7350,1627,b8_4_4_16_4,full,0.015,10,45 29 28 1 11,127 -15 3,1.0,65536,26014,7458,1725,degree4,measurement/brain/a/models/degree4_1627.txt
+4,8,5,full,onset,43,3,9,4,6902,3203,b8_4_4_16_4,full,0.015,10,42 26 26 1 11,127 -11 2,1.0,65536,25998,7494,1734,degree4,measurement/brain/a/models/degree4_3203.txt
+4,8,5,full,onset,43,3,9,4,6957,6419,b8_4_4_16_4,full,0.015,10,42 27 27 2 10,127 -12 1,1.0,65536,26015,7521,1737,degree4,measurement/brain/a/models/degree4_6419.txt
+4,8,5,full,onset,43,3,9,4,7437,12829,b8_4_4_16_4,full,0.015,10,46 29 28 1 10,127 -13 2,1.0,65536,26012,7464,1718,degree4,measurement/brain/a/models/degree4_12829.txt

@@ -1,7 +1,8 @@
 // M9 ports for the pinned x86 SE machine. No changes in the gem5 tree.
 #pragma once
 #include <memory>
-namespace online {class Path;}
+namespace online {struct Interface;}
+namespace brain {class Outcomes;}
 
 #include <array>
 #include <map>
@@ -89,7 +90,8 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     const bool record;
     m9::Meter meter;
     m9::Engine engine;
-    std::shared_ptr<::online::Path> learned;
+    std::shared_ptr<::online::Interface> learned;
+    std::shared_ptr<::brain::Outcomes> outcomes;
     ::online::FeedbackDirectory feedbackTags;
     Word roiStart=0;
     EventFunctionWrapper work;

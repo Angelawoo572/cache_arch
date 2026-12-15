@@ -1,0 +1,6 @@
+width,bins,kernel,inputs,label,macs,ii,latency,degree,cutoff,seed,shape,omitted,lr,epoch,taps,context,budget,dev,proposals,multi,credit,tag,model
+4,8,5,full,onset,43,3,9,4,7327,811,b8_4_4_16_4,full,0.015,10,44 28 28 3 10,127 -12 2,1.0,65536,25999,7517,1740,d4_b100,measurement/brain/a/models/full_811.txt
+4,8,5,full,onset,43,3,9,4,7350,1627,b8_4_4_16_4,full,0.015,10,45 29 28 1 11,127 -15 3,1.0,65536,26014,7458,1725,d4_b100,measurement/brain/a/models/full_1627.txt
+4,8,5,full,onset,43,3,9,4,6902,3203,b8_4_4_16_4,full,0.015,10,42 26 26 1 11,127 -11 2,1.0,65536,25998,7494,1734,d4_b100,measurement/brain/a/models/full_3203.txt
+4,8,5,full,onset,43,3,9,4,6957,6419,b8_4_4_16_4,full,0.015,10,42 27 27 2 10,127 -12 1,1.0,65536,26015,7521,1737,d4_b100,measurement/brain/a/models/full_6419.txt
+4,8,5,full,onset,43,3,9,4,7437,12829,b8_4_4_16_4,full,0.015,10,46 29 28 1 10,127 -13 2,1.0,65536,26012,7464,1718,d4_b100,measurement/brain/a/models/full_12829.txt

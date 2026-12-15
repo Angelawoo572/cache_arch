@@ -1,0 +1,8 @@
+{
+  "features": "tiny",
+  "hidden": 8,
+  "label": "shared",
+  "quantile": 50,
+  "lr": 0.01,
+  "epochs": 12
+}

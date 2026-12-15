@@ -1,0 +1,26 @@
+width,bins,kernel,inputs,label,macs,ii,latency,degree,cutoff,seed,shape,omitted,lr,epoch,taps,context,budget,dev,proposals,multi,credit,tag,model
+4,8,5,full,onset,43,3,9,4,6793,811,b8_4_4_16_4,bc,0.015,10,39 25 23 2 10,127 -11 2,1.0,57344,22763,6530,1561,omit,measurement/brain/a/models/omit_bc_811.txt
+4,8,5,full,onset,43,3,9,4,5748,811,b8_4_4_16_4,bfs,0.015,10,53 34 32 1 16,127 -10 -22,1.0,49152,19509,5327,1484,omit,measurement/brain/a/models/omit_bfs_811.txt
+4,8,5,full,onset,43,3,9,4,9408,811,b8_4_4_16_4,cc,0.015,10,60 36 38 3 26,127 -31 19,1.0,49152,19500,5658,892,omit,measurement/brain/a/models/omit_cc_811.txt
+4,8,5,full,onset,43,3,9,4,11616,811,b8_4_4_16_4,pr,0.015,10,59 36 31 12 9,127 -16 27,1.0,49152,19509,5639,1435,omit,measurement/brain/a/models/omit_pr_811.txt
+4,8,5,full,onset,43,3,9,4,6548,811,b8_4_4_16_4,sssp,0.015,10,40 26 24 -1 10,127 -11 4,1.0,57344,22760,6580,1499,omit,measurement/brain/a/models/omit_sssp_811.txt
+4,8,5,full,onset,43,3,9,4,7495,1627,b8_4_4_16_4,bc,0.015,10,42 26 25 3 11,127 -10 5,1.0,57344,22760,6531,1563,omit,measurement/brain/a/models/omit_bc_1627.txt
+4,8,5,full,onset,43,3,9,4,6078,1627,b8_4_4_16_4,bfs,0.015,10,55 35 34 1 17,127 -9 -22,1.0,49152,19508,5326,1482,omit,measurement/brain/a/models/omit_bfs_1627.txt
+4,8,5,full,onset,43,3,9,4,9994,1627,b8_4_4_16_4,cc,0.015,10,63 38 41 3 26,127 -31 20,1.0,49152,19509,5684,893,omit,measurement/brain/a/models/omit_cc_1627.txt
+4,8,5,full,onset,43,3,9,4,12195,1627,b8_4_4_16_4,pr,0.015,10,61 37 33 12 9,127 -14 29,1.0,49152,19509,5636,1433,omit,measurement/brain/a/models/omit_pr_1627.txt
+4,8,5,full,onset,43,3,9,4,6765,1627,b8_4_4_16_4,sssp,0.015,10,42 27 26 -1 11,127 -14 4,1.0,57344,22757,6585,1503,omit,measurement/brain/a/models/omit_sssp_1627.txt
+4,8,5,full,onset,43,3,9,4,6604,3203,b8_4_4_16_4,bc,0.015,10,38 23 22 2 10,127 -10 3,1.0,57344,22764,6483,1565,omit,measurement/brain/a/models/omit_bc_3203.txt
+4,8,5,full,onset,43,3,9,4,5444,3203,b8_4_4_16_4,bfs,0.015,10,49 32 31 1 15,127 -9 -21,1.0,49152,19509,5342,1492,omit,measurement/brain/a/models/omit_bfs_3203.txt
+4,8,5,full,onset,43,3,9,4,9221,3203,b8_4_4_16_4,cc,0.015,10,57 36 37 3 24,127 -28 18,1.0,49152,19512,5688,896,omit,measurement/brain/a/models/omit_cc_3203.txt
+4,8,5,full,onset,43,3,9,4,11563,3203,b8_4_4_16_4,pr,0.015,10,56 36 31 12 10,127 -13 27,1.0,49152,19505,5655,1444,omit,measurement/brain/a/models/omit_pr_3203.txt
+4,8,5,full,onset,43,3,9,4,6310,3203,b8_4_4_16_4,sssp,0.015,10,39 25 23 -2 10,127 -11 4,1.0,57344,22735,6569,1501,omit,measurement/brain/a/models/omit_sssp_3203.txt
+4,8,5,full,onset,43,3,9,4,6370,6419,b8_4_4_16_4,bc,0.015,10,36 22 22 2 10,127 -10 3,1.0,57344,22758,6481,1584,omit,measurement/brain/a/models/omit_bc_6419.txt
+4,8,5,full,onset,43,3,9,4,5254,6419,b8_4_4_16_4,bfs,0.015,10,48 31 31 1 14,127 -9 -22,1.0,49152,19510,5333,1497,omit,measurement/brain/a/models/omit_bfs_6419.txt
+4,8,5,full,onset,43,3,9,4,8732,6419,b8_4_4_16_4,cc,0.015,10,56 33 36 3 23,127 -29 17,1.0,49152,19511,5650,887,omit,measurement/brain/a/models/omit_cc_6419.txt
+4,8,5,full,onset,43,3,9,4,11145,6419,b8_4_4_16_4,pr,0.015,10,57 34 30 11 7,127 -15 26,1.0,49152,19510,5608,1440,omit,measurement/brain/a/models/omit_pr_6419.txt
+4,8,5,full,onset,43,3,9,4,6138,6419,b8_4_4_16_4,sssp,0.015,10,37 23 24 -1 9,127 -10 4,1.0,57344,22643,6545,1511,omit,measurement/brain/a/models/omit_sssp_6419.txt
+4,8,5,full,onset,43,3,9,4,7643,12829,b8_4_4_16_4,bc,0.015,10,43 27 25 3 11,127 -10 5,1.0,57344,22764,6548,1566,omit,measurement/brain/a/models/omit_bc_12829.txt
+4,8,5,full,onset,43,3,9,4,5979,12829,b8_4_4_16_4,bfs,0.015,10,54 35 34 2 16,127 -9 -23,1.0,49152,19462,5344,1489,omit,measurement/brain/a/models/omit_bfs_12829.txt
+4,8,5,full,onset,43,3,9,4,9913,12829,b8_4_4_16_4,cc,0.015,10,61 38 41 4 26,127 -31 20,1.0,49152,19509,5697,894,omit,measurement/brain/a/models/omit_cc_12829.txt
+4,8,5,full,onset,43,3,9,4,12521,12829,b8_4_4_16_4,pr,0.015,10,61 38 35 14 10,127 -16 31,1.0,49152,19508,5636,1442,omit,measurement/brain/a/models/omit_pr_12829.txt
+4,8,5,full,onset,43,3,9,4,7010,12829,b8_4_4_16_4,sssp,0.015,10,43 27 27 0 11,127 -12 4,1.0,57344,22759,6562,1500,omit,measurement/brain/a/models/omit_sssp_12829.txt

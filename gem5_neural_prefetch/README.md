@@ -1,5 +1,11 @@
 # Prefetching dependent memory accesses in gem5
 
+**Neural prefetching** · [Design and dataflow](measurement/brain/design.md) · [One-page diagram](measurement/brain/architecture.pdf) · [Indicator](measurement/brain/c/README.md) · [A spatial CNN](measurement/brain/a/README.md) · [B relation attention](measurement/brain/b/README.md) · [Live path](sim/np_ext/brain_path.hh)
+
+The joint implementation predicts whether local or linked addresses need help, generates a set of lines and reads future index or pointer values through the simulated cache. The analyses below document the earlier designs.
+
+## Earlier experiments
+
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
 [Online IPC and traffic](measurement/online/README.md) · [Hardware estimates](measurement/online/storage.md) · [Shared indicator and new address heads](measurement/routing/README.md) · [Execution diagram](measurement/routing/flow.png) · [Joint prefetch study](measurement/plan/README.md) · [Architecture and results](measurement/plan/Joint-Prefetching.pdf) · [Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
@@ -8,7 +14,7 @@ Stride and SPP keep running. A supplemental engine can predict a nearby line at 
 
 **Trace evidence.** The frozen MLP checks both A and B. The pair recovered 85,076 additional timely loads on the longer records. Cross-attention with a displacement vote beat Delta on five of five seeds. [Paired comparisons](measurement/routing/paired.png)
 
-## What runs today?
+## Where to find the earlier implementations
 
 | Question | Implementation | Evidence |
 |---|---|---|

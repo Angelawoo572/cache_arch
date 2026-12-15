@@ -1,4 +1,5 @@
-#include "np_ext/online_path.hh"
+#include "np_ext/brain_path.hh"
+#include "np_ext/brain_outcomes.hh"
 #include "np_ext/np_m9.hh"
 
 #include <algorithm>
@@ -175,7 +176,13 @@ NpM9::NpM9(const NpM9Params &p)
     spp->owner=this;
     if (!p.neural_config.empty()) {
         fatal_if(p.starts, "Select one traversal policy per simulation");
-        learned=std::make_shared<::online::Path>(p.neural_config,engine);
+        std::ifstream model(p.neural_config);
+        std::string kind;
+        model>>kind;
+        if (kind=="joint1")
+            learned=std::make_shared<::brain::Path>(p.neural_config,engine);
+        else
+            learned=std::make_shared<::online::Path>(p.neural_config,engine);
     }
 }
 
@@ -295,6 +302,8 @@ NpM9::onCommit(const Inst &inst)
             std::memcpy(&value,inst->memData,bytes);
         else
             bytes=0;
+        if (outcomes)
+            outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum);
         engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
         if (learned)
             learned->commit(cycle(),inst->seqNum,inst->pcState().instAddr(),
@@ -467,6 +476,9 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     auto &credit=credits[(pa>>6)%credits.size()];
     const bool tracked=level==2 && credit.rel && credit.pa==pa;
     const bool fill=stage==4;
+    if (outcomes && !pkt->isEviction())
+        outcomes->access(level,stage,curTick(),pa,sequence(pkt),prefetchPacket(pkt),
+            pkt->cmd.isSWPrefetch(),stage==1 && arg.cache.hasBeenPrefetched(pa,false));
     if (fill) {
         if (learned) {
             const auto id=pkt->req->requestorId();
@@ -571,6 +583,8 @@ NpM9::begin()
     engine.stats={};
     roiStart=curTick();
     if (learned) learned->reset();
+    if (std::getenv("NP_LOG_OUTCOMES"))
+        outcomes=std::make_shared<::brain::Outcomes>(dir);
     if (record) {
         if (traceStride) decisions.open(dir,"stride",13);
         s7.open(dir,"s7",6);
@@ -603,6 +617,7 @@ NpM9::end()
         emit({r.id,r.seq,r.pa,r.rel,16},8,3);
     });
     roi=false; done=true;
+    if (outcomes) {outcomes->finish();outcomes.reset();}
     if (traceStride && record) decisions.close();
     s7.close(); s10.close();
     report();

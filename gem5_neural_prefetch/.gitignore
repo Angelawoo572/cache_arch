@@ -1,4 +1,6 @@
 /raw/
+# Regenerated from the tracked weight images by sim/brain_runs.py.
+/measurement/brain/configs/
 /measurement/m9/pilot_invalid/
 __pycache__/
 *.pyc
