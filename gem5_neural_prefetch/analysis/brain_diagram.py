@@ -9,7 +9,7 @@ OUT = Path(__file__).resolve().parents[1] / "measurement/brain"
 PURPLE = "#64499A"
 
 
-def architecture():
+def architecture(book=None):
     fig = plt.figure(figsize=(17, 11.6), facecolor="white")
     ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 100), ylim=(0, 100))
     ax.axis("off")
@@ -210,6 +210,8 @@ def architecture():
     )
     fig.savefig(OUT / "architecture.png", dpi=165)
     fig.savefig(OUT / "architecture.pdf", metadata={"CreationDate": None})
+    if book is not None:
+        book.savefig(fig)
     plt.close(fig)
 
 

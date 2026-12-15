@@ -31,13 +31,13 @@ For A, every distance bin represents four lines ahead of the current line. A fiv
 
 | Stage | Persistent evidence | Learned decision | Timing boundary |
 |---|---|---|---|
-| [Indicator](../../analysis/brain_c.hh) | Tagged PC histories, cumulative need observations and link context | Three action scores and three timing logits | Two-cycle lookup, eight cycles on a cache miss before contention |
+| [Indicator](../../analysis/brain_c.hh) | Tagged PC histories, eight recent outcomes and link context | Three action scores and three timing logits | Two cycles with reuse. A fresh result needs two cycles for lookup and eight more for inference before contention |
 | [A](../../analysis/bitmap_a.hh) | Sixteen anchor lines per entry, decaying distance counts and past returns | Thresholded per-bin scores, up to four lines | Nine cycles after permission before contention |
 | [B](../../analysis/typed_b.hh) | Recent committed operands, context counters, published links and delayed updates | Four-dimensional query and key projections with a null option | A new score needs 72–324 MACs plus link verification. Published edges serve later triggers |
 | [Handoff](../../sim/np_ext/brain_path.hh) | Pending decisions, return tags and useful-line ownership | Reuse only a matching unexpired decision | Shared 32-lane array and finite queues |
 | [Issuer](../../sim/np_ext/m9_engine.hh) | Translation, pending work and cache-line checks | No learned weight | A busy launch port reschedules ready work until expiry |
 
-The gate can react to failures of **either** conventional predictor. It sees the current need bit, observed service and recent coverage evidence. The selected small model retains explicit Stride history. Separate SPP history is available to the richer models and omitted by the winning feature group. A new miss changes the reuse key. A stale positive decision can still be costly if demand changes without changing the key.
+The gate can react to failures of **either** conventional predictor. It sees the current need bit, observed service and recent coverage evidence. The selected small model retains explicit Stride history. Separate SPP history is available to the richer models and omitted by the winning feature group. A late access, a miss and a tagged rescue all set the same need bit. A new miss changes that part of the reuse key only when the bit flips. A stale positive decision can still be costly if demand changes without changing the key.
 
 The issue cap applies to the entire hierarchy. Every 16-cycle budget epoch allows two handoffs shared with Stride and SPP. The interval between learned launches is a separate constraint. A delayed plan can rebook a launch. Expiry, queue overflow, translation failure, a duplicate or an outstanding miss can still eliminate a request. The simulator models an x86 syscall-emulation workload with timed translation checks. It does not validate a full-system page walker or an RTL implementation.
 

@@ -1,0 +1,125 @@
+depth,selected,packing,cache_only,group,component,entries,entry_bits,control_bits,bits
+1,0,packed,0,Issuer and traversal,jobs,96,360,0,34560
+1,0,packed,0,Issuer and traversal,job_links,96,135,0,12960
+1,0,packed,0,Issuer and traversal,packets,8,206,0,1648
+1,0,packed,0,Issuer and traversal,ports_and_meter,1,740,0,740
+1,0,packed,0,Feedback and ownership,demand,256,97,0,24832
+1,0,packed,0,Feedback and ownership,cache_sources,128,22,0,2816
+1,0,packed,0,Feedback and ownership,learned_tags,128,52,0,6656
+1,0,packed,0,Feedback and ownership,published_evidence,8,235,10,1890
+1,0,packed,0,Feedback and ownership,anchors,32,128,0,4096
+1,0,packed,0,Indicator,route_weights,1,1768,0,1768
+1,0,packed,0,Indicator,route_history,32,241,0,7712
+1,0,packed,0,Indicator,route_writes,8,206,39,1687
+1,0,packed,1,Indicator,cache_key,32,224,0,7168
+1,0,packed,1,Indicator,cache_result,32,228,0,7296
+1,0,packed,0,Indicator,decisions,8,756,10,6058
+1,0,packed,0,Indicator,control,1,648,0,648
+1,0,packed,0,Spatial A,spatial_weights,1,96,0,96
+1,0,packed,0,Spatial A,distance,32,1965,0,62880
+1,0,packed,0,Spatial A,previous_address,32,111,0,3552
+1,0,packed,0,Spatial A,recent_lines,4,41,2,166
+1,0,packed,0,Attention B,attention_weights,1,544,0,544
+1,0,packed,0,Attention B,operating_parameters,1,96,0,96
+1,0,packed,0,Attention B,committed_values,32,219,0,7008
+1,0,packed,0,Attention B,stream_contexts,32,166,0,5312
+1,0,packed,0,Attention B,published_links,16,363,0,5808
+1,0,packed,0,Attention B,verified_writes,8,363,10,2914
+1,0,packed,0,Shared compute,waiting_operands,8,2688,0,21504
+1,0,packed,0,Shared compute,mac_calendar,8,32,42,298
+1,0,packed,0,Shared compute,accumulators,32,32,0,1024
+1,0,packed,0,Shared compute,scratch,1,864,0,864
+1,0,packed,0,Shared compute,rank_pipeline,4,276,0,1104
+1,0,wide,0,Issuer and traversal,jobs,96,473,0,45408
+1,0,wide,0,Issuer and traversal,job_links,96,135,0,12960
+1,0,wide,0,Issuer and traversal,packets,8,319,0,2552
+1,0,wide,0,Issuer and traversal,ports_and_meter,1,804,0,804
+1,0,wide,0,Feedback and ownership,demand,256,161,0,41216
+1,0,wide,0,Feedback and ownership,cache_sources,128,22,0,2816
+1,0,wide,0,Feedback and ownership,learned_tags,128,52,0,6656
+1,0,wide,0,Feedback and ownership,published_evidence,8,252,10,2026
+1,0,wide,0,Feedback and ownership,anchors,32,160,0,5120
+1,0,wide,0,Indicator,route_weights,1,1768,0,1768
+1,0,wide,0,Indicator,route_history,32,258,0,8256
+1,0,wide,0,Indicator,route_writes,8,223,39,1823
+1,0,wide,1,Indicator,cache_key,32,224,0,7168
+1,0,wide,1,Indicator,cache_result,32,228,0,7296
+1,0,wide,0,Indicator,decisions,8,805,10,6450
+1,0,wide,0,Indicator,control,1,648,0,648
+1,0,wide,0,Spatial A,spatial_weights,1,96,0,96
+1,0,wide,0,Spatial A,distance,32,2237,0,71584
+1,0,wide,0,Spatial A,previous_address,32,128,0,4096
+1,0,wide,0,Spatial A,recent_lines,4,58,2,234
+1,0,wide,0,Attention B,attention_weights,1,544,0,544
+1,0,wide,0,Attention B,operating_parameters,1,96,0,96
+1,0,wide,0,Attention B,committed_values,32,236,0,7552
+1,0,wide,0,Attention B,stream_contexts,32,183,0,5856
+1,0,wide,0,Attention B,published_links,16,380,0,6080
+1,0,wide,0,Attention B,verified_writes,8,380,10,3050
+1,0,wide,0,Shared compute,waiting_operands,8,2824,0,22592
+1,0,wide,0,Shared compute,mac_calendar,8,32,42,298
+1,0,wide,0,Shared compute,accumulators,32,32,0,1024
+1,0,wide,0,Shared compute,scratch,1,864,0,864
+1,0,wide,0,Shared compute,rank_pipeline,4,276,0,1104
+2,1,packed,0,Issuer and traversal,jobs,96,360,0,34560
+2,1,packed,0,Issuer and traversal,job_links,192,135,0,25920
+2,1,packed,0,Issuer and traversal,packets,8,206,0,1648
+2,1,packed,0,Issuer and traversal,ports_and_meter,1,740,0,740
+2,1,packed,0,Feedback and ownership,demand,256,97,0,24832
+2,1,packed,0,Feedback and ownership,cache_sources,128,22,0,2816
+2,1,packed,0,Feedback and ownership,learned_tags,128,52,0,6656
+2,1,packed,0,Feedback and ownership,published_evidence,8,235,10,1890
+2,1,packed,0,Feedback and ownership,anchors,32,128,0,4096
+2,1,packed,0,Indicator,route_weights,1,1768,0,1768
+2,1,packed,0,Indicator,route_history,32,241,0,7712
+2,1,packed,0,Indicator,route_writes,8,206,39,1687
+2,1,packed,1,Indicator,cache_key,32,224,0,7168
+2,1,packed,1,Indicator,cache_result,32,228,0,7296
+2,1,packed,0,Indicator,decisions,8,891,10,7138
+2,1,packed,0,Indicator,control,1,648,0,648
+2,1,packed,0,Spatial A,spatial_weights,1,96,0,96
+2,1,packed,0,Spatial A,distance,32,1965,0,62880
+2,1,packed,0,Spatial A,previous_address,32,111,0,3552
+2,1,packed,0,Spatial A,recent_lines,4,41,2,166
+2,1,packed,0,Attention B,attention_weights,1,544,0,544
+2,1,packed,0,Attention B,operating_parameters,1,96,0,96
+2,1,packed,0,Attention B,committed_values,32,219,0,7008
+2,1,packed,0,Attention B,stream_contexts,32,166,0,5312
+2,1,packed,0,Attention B,published_links,16,363,0,5808
+2,1,packed,0,Attention B,verified_writes,8,363,10,2914
+2,1,packed,0,Shared compute,waiting_operands,8,2688,0,21504
+2,1,packed,0,Shared compute,mac_calendar,8,32,42,298
+2,1,packed,0,Shared compute,accumulators,32,32,0,1024
+2,1,packed,0,Shared compute,scratch,1,864,0,864
+2,1,packed,0,Shared compute,rank_pipeline,4,276,0,1104
+2,1,wide,0,Issuer and traversal,jobs,96,473,0,45408
+2,1,wide,0,Issuer and traversal,job_links,192,135,0,25920
+2,1,wide,0,Issuer and traversal,packets,8,319,0,2552
+2,1,wide,0,Issuer and traversal,ports_and_meter,1,804,0,804
+2,1,wide,0,Feedback and ownership,demand,256,161,0,41216
+2,1,wide,0,Feedback and ownership,cache_sources,128,22,0,2816
+2,1,wide,0,Feedback and ownership,learned_tags,128,52,0,6656
+2,1,wide,0,Feedback and ownership,published_evidence,8,252,10,2026
+2,1,wide,0,Feedback and ownership,anchors,32,160,0,5120
+2,1,wide,0,Indicator,route_weights,1,1768,0,1768
+2,1,wide,0,Indicator,route_history,32,258,0,8256
+2,1,wide,0,Indicator,route_writes,8,223,39,1823
+2,1,wide,1,Indicator,cache_key,32,224,0,7168
+2,1,wide,1,Indicator,cache_result,32,228,0,7296
+2,1,wide,0,Indicator,decisions,8,940,10,7530
+2,1,wide,0,Indicator,control,1,648,0,648
+2,1,wide,0,Spatial A,spatial_weights,1,96,0,96
+2,1,wide,0,Spatial A,distance,32,2237,0,71584
+2,1,wide,0,Spatial A,previous_address,32,128,0,4096
+2,1,wide,0,Spatial A,recent_lines,4,58,2,234
+2,1,wide,0,Attention B,attention_weights,1,544,0,544
+2,1,wide,0,Attention B,operating_parameters,1,96,0,96
+2,1,wide,0,Attention B,committed_values,32,236,0,7552
+2,1,wide,0,Attention B,stream_contexts,32,183,0,5856
+2,1,wide,0,Attention B,published_links,16,380,0,6080
+2,1,wide,0,Attention B,verified_writes,8,380,10,3050
+2,1,wide,0,Shared compute,waiting_operands,8,2824,0,22592
+2,1,wide,0,Shared compute,mac_calendar,8,32,42,298
+2,1,wide,0,Shared compute,accumulators,32,32,0,1024
+2,1,wide,0,Shared compute,scratch,1,864,0,864
+2,1,wide,0,Shared compute,rank_pipeline,4,276,0,1104

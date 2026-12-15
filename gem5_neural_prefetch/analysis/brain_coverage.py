@@ -88,29 +88,29 @@ def metrics(mat):
     covered = int(mat[1, 0] + mat[2, 0])
     again = int(mat[1:3, 1:3].sum())
     remain = int(after[1] + after[2])
-    return dict(
-        count=count,
-        changed=count - int(np.trace(mat)),
-        reference_timely=int(before[0]),
-        reference_late=int(before[1]),
-        reference_miss=int(before[2]),
-        reference_other=int(before[3]),
-        timely=int(after[0]),
-        late=int(after[1]),
-        miss=int(after[2]),
-        other=int(after[3]),
-        gained=new,
-        lost=lost,
-        net=new - lost,
-        gained_from_residual=covered,
-        gained_from_other=new - covered,
-        reference_residual=residual,
-        residual_now=remain,
-        residual_persistent=again,
-        residual_new=remain - again,
-        residual_coverage=covered / residual if residual else "",
-        net_share=(new - lost) / count if count else "",
-    )
+    return {
+        "count": count,
+        "changed": count - int(np.trace(mat)),
+        "reference_timely": int(before[0]),
+        "reference_late": int(before[1]),
+        "reference_miss": int(before[2]),
+        "reference_other": int(before[3]),
+        "timely": int(after[0]),
+        "late": int(after[1]),
+        "miss": int(after[2]),
+        "other": int(after[3]),
+        "gained": new,
+        "lost": lost,
+        "net": new - lost,
+        "gained_from_residual": covered,
+        "gained_from_other": new - covered,
+        "reference_residual": residual,
+        "residual_now": remain,
+        "residual_persistent": again,
+        "residual_new": remain - again,
+        "residual_coverage": covered / residual if residual else "",
+        "net_share": (new - lost) / count if count else "",
+    }
 
 
 def summary(two):

@@ -1,0 +1,18 @@
+{
+  "arm": "fixed1024",
+  "settings": {
+    "router": "neural",
+    "ttl": "fixed",
+    "cycles": 1024,
+    "mode": 0,
+    "depth": 2,
+    "degree": 0,
+    "distance": 0,
+    "passive": 0,
+    "spacing": 4
+  },
+  "screen_seed": 811,
+  "windows": 8,
+  "warmup": 5000000,
+  "measure": 20000000
+}

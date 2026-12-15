@@ -85,7 +85,7 @@ def aggregate(rows):
                 if int(row["form"]) == 0 or k in ["timely", "exact", "plans"]:
                     r[k] += int(row[k])
     for (mode, subset), seeds in stats.items():
-        result = dict(mode=mode, windows=subset, seeds=len(seeds))
+        result = {"mode": mode, "windows": subset, "seeds": len(seeds)}
         for k in metrics:
             val = [r[k] for r in seeds.values()]
             result[k] = round(mean(val), 2)

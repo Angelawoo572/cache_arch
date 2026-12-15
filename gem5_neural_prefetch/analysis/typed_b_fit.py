@@ -77,19 +77,19 @@ def evaluate(f, p, cut=None):
     sent = (margin >= cut) & (count > 0)
     good = sent & hit
     amb = count > 1
-    return dict(
-        cut=cut,
-        n=len(f),
-        positive=positive,
-        sent=sent.sum(),
-        hits=good.sum(),
-        verified=((f["exact"][rows, idx] > 0) & sent).sum(),
-        ambiguous=amb.sum(),
-        amb_hits=(amb & good).sum(),
-        amb_first=(amb & sent & (f["gaps"][:, 0] > 0)).sum(),
-        macs=int(((count + 1) * (count > 0) * 9 * p[0].shape[1]).sum()),
-        f1=2 * good.sum() / max(1, positive + sent.sum()),
-    )
+    return {
+        "cut": cut,
+        "n": len(f),
+        "positive": positive,
+        "sent": sent.sum(),
+        "hits": good.sum(),
+        "verified": ((f["exact"][rows, idx] > 0) & sent).sum(),
+        "ambiguous": amb.sum(),
+        "amb_hits": (amb & good).sum(),
+        "amb_first": (amb & sent & (f["gaps"][:, 0] > 0)).sum(),
+        "macs": int(((count + 1) * (count > 0) * 9 * p[0].shape[1]).sum()),
+        "f1": 2 * good.sum() / max(1, positive + sent.sum()),
+    }
 
 
 def export(path, p, cut, support=2, leads=(1, 1, 1)):

@@ -11,7 +11,27 @@ from typed_b_data import MODELS, WORK, build, dump
 DELAY = 27  # M12/M14 one-hop timing assumption shared with the C labeler
 SUPPORT = [2, 4, 8, 16]
 LEAD = [2**i for i in range(8)]
-FIELDS = "window image mode support form lead loads mac queries dropped full rejected cached plans roots lines gaps timely exact".split()
+FIELDS = [
+    "window",
+    "image",
+    "mode",
+    "support",
+    "form",
+    "lead",
+    "loads",
+    "mac",
+    "queries",
+    "dropped",
+    "full",
+    "rejected",
+    "cached",
+    "plans",
+    "roots",
+    "lines",
+    "gaps",
+    "timely",
+    "exact",
+]
 
 
 def run(w, shared=False):
@@ -57,7 +77,14 @@ def choose(rows, omit):
         lines[0] = " ".join(lines[0].split()[:4] + list(map(str, [s, *leads])))
         (MODELS / name).write_text("\n".join(lines) + "\n")
     print(omit, s, leads, n, flush=True)
-    return dict(omit=omit, support=s, pointer=leads[0], index=leads[1], bitmap=leads[2], total=n)
+    return {
+        "omit": omit,
+        "support": s,
+        "pointer": leads[0],
+        "index": leads[1],
+        "bitmap": leads[2],
+        "total": n,
+    }
 
 
 def main():
