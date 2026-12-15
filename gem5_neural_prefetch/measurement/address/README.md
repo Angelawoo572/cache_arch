@@ -1,5 +1,7 @@
 # Which line should a consumer commit predict?
 
+> **Follow-up.** The parallel and serial numbers here hold the original slots fixed. [Rebooking late requests](../feedback/README.md) changes the timing conclusion. This table alone cannot justify a separate MAC array.
+
 **Keep a training-frequency list as the low-cost control. Carry the small neural ranker as a challenger.** The neural version recovered 23,674 extra loads over the old step rule. Frequency order with the same eight distances and the same duplicate filter recovered 22,719. The difference of 955 loads is smaller than the neural model's 1,954-load standard deviation across fits. The largest practical change came from learning when to leave an address slot empty.
 
 [Five figures](Address-Generation.pdf) · [Experiment and commands](methods.md) · [Predictor](predictor.json) · [Measured outcomes](summary.csv) · [Frozen indicator](../neural/frozen/README.md) · [C++ inference](../../analysis/address_runtime.cc)
@@ -79,6 +81,8 @@ At 16 lanes, the net gain drops to 2,933. At 64 lanes it stays at 23,674. Waitin
 ![How many lines fall outside the eight learned distances](opportunity.png)
 
 BFS urand alone contributes 16,399 of the 23,674 additional loads. Both CC windows favor frequency order. SSSP, BC and PageRank receive little additional help from this C path. Across all later windows the unrestricted union of the 128 legal offsets adds 288,880 loads with fixed P and F. The eight learned offsets can name 118,079 of those net additions if every ranked line gets a free output. The actual controller has a single C slot, and its ranking and duplicate handling recover 23,674. The two union figures ignore bandwidth. They isolate vocabulary loss and competition between possible addresses. [Ranked sets](rank_union.csv)
+
+With one line per commit, [retrospective earliest-deadline selection](../feedback/oracle.md) adds **110,607** loads from the same eight offsets and **279,649** from 128. Exact global assignment adds 110,836 and 279,741. Choosing the right address matters much more than adding issue slots here.
 
 When we omit the evaluated algorithm from A's fit, the mean gain is 27,224. Each fold learns its own vocabulary. The upstream indicator, model choice and comparison traces remain shared. This probes transfer within the study. It does not establish that withholding data improves performance.
 

@@ -2,9 +2,9 @@
 
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
-[Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+[Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
 
-**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The commit address experiment reused its exact event admissions and handoff cycles. A small learned ranker and a frequency list recover similar numbers of loads. Both benefit from avoiding recent proposals.
+**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The early-selected distance MLP improved total reach but missed the six-window test. A per-load count rule passed. Keep it as the low-cost control for producer and root experiments.
 
 ## What runs today?
 

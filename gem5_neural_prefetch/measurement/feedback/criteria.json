@@ -1,0 +1,6 @@
+{
+  "net_min": 30000,
+  "proposals_max": 1500000,
+  "at_least": 6,
+  "sd_multiplier": 2
+}
