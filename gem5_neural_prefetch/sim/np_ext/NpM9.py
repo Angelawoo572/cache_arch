@@ -43,4 +43,5 @@ class NpM9(ProbeListenerObject):
     depth = Param.Unsigned("Maximum links")
     width = Param.Unsigned("Maximum fields or lanes per start")
     budget = Param.Unsigned("Combined handoffs per aligned 16 cycles, 0 uncapped")
+    neural_config = Param.String("", "Online model descriptor, empty for the table baseline")
 

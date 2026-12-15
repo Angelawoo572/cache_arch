@@ -1,0 +1,5 @@
+online1 measurement/neural/frozen/weights.txt measurement/routing/a/models/selected_none_6419.txt measurement/plan/b/full_6419.txt
+8 4 4 16 4 32 1024
+-32 13 9 220 8 2 0 2 3
+92 4 6 8 0
+1 32 0 32

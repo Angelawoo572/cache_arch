@@ -1,0 +1,5 @@
+online1 measurement/neural/frozen/weights.txt off measurement/plan/b/full_811.txt
+8 4 4 16 4 32 1024
+0 0 0 0 8 2 0 2 3
+92 4 6 8 0
+1 32 0 32

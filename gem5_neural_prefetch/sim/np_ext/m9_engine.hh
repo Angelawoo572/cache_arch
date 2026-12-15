@@ -37,6 +37,7 @@ class Meter {
         return true;
     }
 };
+enum LearnedSource : unsigned { LocalPlan=16, PointerPlan=32, ChildPlan=64 };
 enum class State { Missing, Pending, Resident, Conflict };
 enum class Xlat { Hit, Miss, Fault };
 
@@ -68,6 +69,7 @@ struct Counters {
 struct Request {
     Word id, seq, pa, rel, expires, ready;
     unsigned hop, source;
+    Word va=0;
 };
 
 class Engine {
@@ -76,6 +78,7 @@ class Engine {
         Op op;
         Word pc=0, va=0, pa=0, seq=0, expires=0, value=0, id=0, rel=0;
         unsigned bytes=0, hop=0, source=0, lanes=1;
+        int displacement=0;
     };
     struct Stream {
         Word pc=0, va=0, ppn=0, delta=0;
@@ -90,6 +93,15 @@ class Engine {
     std::deque<Request> out;
     Word nextId=0, trainFree=0, triggerFree=0, lookupFree=0, xlatFree=0;
     Word probeFree=0, readFree=0, linkFree=0, recheckFree=0;
+    Word nextPlan=0, planEpoch=0, quotaUsed=0;
+    unsigned planInterval=0, planLimit=0, planQueue=Queue;
+    bool permitLaunch(Word now) {
+        if (planEpoch!=now/cfg.lifetime) {planEpoch=now/cfg.lifetime;quotaUsed=0;}
+        if (now<nextPlan || (planLimit && quotaUsed>=planLimit)) return false;
+        nextPlan=now+planInterval;
+        ++quotaUsed;
+        return true;
+    }
     static constexpr unsigned Slots=96, Queue=32;
     static constexpr unsigned HitCycles=2, MissCycles=32, ReadCycles=10;
     static constexpr unsigned LinkCycles=2, Retry=16;
@@ -188,6 +200,16 @@ class Engine {
         else ++stats.filled;
     }
     void expand(Word now, const Job &j, Word value) {
+        if (j.source==PointerPlan) {
+            // Only return here from an authorized root with live cache data.
+            if (value<4096 || value>=(Word(1)<<47)) return;
+            Job child=j;
+            child.source=ChildPlan;
+            child.va=value+int64_t(j.displacement);
+            child.hop=1; child.bytes=0; child.id=0;
+            schedule(now,child,Link,linkFree,LinkCycles);
+            return;
+        }
         if (j.hop>=cfg.depth) return;
         // Split only at a single stepped root or return. A line/fill lane
         // and every subsequent link each continue through one relation.
@@ -225,15 +247,15 @@ class Engine {
             ++stats.inflight; log(j,2,2,true);
         } else if (duplicate) {
             ++stats.duplicates; log(j,2,3,true);
-        } else if (out.size()>=Queue) {
+        } else if (out.size()>=planQueue) {
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
-            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source});
+            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va});
             stats.max_queue=std::max<Word>(stats.max_queue,out.size());
             log(j,3,0,true);
             port.packetReady(now+1);
         }
-        if (j.hop>=cfg.depth || !hasRelation(j.pc)) return;
+        if (j.source!=PointerPlan && (j.source>=LocalPlan || j.hop>=cfg.depth || !hasRelation(j.pc))) return;
         if (state==State::Resident)
             schedule(now,j,Read,readFree,ReadCycles);
         else
@@ -251,7 +273,12 @@ class Engine {
             break;
           case Root: root(now,j); break;
           case Tap: tap(now,j); break;
-          case Link: request(now,j); break;
+          case Link:
+            if(j.source>=LocalPlan && now<nextPlan){
+                enqueue(nextPlan,j);break;
+            }
+            if(j.source>=LocalPlan && !permitLaunch(now)){++stats.trigger_drops;break;}
+            request(now,j); break;
           case Translate: {
             auto result=port.translate(j.va,j.pc,j.pa);
             if (result==Xlat::Fault) {
@@ -322,6 +349,21 @@ class Engine {
         if (c.depth<1 || c.depth>3 || !c.width || c.width>16 ||
             !c.distance || c.distance>128 || !c.lifetime || c.starts>15)
             throw std::invalid_argument("invalid M9 traversal limits");
+    }
+    void wakePlan(Word due) {port.wake(due);}
+    void learnedLimits(unsigned spacing,unsigned capacity,unsigned budget) {
+        planInterval=spacing;planQueue=capacity;planLimit=budget;
+    }
+    // The caller supplies an already authorized address at its result time.
+    bool predict(Word start,Word ready,Word pc,Word va,Word seq,
+                 bool root,int displacement=0) {
+        Job j{Link};
+        j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
+        j.source=root?PointerPlan:LocalPlan;
+        j.displacement=displacement;
+        j.bytes=root?8:0;
+        if(ready>=j.expires || ready<=start) {++stats.expired;return false;}
+        return enqueue(ready,j);
     }
     void commit(Word now,Word pc,Word va,Word value,unsigned bytes) {
         if (!cfg.starts) return;

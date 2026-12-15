@@ -1,5 +1,7 @@
 // M9 ports for the pinned x86 SE machine. No changes in the gem5 tree.
 #pragma once
+#include <memory>
+namespace online {class Path;}
 
 #include <array>
 #include <map>
@@ -11,6 +13,7 @@
 #include "mem/cache/cache.hh"
 #include "mem/cache/prefetch/stride.hh"
 #include "np_ext/m9_engine.hh"
+#include "np_ext/online_feedback.hh"
 #include "np_ext/np_capture.hh"
 #include "np_ext/np_spp_guard.hh"
 #include "params/NpM9.hh"
@@ -86,6 +89,9 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     const bool record;
     m9::Meter meter;
     m9::Engine engine;
+    std::shared_ptr<::online::Path> learned;
+    ::online::FeedbackDirectory feedbackTags;
+    Word roiStart=0;
     EventFunctionWrapper work;
     Word committed=0, serial=0;
     bool roi=false, done=false, preferBtu=false;

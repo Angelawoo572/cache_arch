@@ -1,3 +1,4 @@
+#include "np_ext/online_path.hh"
 #include "np_ext/np_m9.hh"
 
 #include <algorithm>
@@ -162,13 +163,20 @@ NpM9::NpM9(const NpM9Params &p)
       dir(p.out_dir),warm(p.start_inst),measure(p.measure_insts),
       record(p.record_events),meter(p.budget),
       engine({p.starts,p.distance,p.depth,p.width,p.budget},*this),
-      work([this]{engine.tick(cycle());}, name()+".tick"),traceStride(p.trace_stride)
+      work([this]{
+          if (learned) learned->tick(cycle());
+          engine.tick(cycle());
+      }, name()+".tick"),traceStride(p.trace_stride)
 {
     fatal_if(FullSystem || !stride || !spp || l2->getBlockSize()!=64 ||
              !measure, "NpM9 requires the fixed x86 SE hierarchy and ROI");
     l1->observer=l2->observer=this;
     stride->owner=this;
     spp->owner=this;
+    if (!p.neural_config.empty()) {
+        fatal_if(p.starts, "Select one traversal policy per simulation");
+        learned=std::make_shared<::online::Path>(p.neural_config,engine);
+    }
 }
 
 void
@@ -288,6 +296,9 @@ NpM9::onCommit(const Inst &inst)
         else
             bytes=0;
         engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
+        if (learned)
+            learned->commit(cycle(),inst->seqNum,inst->pcState().instAddr(),
+                            inst->effAddr,value,bytes,inst->firstIssue/l2->clockPeriod());
     }
     if ((!inst->isMicroop() || inst->isLastMicroop()) && ++committed==warm+measure)
         end();
@@ -297,6 +308,8 @@ void
 NpM9::onComplete(const Data &arg)
 {
     const auto &inst=arg.first;
+    if (learned && inst->isLoad() && !inst->isSquashed())
+        learned->complete(inst->seqNum,cycle());
     if (!inst->isLoad() || !inst->memData || !inst->effSize ||
         inst->effSize>8 || inst->isSquashed()) return;
     Word value=0;
@@ -385,6 +398,9 @@ NpM9::conventional(unsigned level,PacketPtr pkt)
     }
     if (level==2) preferBtu=true;
     issue(level,t);
+    if (learned)
+        feedbackTags.issue(level,pa,level==1 ? ::online::FeedbackDirectory::Stride
+                                             : ::online::FeedbackDirectory::Spp);
     return pkt;
 }
 
@@ -400,6 +416,10 @@ NpM9::traversal(bool fastReady)
     auto *pkt=new Packet(req,MemCmd::HardPFReq);
     pkt->allocate();
     issue(2,{r.id,r.seq,r.pa,r.rel,16});
+    if (learned) {
+        feedbackTags.issue(2,r.pa,::online::FeedbackDirectory::Learned);
+        learned->issued(cycle(),r);
+    }
     if (r.rel) {
         auto &c=credits[(r.pa>>6)%credits.size()];
         if (c.rel && roi) ++creditConflicts;
@@ -448,6 +468,14 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     const bool tracked=level==2 && credit.rel && credit.pa==pa;
     const bool fill=stage==4;
     if (fill) {
+        if (learned) {
+            const auto id=pkt->req->requestorId();
+            unsigned source=0;
+            if (id==requestor) source=::online::FeedbackDirectory::Learned;
+            else if (id==stride->sourceId()) source=::online::FeedbackDirectory::Stride;
+            else if (id==spp->sourceId()) source=::online::FeedbackDirectory::Spp;
+            feedbackTags.fill(level,pa,source);
+        }
         if (tracked && pkt->req->requestorId()==requestor)
             credit.filled=true;
         // The fill ablation must not include demand fills or restart
@@ -470,6 +498,12 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     const bool demand=!prefetchPacket(pkt) && !pkt->cmd.isSWPrefetch() &&
                       !pkt->isEviction() && !pkt->isUpgrade() &&
                       !pkt->req->isCacheMaintenance();
+    if (learned) {
+        const auto result=feedbackTags.observe(level,pa,stage==2,demand,!pkt->isWrite(),
+            demand && stage==1 && arg.cache.hasBeenPrefetched(pa,false));
+        if (result.flags) learned->mark(sequence(pkt),result.flags);
+        if (result.rescued) learned->used(pa,sequence(pkt));
+    }
     // Feedback is independent of unbounded reporting maps. Only a
     // surviving tagged credit can modify the detector.
     if (tracked && stage==1 && credit.filled)
@@ -503,6 +537,7 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
 void
 NpM9::squashed(NpM9Cache *cache,Addr pa)
 {
+    if (learned) feedbackTags.discard(cache==l1?1:2,pa,false);
     if (cache==l2) feedback(pa,false);
     auto &q=outstanding[cache==l1?1:2];
     auto it=q.find(pa);
@@ -518,6 +553,7 @@ NpM9::invalidate(int level,const CacheDataUpdateProbeArg &arg)
     if (arg.isSecure || !arg.newData.empty() || arg.oldData.empty()) return;
     auto &q=outstanding[level];
     Addr pa=m9::line(arg.addr);
+    if (learned) feedbackTags.discard(level,pa,true);
     const auto &credit=credits[(pa>>6)%credits.size()];
     if (level==2 && credit.pa==pa && credit.filled) feedback(pa,false);
     auto it=q.find(pa);
@@ -531,7 +567,10 @@ NpM9::begin()
 {
     totals={};
     creditConflicts=0;
+    feedbackTags.conflicts=0;
     engine.stats={};
+    roiStart=curTick();
+    if (learned) learned->reset();
     if (record) {
         if (traceStride) decisions.open(dir,"stride",13);
         s7.open(dir,"s7",6);
@@ -580,6 +619,9 @@ NpM9::report()
     rel.close();
     fatal_if(!rel,"M9 relation output failed");
     std::map<std::string,Word> fields;
+    fields["online_ticks"]=curTick()-roiStart;
+    if (learned) learned->report(fields);
+    if (learned) fields["learned_feedback_conflicts"]=feedbackTags.conflicts;
     auto &s=engine.stats;
     fields["roi_insts"]=committed-warm;
     fields["s7_rows"]=s7.rows(); fields["s10_rows"]=s10.rows();

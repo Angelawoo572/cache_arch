@@ -1,0 +1,5 @@
+online1 measurement/neural/frozen/weights.txt measurement/plan/a/models/scalar_none_811.txt measurement/plan/b/full_811.txt
+8 4 4 16 4 32 1024
+-65 9 5 76 8 2 0 2 3
+92 4 6 8 0
+1 32 0 256
