@@ -1,0 +1,17 @@
+window,rows
+gap_bc_kron20__o0,267844
+gap_bfs_kron20__o0,983661
+gap_bfs_urand20__o0,571939
+gap_cc_kron20__o0,1555434
+gap_cc_urand20__o0,1510125
+gap_pr_kron20__o0,728087
+gap_pr_urand20__o0,742270
+gap_sssp_kron20__o0,376577
+gap_bc_kron20__o300000000,599003
+gap_bfs_kron20__o30000000,956547
+gap_bfs_urand20__o30000000,1002905
+gap_cc_kron20__o40000000,1088674
+gap_cc_urand20__o40000000,557011
+gap_pr_kron20__o300000000,1111315
+gap_pr_urand20__o300000000,1135236
+gap_sssp_kron20__o300000000,490864

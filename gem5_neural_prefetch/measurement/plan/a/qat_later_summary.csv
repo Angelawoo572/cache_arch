@@ -1,0 +1,3 @@
+split,model,n,net,gained,lost,net_ticks,onset_net,d32_net,proposals,issued,c_matches,pf_gain,pf_loss,candidates,compute_wait,compute_drops,work_cycles,queue_drops,ii_drops,updates,update_drops,elapsed,late,peak_writes,net_sd,cycles_to_issue
+all,qat,5,25789,35821.4,10032.4,1392051532.4,15110,18588,897829.6,872988.8,30803.6,6140.2,9972.2,4055672,82172366,22811,40328610,128028.2,0,4029273,3588,37868679,8329.8,8,1573.1,43.378
+no_pr,qat,5,29203.8,29388,184.2,1398857384.8,16709.4,19796.6,778164.2,754873.6,30492.6,14.8,130,2337735,55462739,22746,23149890,107925.4,0,2311449,3540,31019004.6,8251.4,8,937.67,41.092

@@ -1,0 +1,6 @@
+seed,file,bins,width,step,depth,decay,cut,latency,ii,omitted,method,steps,channels,hidden,features,lr,epoch,read_mac,update_mac,model_bytes,state_bytes,history_bytes,queue_bytes,target
+811,measurement/plan/a/models/residual_none_811.txt,8,4,4,16,4,-64,14,10,none,p25,8,4,4,base,0.015,6,92,160,359,7911,1280,80,residual
+1627,measurement/plan/a/models/residual_none_1627.txt,8,4,4,16,4,-66,14,10,none,p25,8,4,4,base,0.015,6,92,160,359,7911,1280,80,residual
+3203,measurement/plan/a/models/residual_none_3203.txt,8,4,4,16,4,-66,14,10,none,p25,8,4,4,base,0.015,6,92,160,359,7911,1280,80,residual
+6419,measurement/plan/a/models/residual_none_6419.txt,8,4,4,16,4,-66,14,10,none,p25,8,4,4,base,0.015,6,92,160,359,7911,1280,80,residual
+12829,measurement/plan/a/models/residual_none_12829.txt,8,4,4,16,4,-68,14,10,none,p25,8,4,4,base,0.015,6,92,160,359,7911,1280,80,residual

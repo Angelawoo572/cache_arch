@@ -1,0 +1,17 @@
+window,index,distance,fragments
+gap_bc_kron20__o0,4,8,0
+gap_bfs_kron20__o0,4,8,14227
+gap_bfs_urand20__o0,4,8,0
+gap_cc_kron20__o0,4,8,65826
+gap_cc_urand20__o0,4,8,243853
+gap_pr_kron20__o0,4,8,78
+gap_pr_urand20__o0,4,8,0
+gap_sssp_kron20__o0,4,8,0
+gap_bc_kron20__o300000000,4,8,6
+gap_bfs_kron20__o30000000,4,8,8639
+gap_bfs_urand20__o30000000,4,8,24699
+gap_cc_kron20__o40000000,4,8,22568
+gap_cc_urand20__o40000000,4,8,3551
+gap_pr_kron20__o300000000,4,8,175
+gap_pr_urand20__o300000000,4,8,0
+gap_sssp_kron20__o300000000,4,8,0

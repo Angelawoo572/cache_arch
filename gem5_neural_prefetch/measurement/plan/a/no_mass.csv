@@ -1,0 +1,6 @@
+seed,file,bins,width,step,depth,decay,cut,latency,ii,omitted,method,steps,channels,hidden,features,lr,epoch,read_mac,update_mac,model_bytes,state_bytes,history_bytes,queue_bytes,target
+811,measurement/plan/a/models/no_mass_none_811.txt,8,4,4,16,4,-43,11,7,none,p25,8,4,4,base_no_mass,0.015,6,60,96,263,7911,1024,80,direct
+1627,measurement/plan/a/models/no_mass_none_1627.txt,8,4,4,16,4,-51,11,7,none,p25,8,4,4,base_no_mass,0.015,6,60,96,263,7911,1024,80,direct
+3203,measurement/plan/a/models/no_mass_none_3203.txt,8,4,4,16,4,-53,11,7,none,p25,8,4,4,base_no_mass,0.015,6,60,96,263,7911,1024,80,direct
+6419,measurement/plan/a/models/no_mass_none_6419.txt,8,4,4,16,4,-50,11,7,none,p25,8,4,4,base_no_mass,0.015,6,60,96,263,7911,1024,80,direct
+12829,measurement/plan/a/models/no_mass_none_12829.txt,8,4,4,16,4,-57,11,7,none,p25,8,4,4,base_no_mass,0.015,6,60,96,263,7911,1024,80,direct

@@ -1,0 +1,6 @@
+seed,file,bins,width,step,depth,decay,cut,latency,ii,omitted,method,steps,channels,hidden,features,lr,epoch,read_mac,update_mac,model_bytes,state_bytes,history_bytes,queue_bytes,target
+811,measurement/plan/a/models/interval_none_811.txt,8,4,4,16,4,-67,15,11,none,p25,8,4,4,interval,0.015,6,96,168,371,7911,1312,80,direct
+1627,measurement/plan/a/models/interval_none_1627.txt,8,4,4,16,4,-67,15,11,none,p25,8,4,4,interval,0.015,6,96,168,371,7911,1312,80,direct
+3203,measurement/plan/a/models/interval_none_3203.txt,8,4,4,16,4,-63,15,11,none,p25,8,4,4,interval,0.015,6,96,168,371,7911,1312,80,direct
+6419,measurement/plan/a/models/interval_none_6419.txt,8,4,4,16,4,-60,15,11,none,p25,8,4,4,interval,0.015,6,96,168,371,7911,1312,80,direct
+12829,measurement/plan/a/models/interval_none_12829.txt,8,4,4,16,4,-66,15,11,none,p25,8,4,4,interval,0.015,6,96,168,371,7911,1312,80,direct

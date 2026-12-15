@@ -1,0 +1,53 @@
+{
+  "joint": {
+    "key": "fixed_selected",
+    "net": 66712,
+    "sd": 250.68007499599963,
+    "options": {
+      "a": "selected",
+      "d": 8,
+      "c": "off"
+    }
+  },
+  "reference": {
+    "key": "fixed_selected",
+    "net": 66712,
+    "sd": 250.68007499599963,
+    "options": {
+      "a": "selected",
+      "d": 8,
+      "c": "off"
+    }
+  },
+  "routed": {
+    "key": "fixed_child",
+    "net": 64820.2,
+    "sd": 1898.883935368352,
+    "options": {
+      "a": "scalar",
+      "d": 8,
+      "c": "small",
+      "bypass": 3
+    }
+  },
+  "autonomous": {
+    "key": "learned_open",
+    "net": 54182.4,
+    "sd": 754.5112987888253,
+    "options": {
+      "a": "scalar",
+      "d": "learned",
+      "c": "off"
+    }
+  },
+  "full": {
+    "key": "full",
+    "net": 24061.2,
+    "sd": 604.6984372395881,
+    "options": {
+      "a": "selected",
+      "c": "selected",
+      "d": "learned"
+    }
+  }
+}

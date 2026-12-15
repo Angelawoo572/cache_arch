@@ -2,14 +2,15 @@
 
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
-[Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+[Joint prefetch study](measurement/plan/README.md) · [Architecture and results](measurement/plan/Joint-Prefetching.pdf) · [Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
 
-**Current choice.** The indicator is a frozen 21 → 4 → 2 scalar MLP. The early-selected distance MLP improved total reach but missed the six-window test. A per-load count rule passed. Keep it as the low-cost control for producer and root experiments.
+**Current evidence.** Keep the frozen 21 → 4 → 2 indicator. A per-load distance predictor and a learned pointer path together covered 79,421 additional loads on time in held-out trace replay. Most gains came from BFS and CC. The second plan gate lost coverage. [Measured costs and limitations](measurement/plan/methods.md) explain why a closed-loop run is still needed.
 
 ## What runs today?
 
 | Question | Implementation | Evidence |
 |---|---|---|
+| Can a learned address plan complement the frozen indicator? | [A distance state](analysis/stream_a.hh), [B attention](analysis/discover_stream.hh), [root selection](analysis/advance_model.hh), [C gate](analysis/route_mlp.hh), [joint replay](analysis/plan_engine.hh) | [Findings](measurement/plan/README.md) · [Commands](measurement/plan/methods.md) |
 | How does the engine issue prefetches? | [Relation detector](sim/np_ext/m9_detector.hh), [bounded traversal and issuer](sim/np_ext/m9_engine.hh), [gem5 integration](sim/np_ext/np_m9.cc) | [Closed-loop IPC and traffic](measurement/traversal/results/README.md) |
 | When will Stride and SPP fall behind? | [Joint feedback](analysis/warning_fast.py), [early warning](analysis/warning_levels.py) | [Warning accuracy](measurement/warnings/README.md) |
 | Which addresses can arrive in time? | [Candidate generation](analysis/trigger_events.cc), [deadline scoring](analysis/trigger_score.cc) | [Three trigger points](measurement/triggers/README.md) |
@@ -48,6 +49,6 @@ For the simulator and training runs on Sacramento, see [build and capture](sim/R
 
 ## Next question
 
-Outside PageRank, changing only the commit address increases whole-gap reach from 2.33% to 3.72%. Can producer returns and conventional fills recover more of the remaining gaps with a small relation or field selector?
+Will the extra timely loads outweigh root traffic, translation and cache pressure once the processor can change its schedule?
 
 [Initial measurements](measurement/FINDINGS.md) · [Design memo](DESIGN.md) · [Trace schema](DATA_COLLECTION.md) · [Hardware accounting](measurement/indicator/hardware.csv)
