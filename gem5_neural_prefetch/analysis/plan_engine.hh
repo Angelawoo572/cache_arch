@@ -1,5 +1,6 @@
 #pragma once
 #include "plan_features.hh"
+#include "path_admission.hh"
 #define PLAN_TRACE_TEST
 #include "plan_trace.cc"
 #include <memory>
@@ -18,6 +19,9 @@ struct Policy {
     std::string name,tag;
     int seed;
     Network a,b,c;
+    bool screen=false;
+    paths::Test cuts;
+    I indicatorMac=0,indicatorII=0,indicatorLatency=0;
     dist::Shape z;
     int mode,offset,router,risk,bypass;
     I entries,fanout,slow,service,delay,fixed,limit;
@@ -96,6 +100,12 @@ struct Input {
     std::vector<Frame> features;
     std::vector<Opportunity> b;
     std::vector<Outcomes> replies;
+    std::vector<indicator::Score> scores;
+    void attach(){
+        if(tag=="-"||!scores.empty()||b.empty())return;
+        scores=read<indicator::Score>(dir+"ind_"+tag+".bin");
+        if(scores.size()!=b.size())throw std::runtime_error("producer score alignment");
+    }
     std::string dir,tag;
     Busy busy;
     std::string window,graph;
@@ -109,7 +119,7 @@ struct Input {
     }
     void change(std::string key){
         if(tag==key)return;
-        tag=key;
+        tag=key; scores.clear();
         bool separate=key.size()>0&&std::isdigit(key.front());
         if(key!="-" && key!="counter" && key!="matched" && !graph.empty()){
             if(!labels){
@@ -128,6 +138,7 @@ struct Input {
     }
 };
 struct Tally {
+    U evaluated=0,rejected=0,authorized=0,noCompute=0,descendants=0,approvals=0;
     U pf=0,aCalls=0,bCalls=0,child=0,abstain=0,noRange=0,payloadMiss=0;
     U sent[3]{},proposed[3]{},gated[3]{},wait[3]{},late[3]{},dup=0;
     U cacheHit=0,merged=0,full=0,joined=0,peak=0,staged=0;
@@ -157,6 +168,7 @@ enum Stage:Byte { Local,Root,Child,Return };
 struct Event {
     I t,id,k,stamp;
     Stage stage;
+    paths::Permit permit{};
     bool operator>(const Event &e)const{return std::tie(t,stage,id,k)>std::tie(e.t,e.stage,e.id,e.k);}
 };
 struct Engine {
@@ -227,7 +239,20 @@ struct Engine {
         auto &q=in.b[i];
         I t=q.at;
         if(r.scope(t))++s.bCalls;
-        I ready=finish(Root,t,t+2+I(q.x[21]),p.b);
+        I start=t+2+I(q.x[21]);
+        paths::Permit permit;
+        if(p.screen){
+            // This branch is before any field or root-address calculation.
+            // Background key insertion and link verification remain trainable.
+            I done=chip.reserve(t,start,p.indicatorII,p.indicatorLatency,p.indicatorMac);
+            if(done==missing){s.noCompute+=r.scope(t);return;}
+            s.evaluated+=r.scope(t);
+            permit=paths::authorize(p.cuts,in.scores.at(i),i,done);
+            if(!permit.valid(i,done)){s.rejected+=r.scope(t);return;}
+            s.authorized+=r.scope(t);
+            start=done;
+        }
+        I ready=p.screen && !p.b.ii && !active(Root)?start:finish(Root,t,start,p.b);
         if(ready==missing)return;
         I k=p.offset,second=missing;
         if(p.mode==1){
@@ -240,11 +265,11 @@ struct Engine {
                 if(second==missing||scores[j]>scores[second])second=j;
             }
         }
-        if(!k){events.push({ready,i,k,0,Return});return;}
+        if(!k){events.push({ready,i,k,0,Return,permit});return;}
         U va=q.word(k);
         if(va<4096||va>=(U(1)<<47)||va%8||!q.stride)return;
         if(allow(Root,remote(q,k,false),t,q.pc,va>>6))
-            events.push({ready+1+p.delay,i,k,second,Root});
+            events.push({ready+1+p.delay,i,k,second,Root,permit});
     }
     void returned(Event e){
         if(e.k)--pending;
@@ -256,7 +281,7 @@ struct Engine {
         I ready=finish(Child,e.t,e.t+1,Network{"-",0,0,0,0});
         if(ready==missing)return;
         if(allow(Child,remote(q,e.k,true),e.t,q.pc,target>>6))
-            events.push({ready+1,e.id,e.k,0,Child});
+            events.push({ready+1,e.id,e.k,0,Child,e.permit});
     }
     I launch(Stage kind,I t,I origin){
         bool scope=r.scope(origin);
@@ -287,10 +312,10 @@ struct Engine {
         }
         v->age=e.t;
         I when=std::max(e.t+1,v->ready);
-        events.push({when,e.id,e.k,0,Return});
+        events.push({when,e.id,e.k,0,Return,e.permit});
         ++pending;
         if(e.stamp!=missing&&pending<r.cfg.queue){
-            ++pending;events.push({when,e.id,e.stamp,0,Return});s.joined+=scope;
+            ++pending;events.push({when,e.id,e.stamp,0,Return,e.permit});s.joined+=scope;
         }
         s.peak=std::max<U>(s.peak,pending);
     }
@@ -347,12 +372,25 @@ struct Engine {
             }else if(b<=c)rootPlan(j++);
             else{
                 auto e=events.top();events.pop();
+                if(p.screen && e.stage!=Local){
+                    if(!e.permit.valid(e.id,e.t))throw std::logic_error("unauthorized B event");
+                    if(r.scope(in.b[e.id].at)){
+                        s.approvals+=e.stage==Root;
+                        s.descendants+=e.stage==Child;
+                    }
+                }
                 if(e.stage==Root)issueRoot(e);
                 else if(e.stage==Return)returned(e);
                 else issueTarget(e);
             }
         }
         assert(!pending && ci==r.commits.size());
+        if(p.screen){
+            assert(s.evaluated+s.noCompute==s.bCalls);
+            assert(s.rejected+s.authorized==s.evaluated);
+            assert(s.approvals<=s.authorized && s.sent[Root]<=s.approvals);
+            assert(s.sent[Child]<=s.descendants && s.descendants<=s.authorized*p.fanout);
+        }
         s.count(in);
     }
 };

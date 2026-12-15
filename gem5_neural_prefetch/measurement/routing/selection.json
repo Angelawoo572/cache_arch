@@ -1,0 +1,16 @@
+{
+  "name": "scalar",
+  "settings": {
+    "u": 0,
+    "r": 32,
+    "a": "scalar"
+  },
+  "seeds": [
+    811,
+    1627,
+    3203,
+    6419,
+    12829
+  ],
+  "criterion": "highest mean development net within gated attention-only designs at the frozen range"
+}

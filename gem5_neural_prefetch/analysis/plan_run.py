@@ -128,14 +128,14 @@ def task(
     ]
 
 
-def execute(label, cases, wins, seeds, workers, dev, audit=False, stored=False, peak=False):
+def execute(label, cases, wins, seeds, workers, dev, audit=False, stored=False, peak=False,make_task=task,binary=None):
     def batch(args):
         w, ss = args
-        tasks = [task(w, name, s, **spec) for s in ss for name, spec in cases.items()]
+        tasks = [make_task(w, name, s, **spec) for s in ss for name, spec in cases.items()]
         tasks.sort(key=lambda t: t[2])
         g = json.loads((ROOT / "sim/workloads.json").read_text())[w.split("__")[0]]["args"].split()
         cmd = [
-            RAW / ("plan_peak" if peak else "plan_audit" if audit else "plan_replay"),
+            RAW / (binary or ("plan_peak" if peak else "plan_audit" if audit else "plan_replay")),
             *parameters(w, dev),
             ROOT.parent / g[g.index("-f") + 1],
             FROZEN["state"]["delay"],

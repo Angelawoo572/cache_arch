@@ -1,0 +1,6 @@
+seed,file,bins,width,step,depth,decay,cut,latency,ii,omitted,method,steps,channels,hidden,features,lr,epoch,read_mac,update_mac,model_bytes,state_bytes,history_bytes,queue_bytes,target
+811,measurement/routing/a/models/shared_none_811.txt,8,4,4,16,4,-59,13,9,none,p25,4,4,4,base,0.015,3,92,128,310,7911,768,80,shared
+1627,measurement/routing/a/models/shared_none_1627.txt,8,4,4,16,4,-56,13,9,none,p25,4,4,4,base,0.015,3,92,128,310,7911,768,80,shared
+3203,measurement/routing/a/models/shared_none_3203.txt,8,4,4,16,4,-62,13,9,none,p25,4,4,4,base,0.015,3,92,128,310,7911,768,80,shared
+6419,measurement/routing/a/models/shared_none_6419.txt,8,4,4,16,4,-60,13,9,none,p25,4,4,4,base,0.015,3,92,128,310,7911,768,80,shared
+12829,measurement/routing/a/models/shared_none_12829.txt,8,4,4,16,4,-62,13,9,none,p25,4,4,4,base,0.015,3,92,128,310,7911,768,80,shared

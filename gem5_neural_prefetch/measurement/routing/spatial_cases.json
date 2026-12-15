@@ -1,0 +1,31 @@
+{
+  "conv": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_conv"
+  },
+  "conv_dense": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_conv",
+    "dense": true
+  },
+  "conv_delta": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_conv",
+    "b": "joint"
+  },
+  "conv_omit": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_conv",
+    "holdout": true
+  },
+  "conv_no_B": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_conv",
+    "b": "off"
+  }
+}

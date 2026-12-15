@@ -19,9 +19,18 @@ void replay(int argc,char **argv){
              "from_a,from_b,both,fragment_mix,from_pf,pf_lines,a_calls,b_calls,child_calls,a_pass,b_pass,"
              "a_proposals,root_proposals,child_proposals,a_lines,roots,children,a_gated,root_gated,child_gated,"
              "a_elapsed,root_elapsed,child_elapsed,a_late,child_late,unknown,duplicates,resident,merged,full,extra_fields,peak_returns,"
-             "ii_drop,q_drop,q_peak,tail_slots,mac_drop,mac_wait,mac_cycles,mac_peak,mac_jobs,plan_macs,discovery_macs,gate_cycles,cycles,update_drop\n";
+             "ii_drop,q_drop,q_peak,tail_slots,mac_drop,mac_wait,mac_cycles,mac_peak,mac_jobs,plan_macs,discovery_macs,gate_cycles,cycles,update_drop"
+#ifdef ADMISSION_TEST
+             ",evaluated,rejected,allowed,admission_overflow,root_tickets,child_tickets"
+#endif
+             "\n";
     while(p.parse(std::cin)){
         in.change(p.tag);
+#ifdef ADMISSION_TEST
+        if(!(std::cin>>p.screen>>p.cuts.utility>>p.cuts.risk>>p.indicatorMac>>p.indicatorII>>p.indicatorLatency))
+            throw std::runtime_error("missing admission specification");
+        if(p.screen)in.attach();
+#endif
         Engine e(in,p);
         e.run();
 #ifdef PLAN_DETAIL
@@ -43,7 +52,11 @@ void replay(int argc,char **argv){
         o<<','<<s.late[0]<<','<<s.late[2]<<','<<s.payloadMiss<<','<<s.dup<<','<<s.cacheHit<<','<<s.merged
          <<','<<s.full<<','<<s.joined<<','<<s.peak<<','<<q.blockedII<<','<<q.blockedQueue<<','<<q.peak<<','<<q.tailSlots
          <<','<<b.drop<<','<<b.wait<<','<<b.work<<','<<b.peak<<','<<b.jobs<<','<<b.mac<<','<<in.busy.discovery
-         <<','<<r.query.size()*r.cfg.interval<<','<<r.bus.last<<','<<e.net.drops<<'\n';
+         <<','<<r.query.size()*r.cfg.interval<<','<<r.bus.last<<','<<e.net.drops;
+#ifdef ADMISSION_TEST
+        o<<','<<s.evaluated<<','<<s.rejected<<','<<s.authorized<<','<<s.noCompute<<','<<s.approvals<<','<<s.descendants;
+#endif
+        o<<'\n';
     }
 #ifdef PLAN_DETAIL
     for(int seed:seeds)detail.save(seed);

@@ -1,0 +1,61 @@
+{
+  "original": {
+    "u": 0,
+    "r": 32
+  },
+  "lead_selected": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_selected"
+  },
+  "lead_scalar": {
+    "u": 0,
+    "r": 32,
+    "a": "lead_scalar"
+  },
+  "scalar": {
+    "u": 0,
+    "r": 32,
+    "a": "scalar"
+  },
+  "compact": {
+    "u": 0,
+    "r": 32,
+    "a": "compact"
+  },
+  "rule": {
+    "u": 0,
+    "r": 32,
+    "a": "rule"
+  },
+  "d2": {
+    "u": 0,
+    "r": 32,
+    "d": 2
+  },
+  "d4": {
+    "u": 0,
+    "r": 32,
+    "d": 4
+  },
+  "d16": {
+    "u": 0,
+    "r": 32,
+    "d": 16
+  },
+  "d32": {
+    "u": 0,
+    "r": 32,
+    "d": 32
+  },
+  "minimum": {
+    "u": 0,
+    "r": 32,
+    "b": "minimum"
+  },
+  "joint": {
+    "u": 0,
+    "r": 32,
+    "b": "joint"
+  }
+}

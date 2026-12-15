@@ -1,0 +1,6 @@
+seed,file,bins,width,step,depth,decay,cut,latency,ii,omitted,method,steps,channels,hidden,features,lr,epoch,read_mac,update_mac,model_bytes,state_bytes,history_bytes,queue_bytes,target
+811,measurement/routing/a/models/scalar_none_811.txt,8,4,4,16,4,-41,9,5,none,p25,0,0,4,base,0.015,3,76,0,132,7911,0,0,onset
+1627,measurement/routing/a/models/scalar_none_1627.txt,8,4,4,16,4,-42,9,5,none,p25,0,0,4,base,0.015,3,76,0,132,7911,0,0,onset
+3203,measurement/routing/a/models/scalar_none_3203.txt,8,4,4,16,4,-41,9,5,none,p25,0,0,4,base,0.015,3,76,0,132,7911,0,0,onset
+6419,measurement/routing/a/models/scalar_none_6419.txt,8,4,4,16,4,-36,9,5,none,p25,0,0,4,base,0.015,3,76,0,132,7911,0,0,onset
+12829,measurement/routing/a/models/scalar_none_12829.txt,8,4,4,16,4,-38,9,5,none,p25,0,0,4,base,0.015,3,76,0,132,7911,0,0,onset

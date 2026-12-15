@@ -1,0 +1,40 @@
+{
+  "u0_r32": {
+    "u": 0,
+    "r": 32
+  },
+  "u1_r8": {
+    "u": 1,
+    "r": 8
+  },
+  "u2_r8": {
+    "u": 2,
+    "r": 8
+  },
+  "u4_r160": {
+    "u": 4,
+    "r": 160
+  },
+  "shared": {},
+  "uncharged": {
+    "screen": false
+  },
+  "always": {
+    "u": 0,
+    "r": 0
+  },
+  "blocked": {
+    "u": 256,
+    "r": 256
+  },
+  "old": {
+    "b": "joint",
+    "screen": false
+  },
+  "previous": {
+    "b": "joint"
+  },
+  "minimum": {
+    "b": "minimum"
+  }
+}

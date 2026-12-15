@@ -2,14 +2,16 @@
 
 Stride and SPP keep running. A supplemental engine can predict a nearby line at consumer commit, transform a value at producer return, or select fields from a conventional fill. The **indicator** decides when to spend a slot.
 
-[Joint prefetch study](measurement/plan/README.md) · [Architecture and results](measurement/plan/Joint-Prefetching.pdf) · [Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
+[Shared indicator and new address heads](measurement/routing/README.md) · [Execution diagram](measurement/routing/flow.png) · [Joint prefetch study](measurement/plan/README.md) · [Architecture and results](measurement/plan/Joint-Prefetching.pdf) · [Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
 
-**Current evidence.** Keep the frozen 21 → 4 → 2 indicator. A per-load distance predictor and a learned pointer path together covered 79,421 additional loads on time in held-out trace replay. Most gains came from BFS and CC. The second plan gate lost coverage. [Measured costs and limitations](measurement/plan/methods.md) explain why a closed-loop run is still needed.
+**Current evidence.** The same frozen MLP now checks both A and B. In later trace replay the pair recovered 85,076 additional loads on time. Cross-attention with a displacement vote beat Delta on five of five seeds. The indicator filtered PageRank traffic well. Elsewhere it had little effect on coverage. [Paired comparisons](measurement/routing/paired.png)
 
 ## What runs today?
 
 | Question | Implementation | Evidence |
 |---|---|---|
+| Does B have permission to read a pointer? | [Indicator](analysis/b_indicator.hh), [permit](analysis/path_admission.hh), [sweeps](analysis/path_eval.py) | [Producer gate](measurement/routing/c/README.md) · [B ablation](measurement/routing/b/README.md) |
+| Can A recognize the first missed opportunity? | [Timely labels](analysis/lead_a_targets.cc), [TCN](analysis/lead_a_fit.py), [distance convolution](analysis/lead_a_conv.py) | [A timing and accuracy](measurement/routing/a/README.md) |
 | Can a learned address plan complement the frozen indicator? | [A distance state](analysis/stream_a.hh), [B attention](analysis/discover_stream.hh), [root selection](analysis/advance_model.hh), [C gate](analysis/route_mlp.hh), [joint replay](analysis/plan_engine.hh) | [Findings](measurement/plan/README.md) · [Commands](measurement/plan/methods.md) |
 | How does the engine issue prefetches? | [Relation detector](sim/np_ext/m9_detector.hh), [bounded traversal and issuer](sim/np_ext/m9_engine.hh), [gem5 integration](sim/np_ext/np_m9.cc) | [Closed-loop IPC and traffic](measurement/traversal/results/README.md) |
 | When will Stride and SPP fall behind? | [Joint feedback](analysis/warning_fast.py), [early warning](analysis/warning_levels.py) | [Warning accuracy](measurement/warnings/README.md) |
@@ -18,7 +20,7 @@ Stride and SPP keep running. A supplemental engine can predict a nearby line at 
 | Does the indicator need ordered history? | [Network](analysis/neural_model.py), [training](analysis/neural_train.py), [incremental inference](analysis/neural_infer.cc), [issuer](analysis/neural_issuer.cc) | [Five-seed comparison](measurement/neural/README.md), [hardware](measurement/neural/stream_cost.md) |
 | Which line should a commit predict? | [Causal inputs](analysis/address_history.cc), [labels](analysis/address_targets.cc), [training](analysis/address_model.py), [inference](analysis/address_infer.py) | [Address comparisons](measurement/address/README.md), [timing and costs](measurement/address/methods.md) |
 
-Only the table-based engine has run in closed-loop gem5. The tree, MLP and causal TCN run on recorded events with frozen integer weights and bounded online state. Learned commit addresses have been tested on the same traces. Learned relation selection and end-to-end IPC evaluation remain open.
+Only the table-based engine has run in closed-loop gem5. The tree, MLP and causal TCN run on recorded events with frozen integer weights and bounded online state. Learned commit addresses have been tested on the same traces. The shared indicator study measures timely whole loads on those records.
 
 ## See the results on either machine
 

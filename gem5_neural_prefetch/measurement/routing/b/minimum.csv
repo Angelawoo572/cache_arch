@@ -1,0 +1,9 @@
+window,tag,forecasts,linked,exact,gaps,distinct,overlap,gained,lost
+gap_bc_kron20__o0,minimum,73,73,55,49,49,49,0,0
+gap_bfs_kron20__o0,minimum,758748,246832,222864,34376,34376,34376,0,0
+gap_bfs_urand20__o0,minimum,9035,8946,8946,8175,8175,8175,0,0
+gap_cc_kron20__o0,minimum,673366,413964,413964,102073,102073,102073,0,0
+gap_cc_urand20__o0,minimum,516677,515847,515847,284154,284154,284154,0,0
+gap_pr_kron20__o0,minimum,99246,61128,33467,5,5,5,0,0
+gap_pr_urand20__o0,minimum,87985,87985,44013,35,35,35,0,0
+gap_sssp_kron20__o0,minimum,184,183,183,1,1,1,0,0
