@@ -1,0 +1,51 @@
+{
+  "families": {
+    "cnn": {
+      "kind": "cnn",
+      "heads": 0,
+      "steps": 0,
+      "label": "fast",
+      "lr": 0.015,
+      "epoch": 10,
+      "degree": 4
+    },
+    "mean": {
+      "kind": "mean",
+      "heads": 1,
+      "steps": 2,
+      "label": "fast",
+      "lr": 0.015,
+      "epoch": 10,
+      "degree": 4
+    },
+    "relative": {
+      "kind": "relative",
+      "heads": 1,
+      "steps": 2,
+      "label": "residual",
+      "lr": 0.015,
+      "epoch": 10,
+      "degree": 4
+    },
+    "attention1": {
+      "kind": "attention",
+      "heads": 1,
+      "steps": 4,
+      "label": "fast",
+      "lr": 0.015,
+      "epoch": 10,
+      "degree": 4
+    },
+    "attention2": {
+      "kind": "attention",
+      "heads": 2,
+      "steps": 4,
+      "label": "fast",
+      "lr": 0.015,
+      "epoch": 10,
+      "degree": 4
+    }
+  },
+  "attention": "attention1",
+  "winner": "cnn"
+}

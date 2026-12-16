@@ -1,0 +1,61 @@
+{
+  "early": "static_age",
+  "selected": "best_early",
+  "attention": "one_head",
+  "arms": {
+    "pool_legacy": {
+      "pool": true
+    },
+    "cnn": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "cnn"
+    },
+    "attention": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "attention1"
+    },
+    "same_cost": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "cnn",
+      "charge": "attention1"
+    },
+    "lean_cnn": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "cnn",
+      "lean": true
+    },
+    "lean_attention": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "attention1",
+      "lean": true
+    },
+    "attention_pool": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "temporal": "attention1"
+    },
+    "best_early": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low",
+      "temporal": "relative"
+    }
+  }
+}

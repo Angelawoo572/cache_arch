@@ -20,6 +20,8 @@ struct Relation
     unsigned bytes = 0; // Width of a field at the producer, not the target.
     int shift = 0;
     uint32_t serial = 0;
+    bool drop = false;
+    uint64_t decision = 0; // Absolute cycle for the child mask, after a shared root.
 
     static uint64_t offset(uint64_t v, int s)
     {

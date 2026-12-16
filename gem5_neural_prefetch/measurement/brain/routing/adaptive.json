@@ -1,0 +1,33 @@
+{
+  "reference": "repeat_adaptive",
+  "early": "wait_return_s4",
+  "selected": "wait_return_s4",
+  "geometric": "wait_return_s1",
+  "overall": "wait_return_s4",
+  "arms": {
+    "wait_return_s4": {
+      "kind": "mlp",
+      "reuse": 1,
+      "on_return": 1,
+      "spacing": 4
+    },
+    "wait_return_s1": {
+      "kind": "mlp",
+      "reuse": 1,
+      "on_return": 1,
+      "spacing": 1
+    },
+    "wait_reuse_s4": {
+      "kind": "mlp",
+      "reuse": 1,
+      "on_return": 0,
+      "spacing": 4
+    },
+    "wait_omit": {
+      "kind": "mlp",
+      "reuse": 1,
+      "on_return": 1,
+      "spacing": 4
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "arms": {
+    "local_gate": {
+      "pool": false,
+      "local": "low",
+      "observe": 3
+    },
+    "pooled_root": {
+      "pool": true,
+      "local": "low",
+      "observe": 3
+    },
+    "neural_child": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "low"
+    },
+    "history": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "middle",
+      "mask": 1
+    },
+    "charged": {
+      "pool": true,
+      "local": "low",
+      "observe": 3,
+      "child": "middle",
+      "mask": 3
+    },
+    "cold": {
+      "pool": true,
+      "local": "low",
+      "observe": 4,
+      "child": "low"
+    }
+  },
+  "early": "all_children",
+  "selected": "pooled_root",
+  "neural_child": "child_low"
+}

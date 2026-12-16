@@ -35,7 +35,7 @@ def candidates(line, ids, action):
     return np.min(np.where(available, delta, BINS * WIDTH + 1), axis=2)
 
 
-def prepare(window):
+def prepare(window, deadlines=None):
     d = LOG / window
     meta = np.memmap(DATA / window / "history_meta.bin", META, mode="r")
     ids = np.fromfile(d / "sample.u32", "<u4").astype("i8")
@@ -96,6 +96,16 @@ def prepare(window):
     prior = (gap["observed"][target] & gap["need"][target]) == 0
     assert np.all(edges["flags"] & 1)
     assert not len(np.intersect1d(demand[part[obs] == 0], demand[part[obs] == 1]))
+    if deadlines is not None:
+        # The original extract drops only opportunities the existing CNN
+        # already misses. Keep the remaining lead for slower scorers.
+        slack = edges["deadline"].astype("i8") - compute[obs] + int(BASE["latency"])
+        with np.load(WORK / (window + ".npz")) as orig:
+            for name, value in (("obs", obs), ("bins", bins), ("demand", demand), ("x", x)):
+                assert np.array_equal(orig[name], value)
+            assert np.array_equal(orig["arrives"], slack >= int(BASE["latency"]) + 1)
+        np.save(deadlines / (window + ".npy"), slack)
+        return
     np.savez(
         WORK / (window + ".npz"),
         x=x,

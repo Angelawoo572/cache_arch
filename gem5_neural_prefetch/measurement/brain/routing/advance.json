@@ -1,0 +1,21 @@
+{
+  "reference": "repeat_root",
+  "overall": "return_lead32_s4",
+  "early": "return_lead32_s4",
+  "geometric": "return_lead16_s1",
+  "selected": "return_lead32_s4",
+  "geometric_followup": "return_lead16_s1",
+  "diagnostic": "return_lead32_s4",
+  "arms": {
+    "return_lead32_s4": {
+      "scaled": 32,
+      "spacing": 4,
+      "advance": 1
+    },
+    "return_lead16_s1": {
+      "scaled": 16,
+      "spacing": 1,
+      "advance": 1
+    }
+  }
+}

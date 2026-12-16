@@ -214,6 +214,7 @@ void
 NpM9::regProbeListeners()
 {
     connectListener<ProbeListenerArg<NpM9,Inst>>(this,"Commit",&NpM9::onCommit);
+    connectListener<ProbeListenerArg<NpM9,Inst>>(this,"ToCommit",&NpM9::onToCommit);
     connectListener<ProbeListenerArg<NpM9,Data>>(
         this,"DataAccessComplete",&NpM9::onComplete);
     for (int level=1;level<=(sink?3:2);++level) {
@@ -347,6 +348,8 @@ NpM9::onCommit(const Inst &inst)
     if (done) return;
     if (!roi && committed==warm && (!inst->isMicroop() || inst->isFirstMicroop()))
         begin();
+    const Word wait=timing.commit(inst->seqNum,curTick(),roi && inst->isLoad(),
+                                  inst->isLoad()?inst->firstIssue:0);
     if (inst->isLoad()) {
         unsigned bytes=inst->effSize;
         Word value=0;
@@ -368,7 +371,7 @@ NpM9::onCommit(const Inst &inst)
             }
         }
         if (outcomes)
-            outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum,flags);
+            outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum,flags,wait);
         engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
         if (learned)
             learned->commit(cycle(),inst->seqNum,inst->pcState().instAddr(),
@@ -379,15 +382,26 @@ NpM9::onCommit(const Inst &inst)
 }
 
 void
+NpM9::onToCommit(const Inst &inst)
+{
+    // Store-forwarded loads may have no DataAccessComplete notification.
+    if (!done && inst->isLoad()) timing.complete(inst->seqNum,curTick(),false);
+}
+
+void
 NpM9::onComplete(const Data &arg)
 {
     const auto &inst=arg.first;
+    if (!done && inst->isLoad()) timing.complete(inst->seqNum,curTick(),true);
     if (learned && inst->isLoad() && !inst->isSquashed())
         learned->complete(inst->seqNum,cycle());
     if (!inst->isLoad() || !inst->memData || !inst->effSize ||
         inst->effSize>8 || inst->isSquashed()) return;
     Word value=0;
     std::memcpy(&value,inst->memData,inst->effSize);
+    if (learned && !done)
+        learned->returned(cycle(),inst->seqNum,inst->pcState().instAddr(),
+                          inst->effAddr,inst->effSize);
     engine.complete(cycle(),inst->pcState().instAddr(),inst->effAddr,
                     inst->physEffAddr,value,inst->effSize,inst->seqNum);
 }
@@ -593,6 +607,8 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     const bool demand=!prefetchPacket(pkt) && !pkt->cmd.isSWPrefetch() &&
                       !pkt->isEviction() && !pkt->isUpgrade() &&
                       !pkt->req->isCacheMaintenance();
+    if (!done && level==2 && stage==2 && demand && pkt->isRead() && !pkt->isWrite())
+        timing.miss(sequence(pkt),curTick());
     if (learned) {
         const auto result=feedbackTags.observe(level,pa,stage==2,demand,!pkt->isWrite(),
             demand && stage==1 && arg.cache.hasBeenPrefetched(pa,false));
@@ -687,9 +703,10 @@ NpM9::begin()
     feedbackTags.conflicts=0;
     engine.stats={};
     roiStart=curTick();
+    timing.begin(roiStart);
     if (learned) learned->reset();
     if (std::getenv("NP_LOG_OUTCOMES"))
-        outcomes=std::make_shared<::brain::Outcomes>(dir);
+        outcomes=std::make_shared<::brain::Outcomes>(dir,true);
     if (record) {
         if (traceStride) decisions.open(dir,"stride",13);
         s7.open(dir,"s7",6);
@@ -740,6 +757,7 @@ NpM9::report()
     fatal_if(!rel,"M9 relation output failed");
     std::map<std::string,Word> fields;
     fields["online_ticks"]=curTick()-roiStart;
+    timing.report(fields);
     if (learned) learned->report(fields);
     if (learned) {
         fields["learned_feedback_conflicts"]=feedbackTags.conflicts;

@@ -1,0 +1,8 @@
+{
+  "arm": "max_high",
+  "settings": {
+    "pool": true,
+    "local": "high"
+  },
+  "overall": "max_high"
+}

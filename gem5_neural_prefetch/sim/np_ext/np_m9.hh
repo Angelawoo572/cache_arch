@@ -2,7 +2,7 @@
 #pragma once
 #include <memory>
 namespace online {struct Interface;}
-namespace brain {class Outcomes;}
+#include "np_ext/brain_outcomes.hh"
 
 #include <array>
 #include <map>
@@ -117,6 +117,7 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     m9::Engine engine;
     std::shared_ptr<::online::Interface> learned;
     std::shared_ptr<::brain::Outcomes> outcomes;
+    ::brain::LoadTiming timing;
     ::online::FeedbackDirectory feedbackTags;
     Word roiStart=0;
     EventFunctionWrapper work;
@@ -139,6 +140,7 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     void end();
     void onCommit(const Inst &inst);
     void onComplete(const Data &arg);
+    void onToCommit(const Inst &inst);
     void feedback(Addr pa,bool useful);
     void sample();
     void emit(const Track &,unsigned stage,unsigned why=0,Word consumer=0);

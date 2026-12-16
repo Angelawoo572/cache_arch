@@ -1,0 +1,38 @@
+{
+  "leads": [
+    8,
+    16,
+    24,
+    28,
+    32,
+    33,
+    34,
+    36,
+    40,
+    48,
+    64,
+    96
+  ],
+  "fixed": 48,
+  "winner": "mlp",
+  "families": {
+    "mlp": {
+      "kind": "mlp",
+      "label": "residual",
+      "lr": 0.01,
+      "epoch": 12
+    },
+    "one": {
+      "kind": "one",
+      "label": "residual",
+      "lr": 0.01,
+      "epoch": 6
+    },
+    "two": {
+      "kind": "two",
+      "label": "residual",
+      "lr": 0.01,
+      "epoch": 12
+    }
+  }
+}

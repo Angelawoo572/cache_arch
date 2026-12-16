@@ -57,7 +57,7 @@ struct Fixture {
     }
 };
 constexpr Word root=0x100000, base=0x400000;
-void route(const std::string &config,bool allow){
+void checkLinkedRoute(const std::string &config,bool allow){
     Fixture r(config);
     for(Word i=0;i<3;i++){
         Word id=5+i*19;
@@ -86,6 +86,76 @@ void route(const std::string &config,bool allow){
     r.step(140);
     r.load(0x4125,root+20,130);r.step(32);
     assert(r.get("evaluated")==2);
+}
+void cachedReturn(bool allow){
+    Fixture r(allow?"early_yes":"early_no");
+    for(Word i=0;i<3;i++){
+        Word id=5+i*19;
+        r.load(0x4125,root+4*i,id);r.step(24);
+        r.load(0x4373,base+4*id,0);r.step(24);
+    }
+    const Word pc=0x4125,predicted=root+4*(3+8);
+    r.mem.data[predicted]=123;
+    r.mem.data[predicted+4]=847;
+    r.load(pc,root+12,99);
+    auto complete=[&](Word seq,Word ip,Word addr){
+        r.path.complete(seq,r.mem.now);
+        r.path.returned(r.mem.now,seq,ip,addr,4);
+    };
+    complete(40,pc,root+16); // Gate score still pending.
+    assert(!r.get("return_plans"));
+    r.step(36);
+    complete(41,pc+1,root+16);
+    r.step(2);
+    assert(!r.get("return_plans"));
+    r.path.mark(42,1);
+    complete(42,pc,root+16); // Current need differs.
+    r.step(2);
+    assert(!r.get("return_plans"));
+    complete(++r.seq,pc,root+16);
+    complete(43,pc,root+20);
+    assert(r.get("return_busy")==1 && r.get("return_plans")==Word(allow));
+    r.step(1);
+    assert(r.mem.reads.size()==Word(allow));
+    r.step(44);
+    if(allow)assert((r.mem.translations==V{predicted,base+4*123,predicted+4,base+4*847}));
+    else assert(r.mem.translations.empty());
+    r.path.commit(r.mem.now,r.seq,pc,root+16,110,4,r.mem.now-48);
+    r.step(155);
+    complete(44,pc,root+20); // Previous grant expired.
+    assert(r.get("return_plans")==Word(allow));
+    assert(r.get("root_plans")==2*Word(allow));
+    assert(r.get("return_skip")==Word(allow));
+}
+void producerPosition(bool onReturn){
+    Fixture r(onReturn?"position_return":"position");
+    for(Word i=0;i<3;i++){
+        Word id=5+i*19;
+        r.load(0x4125,root+4*i,id);r.step(24);
+        r.load(0x4373,base+4*id,0);r.step(24);
+    }
+    const Word first=root+4*(3+16),pending=root+4*(4+8);
+    r.mem.data[first]=123;
+    r.mem.data[pending]=847;
+    r.mem.data[first+8]=471;
+    r.load(0x4125,root+12,99);r.step(12);
+    assert(r.get("pos_fresh")==1 && r.get("pos_cycles")==32);
+    assert(r.get("pos_macs")==66 && r.mem.translations.empty());
+    r.path.returned(r.mem.now,r.seq+1,0x4125,root+16,4);
+    assert(!r.get("return_position") && r.get("return_wait_position")==Word(onReturn));
+    r.load(0x4125,root+16,110);r.step(8);
+    assert(r.get("pos_pending")==1 && r.get("pos_fallback")==1);
+    assert(!r.mem.translations.empty() && r.mem.translations[0]==pending);
+    r.step(54);
+    r.path.returned(r.mem.now,r.seq+1,0x4125,root+20,4);
+    assert(r.get("return_position")==Word(onReturn));
+    r.load(0x4125,root+20,130);r.step(34);
+    assert(r.get("return_skip")==Word(onReturn));
+    assert(r.get("pos_queries")==3 && r.get("pos_reused")==1);
+    assert(r.get("pos_steps")==40 && r.get("pos_shift")==2);
+    assert((r.mem.reads==V{pending,first,first+8}));
+    // The reported child always comes from the selected field's returned value.
+    assert(r.mem.translations.back()==base+4*471);
 }
 void spatial(){
     brain_c::C c;
@@ -122,10 +192,54 @@ void sharedRoot(const std::string &config,bool allow){
         assert(!r.get("list_granted") && r.mem.translations.empty());
         return;
     }
+    if(config=="child"){
+        assert(r.get("authorized_links")==2 && r.get("child_queries")==2);
+        assert(r.get("child_denied")==1 && r.get("mask_drop")==1);
+        assert(r.get("mask_keep")==1 && r.get("child_macs")==4);
+        assert((r.mem.reads==V{predicted}));
+        assert((r.mem.translations==V{predicted,2*base+8*123}));
+        return;
+    }
     assert(r.get("authorized_links")==2 && r.get("list_children")==1);
     assert((r.mem.reads==V{predicted}));
     assert((r.mem.translations==V{predicted,base+4*123,2*base+8*123}));
 }
+void localGate(){
+    Fixture r("local");
+    r.load(1,root,0);
+    r.step(3);
+    assert(r.get("local_queries")==1 && r.get("a_evaluated")==0);
+    r.step(8);
+    assert(r.get("local_ready")==1 && r.get("a_evaluated")==1);
+    assert(r.get("a_suppressed")==1 && r.mem.translations.empty());
+    brain_c::C c;
+    c.observe(1,1,root,4,2,0,true,{},true);
+    c.observe(4,2,root,4,2,0,false,{});
+    assert(c.linkedUses(1)==0);
+    c.observe(5,3,root,4,2,0,false,{});
+    assert(c.linkedUses(1)==1);
+}
+
+void declinedObservation(unsigned mode){
+    Fixture r("watch"+std::to_string(mode));
+    r.load(1,root,0);
+    r.step(7);
+    assert(!r.get("observed_declines") && !r.get("declines_ready"));
+    r.step(1);
+    assert(r.get("declines_ready")==1 && r.get("observed_declines")==unsigned(mode!=4));
+    assert(!r.get("a_evaluated") && r.mem.translations.empty());
+    r.step(60);
+    r.path.mark(2,17);
+    r.path.complete(2,r.mem.now-1);
+    r.load(1,root+64,0);
+    r.step(28);
+    assert(!r.get("a_evaluated"));
+    r.load(1,root+128,0);
+    r.step(28);
+    assert(r.get("a_evaluated")==unsigned(mode!=4));
+    assert(r.mem.translations.empty());
+}
+
 void chain(const std::string &config){
     Fixture r(config);
     Relation first{1,2,base,4,2},second{2,3,root,8,-6};
@@ -162,7 +276,28 @@ void logOutcomes(){
 }
 }
 int main(){
-    route("yes",true);route("no",false);
-    spatial();sharedRoot("list_yes",true);sharedRoot("list_no",false);
+    checkLinkedRoute("yes",true);checkLinkedRoute("no",false);
+    cachedReturn(true);cachedReturn(false);
+    for(unsigned n:{0,8,16,32,33}){
+        bool accepted=true;
+        try {
+            Fixture f("fifo_"+std::to_string(n));
+            for(unsigned i=0;i<=n;i++){
+                assert(f.engine.predict(f.mem.now,f.mem.now+1,1,root+64*i,i+1,false));
+                f.step(16);
+            }
+            assert(f.engine.occupancy()==n && f.engine.stats.issue_full==1);
+        } catch(const std::runtime_error &) {accepted=false;}
+        assert(accepted==(n>0 && n<=Engine::packetCapacity()));
+    }
+    producerPosition(false);producerPosition(true);spatial();sharedRoot("list_yes",true);sharedRoot("list_no",false);
+    sharedRoot("child",true);localGate();
+    for(unsigned mode:{2,3,4})declinedObservation(mode);
+    Fixture temporal("temporal");
+    temporal.load(1,root,0);
+    temporal.step(48);
+    assert(temporal.get("a_evaluated")==1 && temporal.get("mac_a")==51);
+    assert(temporal.get("temporal_writes")==1 && temporal.get("a_suppressed")==1);
+    assert(temporal.mem.translations.empty());
     chain("yes");logOutcomes();
 }

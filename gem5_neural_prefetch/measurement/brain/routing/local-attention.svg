@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 980" width="1580" height="980" role="img" aria-labelledby="title desc">
+<title id="title">Can the local predictor recognize a recurring phase?</title>
+<desc id="desc">One or two query heads compare the current load with past snapshots for its PC. They add a weighted distance histogram to the direct spatial CNN. A declined query can still record an anchor. Actual completed loads update the delayed state.</desc>
+<defs>
+  <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#526779"/></marker>
+  <marker id="back" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#00766B"/></marker>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#152f42;font-size:20px}
+    .k{fill:#00766B;font-size:16px;letter-spacing:2.4px;font-weight:700}
+    .title{font-weight:700;font-size:39px}.t{font-weight:700;font-size:23px}
+    .sub{fill:#455e71;font-size:21px}.note{font-size:17px;fill:#455e71}
+    .head{fill:#6a4b98;font-weight:700}.blue{fill:#235c9e;font-weight:700}
+    .state{fill:#00766B;font-weight:700}.attr{fill:#964b1c;font-weight:700}
+    .b{stroke:#c6d5df;stroke-width:1.6;fill:white;rx:12}
+    .link{fill:none;stroke:#526779;stroke-width:2;stroke-linejoin:round;marker-end:url(#arr)}
+    .loop{fill:none;stroke:#00766B;stroke-width:2.3;stroke-linejoin:round;marker-end:url(#back)}
+    .rule{stroke:#c6d5df;stroke-width:1.5}
+  </style>
+</defs>
+<rect width="1580" height="980" fill="#fff"/>
+<text x="62" y="46" class="k">GEM5   /   DESIGN EXPERIMENT</text>
+<text x="1518" y="46" class="k" text-anchor="end">LOCAL PATH A</text>
+<text x="60" y="103" class="title">Can a load recognize a recurring phase?</text>
+<text x="62" y="146" class="sub">Keep the spatial CNN. Let the current load choose which earlier distance patterns should change its prediction.</text>
+<g>
+  <rect class="b" x="62" y="188" width="310" height="139"/>
+  <text x="83" y="226" class="t">Load commit</text>
+  <text x="83" y="264">PC, line, step, service</text>
+  <text x="83" y="295">Fast outcome and B uses</text>
+  <rect class="b" x="426" y="188" width="329" height="139" style="fill:#f0faf6;stroke:#00766B"/>
+  <text x="447" y="226" class="t state">Local Indicator</text>
+  <text x="447" y="264">12 or 8 inputs → 8 → 1</text>
+  <text x="447" y="295">Is A likely to help in time?</text>
+  <path class="link" d="M372 257H422"/>
+  <rect class="b" x="868" y="188" width="650" height="139" style="fill:#fbf7f1;stroke:#b65b23"/>
+  <text x="891" y="226" class="t attr">Observe without issuing</text>
+  <text x="891" y="264">After the decision, record a timing anchor while the bank</text>
+  <text x="891" y="295">is empty or after every decline. Only a real use earns credit.</text>
+  <path class="link" d="M755 257H864"/>
+  <text x="812" y="244" class="note" text-anchor="middle">Decline</text>
+</g>
+<rect x="62" y="397" width="360" height="296" class="b" style="fill:#f0faf6;stroke:#00766B"/>
+<text x="83" y="435" class="t state">One tagged PC entry</text>
+<text x="83" y="473">Eight forward distance bins</text>
+<text x="83" y="504">First-line success, byte step</text>
+<text x="83" y="535">and current service</text>
+<path class="rule" d="M83 556H401"/>
+<text x="83" y="590" class="state">2, 4 or 8 earlier snapshots</text>
+<text x="83" y="624">Read the past first. Then</text>
+<text x="83" y="655">append the current state.</text>
+<path class="loop" d="M1195 327V346H242V393"/>
+<path class="link" d="M532 327V373H394V393"/>
+<text x="547" y="375" class="note">Grant</text>
+<rect class="b" x="503" y="397" width="459" height="101" style="fill:#f3f7fc;stroke:#235c9e"/>
+<text x="524" y="435" class="t blue">Direct spatial CNN</text>
+<text x="524" y="471">Five taps across neighboring bins</text>
+<path class="link" d="M422 449H499"/>
+<rect class="b" x="503" y="528" width="459" height="165" style="fill:#f8f5fc;stroke:#6a4b98"/>
+<text x="524" y="564" class="t head">One or two attention heads</text>
+<text x="524" y="599">Query = current features</text>
+<text x="524" y="630">Keys = previous features + age bias</text>
+<text x="524" y="661">Values = previous eight-bin histograms</text>
+<path class="link" d="M422 614H499"/>
+<rect class="b" x="1045" y="397" width="473" height="296"/>
+<text x="1067" y="435" class="t">Rank each distance</text>
+<text x="1067" y="476" class="blue">Current CNN score</text>
+<text x="1067" y="510" class="head">+ scaled history from each head</text>
+<path class="rule" d="M1067 534H1495"/>
+<text x="1067" y="570">Select zero to four bins over the cutoff.</text>
+<text x="1067" y="604">Skip recent lines. Form addresses from</text>
+<text x="1067" y="638">the current line and selected distances.</text>
+<text x="1067" y="671" class="note">No valid history leaves the CNN unchanged.</text>
+<path class="link" d="M962 449H1041"/>
+<path class="link" d="M962 614H1041"/>
+<rect class="b" x="62" y="748" width="695" height="109" style="fill:#f0faf6;stroke:#00766B"/>
+<text x="84" y="786" class="t state">Update after the real access returns</text>
+<text x="84" y="824">Track misses, late arrivals, and tagged uses from A and B.</text>
+<rect class="b" x="835" y="748" width="683" height="109"/>
+<text x="857" y="786" class="t">Shared L2 issuer</text>
+<text x="857" y="824">Fast, B and A compete for bandwidth. Check physical duplicates.</text>
+<path class="link" d="M1279 693V744"/>
+<path class="loop" d="M835 801H761"/>
+<path class="loop" d="M242 748V697"/>
+<path class="rule" d="M62 891H1518"/>
+<text x="62" y="925" class="note">Controls include a plain CNN, uniform history, learned age weights, single-head and two-head attention, and a CNN charged the same compute time.</text>
+<text x="62" y="953" class="note">The local gate runs independently of the root decision. B uses separate producer and consumer scores. All weights stay frozen during gem5 inference.</text>
+</svg>

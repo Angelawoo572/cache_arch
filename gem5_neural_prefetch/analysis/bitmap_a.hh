@@ -17,7 +17,8 @@ struct Plan {
 struct Head {
     dist::Shape bank{};
     unsigned macs = 0, ii = 0, latency = 0, degree = 0, kernel = 0;
-    bool counts = false;
+    bool counts = false, ramp = false;
+    int position = 0, service = 0;
     int cut = 0;
     std::array<int, 5> taps{};
     std::array<int, 3> context{};
@@ -29,12 +30,17 @@ struct Head {
           >> bank.decay >> bank.slots >> bank.horizon >> kernel >> degree
           >> macs >> ii >> latency >> cut;
         bank.check();
-        if (!f || version != "A1" || !degree || degree > Plan{}.delta.size() ||
+        ramp = version == "A2";
+        if (!f || (!ramp && version != "A1") || !degree || degree > Plan{}.delta.size() ||
             !kernel || !(kernel & 1) || kernel > taps.size() || bank.stride != bank.width)
             throw std::runtime_error("invalid spatial filter " + file);
         for (unsigned k = 0; k < kernel; ++k) f >> taps[k];
         for (int &weight : context) f >> weight;
+        position = service = 0;
+        if (ramp) f >> position >> service;
         if (!f) throw std::runtime_error("short spatial filter " + file);
+        if (ramp && (position < -127 || position > 127 || service < -127 || service > 127))
+            throw std::runtime_error("invalid spatial slope " + file);
     }
 
     Plan predict(const int8_t *x, uint64_t baseLine, const dist::Recent &recent) const {
@@ -42,6 +48,10 @@ struct Head {
         if (!counts)
             for (unsigned i = 0; i < context.size(); ++i)
                 shift += context[i] * x[bank.bins + i];
+        // A2 keeps the calibrated cutoff in units of BINS times the A1
+        // score. Compute one slope per trigger, then step it across bins.
+        const int slope = ramp && !counts ? 127 * position + service * x[bank.bins + 2] : 0;
+        int offset = (1 - int(bank.bins)) * slope;
         std::array<int, dist::MaxBins> scores{};
         for (unsigned b = 0; b < bank.bins; ++b) {
             if (counts) {
@@ -54,7 +64,16 @@ struct Head {
                 if (j >= 0 && j < int(bank.bins))
                     scores[b] += taps[k] * x[j];
             }
+            if (ramp) {
+                scores[b] = int(bank.bins) * scores[b] + offset;
+                offset += 2 * slope;
+            }
         }
+        return select(scores,baseLine,recent);
+    }
+
+    template<size_t N>
+    Plan select(std::array<int,N> scores, uint64_t baseLine, const dist::Recent &recent) const {
         Plan result;
         // Zero padding, stable distance-order ties. An unavailable bin consumes
         // its ranking position but never takes a slot from the shared issuer.

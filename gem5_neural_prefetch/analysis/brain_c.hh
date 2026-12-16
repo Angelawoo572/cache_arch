@@ -36,7 +36,7 @@ class C {
     struct Entry {
         U pc=0,line=0;
         I at=0,lastGap=0,interval=0,service=0;
-        unsigned count=0,run=0,gaps=0,late=0,stride=0,spp=0,local=0;
+        unsigned count=0,run=0,gaps=0,late=0,stride=0,spp=0,local=0,linked=0;
         int step=0;
     };
     struct Write {U pc,line; I at,ready,service; unsigned flags;};
@@ -60,6 +60,7 @@ class C {
             // They keep updating even if the local CNN is never queried.
             bool near=e.count && (u.flags&19) && u.line>e.line && u.line-e.line<=range;
             e.local=((e.local<<1)|near)&255;
+            e.linked=((e.linked<<1)|bool(u.flags&32))&255;
             if(e.count){
                 int diff=int(std::clamp<int64_t>(int64_t(u.line)-int64_t(e.line),-127,127));
                 e.run=e.count>1 && diff==e.step?std::min(15u,e.run+1):0;
@@ -89,13 +90,28 @@ class C {
         const auto &e=entries[slot(pc)];
         return e.pc==pc?__builtin_popcount(e.local):0;
     }
+    unsigned linkedUses(U pc)const{
+        const auto &e=entries[slot(pc)];
+        return e.pc==pc?__builtin_popcount(e.linked):0;
+    }
+    Input consumerHistory(I t,U pc)const{
+        Input x{};
+        auto &p=entries[slot(pc)];
+        if(p.pc==pc && p.count){
+            x[23]=4*p.count;x[24]=lg(p.interval);x[25]=lg(p.service);
+            x[26]=4*__builtin_popcount(p.gaps);x[27]=4*__builtin_popcount(p.late);
+            x[28]=4*__builtin_popcount(p.stride);x[29]=4*__builtin_popcount(p.spp);
+            x[30]=lg(t-p.at);x[31]=p.lastGap?lg(t-p.lastGap):0;
+        }
+        return x;
+    }
     unsigned consumerNeed(I t,U pc){
         publish(t);
         const auto &e=entries[slot(pc)];
         return e.pc==pc?__builtin_popcount(e.gaps):0;
     }
     Input observe(I t,U pc,U va,unsigned width,unsigned service,
-                  unsigned flags,bool rescued,const Edge &edge){
+                  unsigned flags,bool rescued,const Edge &edge,bool linkedUse=false){
         publish(t);
         Input x{};
         x[0]=32*bool(edge.consumer);x[1]=32*bool((flags&3)||rescued);
@@ -113,19 +129,14 @@ class C {
             x[18]=lg(edge.support);x[19]=32*(edge.shift==0);
             x[20]=32*(edge.shift<0);x[21]=scale(std::max(0,edge.shift),3);
             x[22]=lg(edge.distance);
-            auto &p=entries[slot(edge.consumer)];
-            if(p.pc==edge.consumer && p.count){
-                x[23]=4*p.count;x[24]=lg(p.interval);x[25]=lg(p.service);
-                x[26]=4*__builtin_popcount(p.gaps);x[27]=4*__builtin_popcount(p.late);
-                x[28]=4*__builtin_popcount(p.stride);x[29]=4*__builtin_popcount(p.spp);
-                x[30]=lg(t-p.at);x[31]=p.lastGap?lg(t-p.lastGap):0;
-            }
+            auto h=consumerHistory(t,edge.consumer);
+            std::copy(h.begin()+23,h.end(),x.begin()+23);
         }
         if(size==Writes)++drops;
         else{
             I start=std::max(t,free);free=start+1;
             pending[(head+size)%Writes]={pc,va>>6,t,start+delay,service,
-                                        (flags&15u)|(unsigned(rescued)<<4)};
+                                        (flags&15u)|(unsigned(rescued)<<4)|(unsigned(linkedUse)<<5)};
             ++size;
         }
         return x;

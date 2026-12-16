@@ -1,0 +1,24 @@
+{
+  "reference": "repeat_position",
+  "early": "pos_fixed",
+  "geometric": "pos_fixed",
+  "selected": "pos_one_reuse",
+  "attention": "pos_one_reuse",
+  "geometric_followup": "pos_mlp_reuse",
+  "scaled": 32,
+  "spacing": 4,
+  "arms": {
+    "pos_fixed": {
+      "kind": "fixed",
+      "reuse": 0
+    },
+    "pos_one_reuse": {
+      "kind": "one",
+      "reuse": 1
+    },
+    "pos_mlp_reuse": {
+      "kind": "mlp",
+      "reuse": 1
+    }
+  }
+}

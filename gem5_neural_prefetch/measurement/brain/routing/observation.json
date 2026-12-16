@@ -1,0 +1,9 @@
+{
+  "arm": "empty_low",
+  "settings": {
+    "pool": true,
+    "local": "low",
+    "observe": 3
+  },
+  "overall": "empty_low"
+}

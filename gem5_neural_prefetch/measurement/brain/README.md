@@ -1,5 +1,7 @@
 # Where can a neural prefetcher help?
 
+**[Latest results on routing, local attention and load wait](routing/README.md)** · [Figures](routing/Routing-and-Wait.pdf) · [Methods and commands](routing/methods.md) · [Discussion](routing/discussion.md)
+
 **[Follow-up with multiple consumers and cache placement](lists/README.md)** · [Updated figures](lists/Address-Lists.pdf) · [Reproduction](lists/methods.md)
 
 ## Original joint design

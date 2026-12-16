@@ -41,6 +41,7 @@ struct Interface {
     virtual void tick(U)=0;
     virtual void reset()=0;
     virtual void complete(U,U)=0;
+    virtual void returned(U,U,U,U,unsigned) {}
     virtual void mark(U,unsigned)=0;
     virtual void issued(U,const m9::Request &)=0;
     virtual void used(U,U)=0;

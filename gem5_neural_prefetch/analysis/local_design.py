@@ -26,7 +26,7 @@ def raw(window):
         return dict(z)
 
 
-def sample(split, seed, label, include=None):
+def sample(split, seed, label, include=None, arrival=None):
     xs, ys, edges, known, valid = [], [], [], [], []
     offset = 0
     for n, window in enumerate(LATER if split == 2 else EARLY):
@@ -37,7 +37,7 @@ def sample(split, seed, label, include=None):
         x = z["x"][use].astype("i4")
         xs.append(x)
         valid.append(z["available"][use])
-        which = use[z["obs"]] & z["arrives"]
+        which = use[z["obs"]] & (z["arrives"] if arrival is None else arrival(window))
         # Every candidate is evaluated with one extra readout cycle, including
         # controls, so changes in the deadline cannot improve a model's rank.
         i = np.cumsum(use)[z["obs"][which]] - 1
@@ -127,8 +127,11 @@ def scores(x, mode, w):
 
 
 def evaluate(dataset, mode, w, degree, cut=None):
+    return evaluate_scores(dataset, scores(dataset[0], mode, w), degree, cut)
+
+
+def evaluate_scores(dataset, value, degree, cut=None):
     x, _, targets, other, valid = dataset
-    value = scores(x, mode, w)
     order = np.argsort(-value, axis=1, kind="stable")[:, :degree]
     ranks = np.take_along_axis(value, order, axis=1)
     # A blocked bin consumes its rank, never an issue or a place in the cap.

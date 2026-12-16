@@ -1,0 +1,22 @@
+{
+  "reference": "lead32_s4",
+  "early": "lead48_s4",
+  "geometric": "lead16_s1",
+  "selected": "lead48_s4",
+  "geometric_followup": "lead16_s1",
+  "diagnostic": "lead64_s4",
+  "arms": {
+    "lead48_s4": {
+      "scaled": 48,
+      "spacing": 4
+    },
+    "lead16_s1": {
+      "scaled": 16,
+      "spacing": 1
+    },
+    "lead64_s4": {
+      "scaled": 64,
+      "spacing": 4
+    }
+  }
+}

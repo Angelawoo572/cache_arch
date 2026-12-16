@@ -1,0 +1,19 @@
+{
+  "model": {
+    "kind": "mlp",
+    "length": 1,
+    "label": "advantage",
+    "lr": 0.01,
+    "epoch": 12
+  },
+  "fixed": 32,
+  "actions": [
+    16,
+    32,
+    48,
+    64,
+    96,
+    128
+  ],
+  "beats_fixed": true
+}

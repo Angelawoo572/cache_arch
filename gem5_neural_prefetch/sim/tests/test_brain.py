@@ -22,6 +22,44 @@ class CommitPath(unittest.TestCase):
                 (d / ("c_" + label)).write_text(
                     f"brain1 1 1 1 128 3 2\n7 2 5 35 1 {cut} 0\n0\n" + "0 0\n" * 7
                 )
+            for label in ("yes", "no"):
+                (d / ("early_" + label)).write_text(
+                    (d / label).read_text().strip()
+                    + " list1 1 1 0 0 route1 0 0 0 0 off 0 off 0 off 0 return1\n"
+                )
+            # Equal query/key scores select lead 16. The synthetic network
+            # has a long pipeline so another commit can arrive in flight.
+            (d / "positions").write_text(
+                "positions1 2 8 16 8 66 3 30\nfield1 one 1 1 1 " + "0 " * 46
+            )
+            (d / "position").write_text(
+                (d / "yes").read_text().strip()
+                + " list1 1 1 0 0 route1 0 0 1 0 off 0 off 0 off 0 position1 positions 1\n"
+            )
+            (d / "position_return").write_text(
+                (d / "position").read_text().strip() + " return1\n"
+            )
+            for entries in (0, 8, 16, 32, 33):
+                (d / f"fifo_{entries}").write_text(
+                    (d / "position_return").read_text().strip() + f" packets1 {entries}\n"
+                )
+            (d / "mask").write_text("route1 1 1 1 2 5 7\n6\n0 1\n0 1\n")
+            (d / "child").write_text(
+                (d / "list_yes").read_text().strip() + " route1 1 0 1 2 off 0 mask 7 off 0\n"
+            )
+            (d / "a").write_text("A1 8 4 4 16 4 32 1024 1 1 11 3 6 0\n1\n0 0 0\n")
+            (d / "local").write_text(
+                "joint1 a off c_yes neural fixed 0 2 0 0 0 4 list1 2 2 0 0 route1 1 1 0 0 mask 0 off 0 off 0\n"
+            )
+            (d / "mass").write_text("route1 1 1 1 2 5 1\n11\n0 2\n0 1\n")
+            for mode in (2, 3, 4):
+                (d / f"watch{mode}").write_text(
+                    f"joint1 a off c_yes neural fixed 0 2 0 0 {mode} 4 list1 2 2 0 0 route1 1 1 0 0 mass 1 off 0 off 0\n"
+                )
+            (d / "average").write_text("att1 mean 1 2 51 16 22\n1 0 0 0 0 0 0 0\n1\n")
+            (d / "temporal").write_text(
+                (d / "local").read_text().strip() + " temporal1 average 1 0 self\n"
+            )
             subprocess.run(
                 [
                     "g++",

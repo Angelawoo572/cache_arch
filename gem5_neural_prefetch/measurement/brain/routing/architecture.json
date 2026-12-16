@@ -1,0 +1,18 @@
+{
+  "local": {
+    "head": "local",
+    "features": "no_time",
+    "label": "target",
+    "hidden": 8,
+    "lr": 0.01,
+    "epochs": 12
+  },
+  "child": {
+    "head": "child",
+    "features": "no_source",
+    "label": "target",
+    "hidden": 8,
+    "lr": 0.01,
+    "epochs": 12
+  }
+}

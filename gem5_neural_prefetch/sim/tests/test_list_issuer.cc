@@ -188,6 +188,99 @@ void differentDestinations()
     assert(moved.pop(1,true).va==A+4*37 && moved.e.stats.retries==1);
 }
 
+void postReturnMask()
+{
+    Run r;
+    Edges first{{{P,21,A,4,2},{P,22,A+4,4,2},{P,23,A+8,4,2},{P,24,B,4,2}}};
+    Edges second{{{21,31,B,4,2},{},{23,32,C,4,3},{24,33,C,4,2}}};
+    first[0].drop=true; first[0].decision=138;
+    first[1].decision=130;
+    first[2].decision=137;
+    first[3].drop=true; first[3].decision=129;
+    r.m.install(Root,1);
+    // First, denied, would require a missing field on the same resident
+    // cache line as the third, authorized. Only the third field may be read.
+    r.m.install(A+12,7);
+    assert(r.e.predictList(100,101,P,Root,91,first,second,4));
+    first={};second={};
+    r.advance(37);
+    assert(r.m.translated==Values{Root} && r.m.reads==Values{phys(Root)});
+    assert(r.e.pendingJobs()==4 && !r.e.stats.proposal_child);
+    r.m.install(Root,999); // The pending decision uses the latched return.
+    r.advance(70);
+    assert((r.m.translated==Values{Root,A+12,C+56}));
+    assert((r.m.reads==Values{phys(Root),phys(A+12)}));
+    assert(r.m.translatedAt[1]==142);
+    assert(r.e.stats.mask_wait==1 && r.e.stats.mask_wait_cycles==24);
+    assert(r.e.stats.mask_keep==2 && r.e.stats.mask_drop==2);
+    assert(r.e.stats.list_reads==1 && r.e.stats.list_duplicates==1);
+    assert(r.e.stats.proposal_child==3 && r.e.stats.same_path==1);
+    assert(r.pop(2,true).va==C+56 && !r.e.pendingJobs());
+
+    Run denied;
+    denied.m.install(Root,1);
+    Relation drop{P,21,A,4,2};
+    drop.drop=true;
+    drop.decision=139;
+    assert(denied.e.predictChain(100,101,P,Root,91,drop,{}));
+    denied.advance(60);
+    assert(denied.m.translated==Values{Root} && denied.e.stats.mask_drop==1);
+    assert(!denied.e.stats.proposal_child && !denied.e.pendingJobs());
+
+    Run late(60);
+    first[0]={P,21,A,4,2};first[0].decision=170;
+    first[1]={P,22,B,4,2};
+    late.m.install(Root,2);
+    assert(late.e.predictList(100,101,P,Root,91,first,{},2));
+    late.advance(40);
+    assert(late.e.stats.mask_expired==1 && late.e.stats.mask_keep==1);
+    assert(!late.e.stats.mask_wait && late.pop(1,true).va==B+8);
+}
+
+void overlapBeforeFilter()
+{
+    Run r;
+    // The root call is first, but the A address is available earlier.
+    assert(r.e.predictChain(100,102,P,Root,91,{P,21,A,4,2},{}));
+    assert(r.e.predict(100,101,P,line(Root),91,false));
+    assert(r.e.predict(100,103,P,Root+4,92,false));
+    r.advance(15);
+    const auto &s=r.e.stats;
+    assert(s.proposal_a==2 && s.proposal_root==1 && !s.proposal_child);
+    assert(s.root_after_a==1 && s.a_after_root==1);
+    assert(s.cross_path==2 && s.same_path==1 && s.cross_same_trigger==1);
+    assert(s.cross_before_queue==2 && s.cross_queued==2);
+    assert(s.queue_cross==1 && s.queue_same==1 && s.duplicates==2);
+    assert(r.e.occupancy()==1);
+
+    Run b;
+    b.m.install(Root,0);
+    b.m.state[phys(A)]=State::Pending;
+    assert(b.e.predictChain(100,101,P,Root,91,{P,21,A,4,2},{}));
+    assert(b.e.predict(100,113,P,A+8,92,false));
+    assert(b.e.predict(100,118,P,A+16,93,false));
+    b.advance(25);
+    assert(b.e.stats.child_after_a==1 && b.e.stats.a_after_child==1);
+    assert(b.e.stats.cross_pending==2 && !b.e.stats.cross_queued);
+    b.m.install(A,0);
+    assert(b.e.predict(125,130,P,A,94,false));
+    b.advance(15);
+    assert(b.e.stats.cross_resident==1 && b.e.stats.cross_path==3);
+
+    Run tie;
+    tie.m.fault=true;
+    assert(tie.e.predict(100,101,P,line(Root),91,false));
+    assert(tie.e.predictChain(100,101,P,Root,91,{P,21,A,4,2},{}));
+    tie.advance(1100);
+    assert(tie.e.stats.cross_tie==1 && tie.e.stats.cross_path==1);
+    assert(tie.e.predict(1200,1201,P,line(Root),92,false));
+    tie.advance(5);
+    std::map<std::string,Word> totals;
+    tie.e.stats.overlap(totals);
+    assert(totals.at("cross_path")==1 && !totals.at("same_path"));
+    assert(totals.at("proposal_a")==2 && totals.at("proposal_root")==1);
+}
+
 void singleEdge()
 {
     Run a,b;
@@ -214,5 +307,7 @@ int main()
     capacityAndExpiry();
     singleEdge();
     differentDestinations();
+    postReturnMask();
+    overlapBeforeFilter();
     std::cout << "Shared reads, list issue, coalescing, timing and slot checks passed\n";
 }
