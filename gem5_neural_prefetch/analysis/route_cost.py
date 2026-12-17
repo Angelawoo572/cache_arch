@@ -136,7 +136,7 @@ def main():
             "child": True,
         },
     }
-    policies = {arm: p for arm, p in policies.items() if arm not in ("fast", "conventional")}
+    policies = {arm: p for arm, p in policies.items() if arm != "fast"}
     if (OUT / "attention/live.json").exists():
         models = {r["family"]: r for r in read(OUT / "attention" / "selected.csv")}
         small = read(OUT / "attention" / "lean.csv")[0]

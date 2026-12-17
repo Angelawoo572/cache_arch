@@ -24,7 +24,7 @@ Opening the root gate raised geometric IPC by **7.10%** and DRAM bytes per instr
 | PageRank Kron | +0.11% | −0.03% | 708 → 649 |
 | CC Urand | −0.20% | +0.59% | 57 → 45 |
 
-The denominator here is the **original neural parent on the early window**. This is a different question from comparing the installed neural policy with D32 on a later checkpoint. An open cutoff still pays for the root score. A gate bypass also removes the compute reservation.
+The denominator here is the **original neural parent on the early window**. This is a different question from comparing the installed neural policy with Fast on a later checkpoint. An open cutoff still pays for the root score. A gate bypass also removes the compute reservation.
 
 ## What does the small context network learn?
 

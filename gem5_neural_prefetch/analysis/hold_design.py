@@ -15,7 +15,6 @@ from group_audit import check_by_window, verify
 from group_trials import STUDY, read, write
 from hold_trials import (
     CONTROL,
-    GROUPS,
     LEARNED,
     OUT,
     SEEDS,
@@ -141,22 +140,21 @@ def matched(ids, pc, service, advantage, exposed):
 
 
 def make(job):
-    ml, d32, fast, first = job
+    ml, fast, first = job
     w = ml["window"]
     model, s = ml["arm"], ml["seed"]
     n = int(ml["load_commits"])
     ref = source(w, n)
     archive = np.fromfile(DATA / (w + ".u8"), "u1")
     gap = ((archive & 32) > 0) & np.isin(archive & 3, [1, 2])
-    a, d = live(ml, ref), live(d32, ref)
-    neither = gap & (a != 0) & (d != 0)
+    a, f = live(ml, ref), live(fast, ref)
+    neither = gap & (a != 0) & (f != 0)
     msvc, mok = eligible(ml)
-    dsvc, dok = eligible(d32)
+    fsvc, fok = eligible(fast)
     mr = stream(ml, "rob_head", 8)[:, 1]
-    dr = stream(d32, "rob_head", 8)[:, 1]
     fr = stream(fast, "rob_head", 8)[:, 1]
-    valid = neither & mok & dok
-    adv = dsvc - msvc
+    valid = neither & mok & fok
+    adv = fsvc - msvc
     up = np.flatnonzero(valid & (adv > 0))
     down = np.flatnonzero(valid & (adv < 0))
     out = []
@@ -186,14 +184,13 @@ def make(job):
                 "targets": len(ids),
                 "cycles": int(doses.sum()),
                 "total_ml_pending": int(mr[neither].sum()),
-                "total_d32_pending": int(dr[neither].sum()),
+                "total_fast_pending": int(fr[neither].sum()),
                 "ml_pending": int(mr[ids].sum()),
-                "d32_pending": int(dr[ids].sum()),
                 "fast_pending": int(fr[ids].sum()),
                 "ml_cache_cycles": int(msvc[ids].sum()),
-                "d32_cache_cycles": int(dsvc[ids].sum()),
+                "fast_cache_cycles": int(fsvc[ids].sum()),
                 "strict_both_late_or_miss": int(
-                    (np.isin(a[ids], [1, 2]) & np.isin(d[ids], [1, 2])).sum()
+                    (np.isin(a[ids], [1, 2]) & np.isin(f[ids], [1, 2])).sum()
                 ),
                 "sha256": h,
             }
@@ -228,9 +225,8 @@ def main():
     first = phase == "observe"
     if not first:
         idx.update(exact(read(OUT / "observe.csv")))
-    base = exact(read(GROUPS / "head.csv"))
     tasks = [
-        (idx[a, str(s), w], idx[CONTROL, "0", w], base["fast", "0", w], first)
+        (idx[a, str(s), w], idx[CONTROL, "0", w], first)
         for w in ws
         for a in LEARNED
         for s in (SEEDS[:1] if first else SEEDS[1:])

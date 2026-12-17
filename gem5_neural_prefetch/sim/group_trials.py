@@ -26,8 +26,8 @@ from route_trials import WORK as ROUTING
 
 OUT = ROOT / "groups"
 WORK = ROUTING.parent / "groups"
-# Controls have no trained parameters and run just once per window.
-REFERENCE = ("fast", "conventional")
+# Fast has no trained parameters and runs once per window.
+REFERENCE = ("fast",)
 PHASES = {
     "profile": ("spatial", "linked"),
     "head": (*REFERENCE, "adaptive", "fixed"),

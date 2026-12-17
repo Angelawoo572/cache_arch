@@ -10,8 +10,8 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
 import numpy as np
-from brain_coverage import DATA, OUT, rows, source, write
-from brain_overlap import STORE, live, verify_mask
+from brain_coverage import DATA, OUT, ledger, rows, source, write
+from brain_overlap import live
 from list_results import exact, group, means
 from list_trials import RESULT, SEEDS
 from online_runs import windows
@@ -19,7 +19,7 @@ from online_runs import windows
 ARMS = ("retained", "one_line", "toggle_a", "l2")
 
 
-def masks(fast_gap, base, a, b, ab, d32):
+def masks(fast_gap, base, a, b, ab):
     """Distinguish useful additions to the one-output baseline from interaction."""
     open_gap = fast_gap & ~base
     return {
@@ -35,20 +35,17 @@ def masks(fast_gap, base, a, b, ab, d32):
         "a_loses_over_list": fast_gap & b & ~ab,
         "list_adds_over_a": fast_gap & ~a & ab,
         "list_loses_over_a": fast_gap & a & ~ab,
-        "new_only_vs_d32": fast_gap & ab & ~d32,
-        "d32_only_vs_new": fast_gap & ~ab & d32,
-        "both_vs_d32": fast_gap & ab & d32,
-        "neither_vs_d32": fast_gap & ~ab & ~d32,
     }
 
 
 def score(index, window):
-    (audit,) = [r for r in rows(OUT / "overlap_audit.csv") if r["window"] == window]
-    ref = source(window, int(audit["loads"]))
-    d32 = np.fromfile(STORE / f"{window}.u8", "u1")
-    assert hashlib.sha256(d32).hexdigest() == audit["sha256"]
-    original = verify_mask(ref[:, 9], d32)
-    fast = np.fromfile(DATA / f"{window}.u8", "u1") & 3
+    meta = ledger()[window]
+    ref = source(window, int(meta["loads"]))
+    assert hashlib.sha256(ref).hexdigest() == meta["load_sha256"]
+    original = (ref[:, 9] & 32) != 0
+    archive = np.fromfile(DATA / f"{window}.u8", "u1")
+    assert np.array_equal(original, (archive & 32) != 0)
+    fast = archive & 3
     gap = original & ((fast == 1) | (fast == 2))
     # Keep the audited inclusive first-use definition used throughout the
     # study. Training feedback labels a merge only at the first matching use.
@@ -62,7 +59,7 @@ def score(index, window):
         records = [index[a, str(seed), window] for a in ARMS]
         period = int(records[0]["period"])
         y = [live(row, ref) == 0 for row in records]
-        cases = masks(gap, *y, d32 == 0)
+        cases = masks(gap, *y)
         record = {"window": window, "seed": seed, "feedback_disagreements": difference}
         for name, mask in cases.items():
             record[name] = int(mask.sum())
@@ -70,13 +67,6 @@ def score(index, window):
         assert (
             sum(record[k] for k in ("a_only", "extra_b_only", "either", "joint_only", "no_timely"))
             == record["baseline_gap"]
-        )
-        assert (
-            sum(
-                record[k]
-                for k in ("new_only_vs_d32", "d32_only_vs_new", "both_vs_d32", "neither_vs_d32")
-            )
-            == record["fast_gap"]
         )
         out.append(record)
     print(window, len(out), flush=True)

@@ -10,7 +10,7 @@ from transfer_trials import ROOT, length
 
 ROUNDS = (1, 4, 16, 64)
 WINDOWS = {f"micro_mix_{n}__o0": n for n in ROUNDS}
-CONTROLS = ("fast", "conventional")
+CONTROLS = ("fast",)
 
 
 def register():

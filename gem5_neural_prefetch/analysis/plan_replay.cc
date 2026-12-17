@@ -15,7 +15,7 @@ void replay(int argc,char **argv){
     std::set<int> seeds;
 #endif
     Policy p;
-    std::cout<<"variant,seed,stream,gaps,baseline,hit,gained,lost,net,onset,d32,ticks,"
+    std::cout<<"variant,seed,stream,gaps,baseline,hit,gained,lost,net,onset,ticks,"
              "from_a,from_b,both,fragment_mix,from_pf,pf_lines,a_calls,b_calls,child_calls,a_pass,b_pass,"
              "a_proposals,root_proposals,child_proposals,a_lines,roots,children,a_gated,root_gated,child_gated,"
              "a_elapsed,root_elapsed,child_elapsed,a_late,child_late,unknown,duplicates,resident,merged,full,extra_fields,peak_returns,"
@@ -45,7 +45,7 @@ void replay(int argc,char **argv){
         auto &q=e.cal;
         auto &o=std::cout;
         o<<p.name<<','<<p.seed<<','<<p.tag<<','<<(r.start?0:r.gaps.size())<<','<<s.base<<','<<s.hit<<','
-         <<s.gain<<','<<s.loss<<','<<int64_t(s.gain)-int64_t(s.loss)<<','<<s.onset<<','<<s.d32<<','<<s.ticks<<','
+         <<s.gain<<','<<s.loss<<','<<int64_t(s.gain)-int64_t(s.loss)<<','<<s.onset<<','<<s.ticks<<','
          <<s.onlyA<<','<<s.onlyB<<','<<s.both<<','<<s.split<<','<<s.legacy<<','<<s.pf<<','<<s.aCalls<<','<<s.bCalls
          <<','<<s.child<<','<<s.abstain<<','<<s.noRange;
         for(auto arr:{s.proposed,s.sent,s.gated,s.wait})for(unsigned j=0;j<3;++j)o<<','<<arr[j];

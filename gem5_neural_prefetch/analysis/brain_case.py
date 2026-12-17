@@ -32,7 +32,6 @@ def main():
         record = {"arm": arm, "seed": seed, "window": window}
         for target, base in [
             ("fast", control["fast"]),
-            ("d32", control["conventional"]),
             ("joint", main),
         ]:
             for column, field in [("ipc", "ipc"), ("traffic", "dram_bytes_per_ki")]:

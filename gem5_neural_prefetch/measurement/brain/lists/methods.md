@@ -55,7 +55,7 @@ Each run restores a separate GAP checkpoint, executes 5M warm-up instructions an
 
 Two additional L2 controls separate the effect of lowering B's cutoff from remembering another consumer. `recut` has one relation and the new cutoff. `retained` applies the new cutoff and keeps two relations with a one-output limit. Both disable A. Neither can affect early selection. Combined with `toggle_a`, `one_line` and `l2`, they form two paths from the original B-only model to the selected design. The [effect checker](../../../analysis/list_ablation.py) verifies that both paths reproduce the measured end-to-end change for every seed and window using the product of ratios.
 
-The eight `legacy` reruns use seed 811 with one slot and A off. They must match the earlier B-only run in ticks, DRAM bytes, ML issues, both native issue counts and MACs. They are included in [later.csv](later.csv) and [check.csv](check.csv) once each. Count them once for the experiment. The eight-window Fast, D32, original joint and B-only baselines are the same [controls](../control.csv) and [five-seed trials](../full.csv) as before.
+The eight `legacy` reruns use seed 811 with one slot and A off. They must match the earlier B-only run in ticks, DRAM bytes, ML issues, both native issue counts and MACs. They are included in [later.csv](later.csv) and [check.csv](check.csv) once each. Count them once for the experiment. The eight-window Fast, original joint and B-only baselines are the same [controls](../control.csv) and [five-seed trials](../full.csv) as before.
 
 * [IPC and traffic](summary.csv) are paired geometric changes per seed, then the arithmetic mean and sample standard deviation over seeds. DRAM includes controller reads and writes over the statistics interval including drain. The denominator is that interval's instruction count. Queue and in-service means use the recorded pressure samples. Cache misses and replacements are per thousand instructions. A replacement need not evict useful data.
 * [Actions](seeds.csv) separate eligible loads, completed decisions including reuse, permissions, root plans, distinct extra first-hop addresses admitted for processing, and actual packet issues. The denominator of each grant rate is completed decisions eligible for that path. Both grants can count on the same decision. A zero denominator gives a displayed rate of zero. Count `list_children` before physical translation and final queue filtering.
@@ -64,7 +64,7 @@ The eight `legacy` reruns use seed 811 with one slot and A off. They must match 
 
 ## Accuracy, coverage and timeliness
 
-[Quality](quality.csv) includes both all prefetchers and the supplemental engine alone. For each seed, sum the counters across the selected windows before dividing. The reported variation comes from the five independent training seeds. The deterministic controls use one run per window.
+[Quality](quality.csv) includes both all prefetchers and the supplemental engine alone. For each seed, sum the counters across the selected windows before dividing. The reported variation comes from the five independent training seeds. Fast uses one deterministic run per window.
 
 | Metric | Numerator | Denominator |
 |---|---|---|
@@ -88,7 +88,7 @@ Packet counts are ROI events. Some packets cross measurement boundaries, or serv
 | `joint_only` | Only the combined configuration worked |
 | `no_timely` | None of the three variants had a timely first use |
 
-The first three groups can lose coverage when the two changes run together. The separate `not_retained_together` counter measures that interaction. These are system-level comparisons. They do not identify which prefetcher supplied a particular hit, or how early the other path could have arrived. The D32 comparison uses the full Fast residual set before conditioning on one-output B. It verifies each [D32 stream hash](../overlap_audit.csv).
+The first three groups can lose coverage when the two changes run together. The separate `not_retained_together` counter measures that interaction. These are system-level comparisons. They do not identify which prefetcher supplied a particular hit, or how early the other path could have arrived. The scorer verifies the packed Fast trace hash, the original miss mask and the [audited Fast residual count](../coverage_audit.csv) before matching the four configurations.
 
 The suffix `_cycles` weights each load by the original Fast interval from reaching the ROB head to data return, clipped at zero. This quantifies exposure on a fixed execution. Direct cycle savings cannot be inferred from it. The coverage detector and the per-request training feedback use distinct late-merge accounting. We keep the audited coverage detector for all contrasts and count disagreements with the feedback bits separately. No future outcome or stall weight reaches the online datapath.
 

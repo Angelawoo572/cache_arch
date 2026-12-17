@@ -16,7 +16,7 @@ In BC Kron, `0x4043e1` reads an index. The access at `0x4043e9` uses that index 
 
 ![Address compatibility and the two timing budgets](deadlines.png)
 
-For the first consumer, waiting until the actual index returns already leaves a median deficit of 223 cycles. For the conditional consumer the median margin is positive by 10 cycles, but 116,359 of its 255,649 Fast gaps still have negative margin. Its Fast pending cycles total 68.63M, compared with 7.15M for the other load. In the 52,009 cases where both loads had Fast gaps, `0x4043e9` issued first 51,867 times and the two tied 142 times. The median separation was 343 cycles. D32 was timely on both 17,913 times, fixed completion 14,688 times and the earlier wait MLP 11,625 times. [Index matches](../groups/elements.csv) · [Same-field outcomes](../groups/shared.csv)
+For the first consumer, waiting until the actual index returns already leaves a median deficit of 223 cycles. For the conditional consumer the median margin is positive by 10 cycles, but 116,359 of its 255,649 Fast gaps still have negative margin. Its Fast pending cycles total 68.63M, compared with 7.15M for the other load. In the 52,009 cases where both loads had Fast gaps, `0x4043e9` issued first 51,867 times and the two tied 142 times. The median separation was 343 cycles. Fixed completion was timely on both loads 14,688 times on average. The earlier wait MLP managed 11,625. [Index matches](../groups/elements.csv) · [Same-field outcomes](../groups/shared.csv)
 
 The **forecast** is a different measurement. Out of 16,384 sampled BC queries, 5,003 have any feasible Fast target in the twelve-position grid. Only 905 have a target for each consumer. In 434 one position suffices. In 471 they need different positions. This is an offline ceiling before decoder and queue delays. The feasibility test can match different future demands for each position.
 
@@ -69,19 +69,19 @@ BFS Urand gained 8.85% on a system containing two attention heads, yet it had no
 
 **Keep the fixed 32-step lead for the next comparison.** All three learned position models slowed the parent down. The smaller local Indicator saved 146 bytes of storage and 86 MACs per evaluation. Its early IPC gain disappeared on the later windows.
 
-The [488 audited runs](later_audit.csv) cover 12 variants on eight windows with five fits, plus eight replays of the parent at seed 811. The parent still learns which producer to use. Its fixed lead sets how far ahead to read that producer. D32 is the separate conventional baseline.
+The [488 audited runs](later_audit.csv) cover 12 variants on eight windows with five fits, plus eight replays of the parent at seed 811. The parent still learns which producer to use. Its fixed lead sets how far ahead to read that producer. The Fast reference runs Stride and SPP alone.
 
 ![Paired IPC change for each later window](outcomes.png)
 
-| Change to the neural parent | IPC vs D32 | IPC vs parent (SD) | DRAM bytes per 1,000 instructions vs D32 |
+| Change to the neural parent | IPC vs Fast | IPC vs parent (SD) | DRAM bytes per 1,000 instructions vs Fast |
 |---|---:|---:|---:|
-| [Parent](../groups/README.md) | +6.76% | Reference | +21.97% |
-| Smaller local Indicator | +6.65% | −0.10% (0.10) | +22.29% |
-| Shared MLP for position | +5.47% | −1.21% (0.14) | +21.48% |
-| One attention head for position | +5.48% | −1.20% (0.06) | +21.35% |
-| Two heads for position | +1.50% | −4.93% (0.71) | +19.68% |
-| Two heads with separate reads | +1.11% | −5.29% (0.75) | +19.61% |
-| Broader root cutoff | +7.47% | +0.67% (0.30) | +22.63% |
+| [Parent](../groups/README.md) | +43.79% | Reference | +26.38% |
+| Smaller local Indicator | +43.65% | −0.10% (0.10) | +26.72% |
+| Shared MLP for position | +42.05% | −1.21% (0.14) | +25.88% |
+| One attention head for position | +42.06% | −1.20% (0.06) | +25.74% |
+| Two heads for position | +36.70% | −4.93% (0.71) | +24.01% |
+| Two heads with separate reads | +36.19% | −5.29% (0.75) | +23.94% |
+| Broader root cutoff | +44.75% | +0.67% (0.30) | +27.07% |
 
 Each entry averages eight-window geometric changes over five fits. Parentheses give the sample standard deviation of the paired IPC change in percentage points. [All variants and windows](results.csv) · [Per-fit results](results_by_seed.csv)
 
@@ -95,4 +95,4 @@ Replacing learned mixing weights with a 50/50 average barely changed IPC. Learne
 
 ### Where did the broader root cutoff help?
 
-Relaxing just the root cutoff raised IPC by 4.94% in BC Kron relative to the parent. The gain across the other seven windows was only 0.07%. The broader cutoff still trailed D32 by 9.66% in BC Kron and 1.05% in PageRank Kron.
+Relaxing just the root cutoff raised IPC by 4.94% in BC Kron relative to the parent. The gain across the other seven windows was only 0.07%. The [full comparison](../admission/README.md) shows how the change varied across programs.

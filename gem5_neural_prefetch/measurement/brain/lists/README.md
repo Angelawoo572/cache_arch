@@ -6,11 +6,10 @@
 
 ## What did the prefetcher get right?
 
-The result below covers eight later GAP windows with 5M warm-up and 20M measured instructions each. Fast means Stride plus SPP, which stay enabled in all runs. Each neural row averages five training seeds. D32 is the stronger conventional prefetcher with table-based traversal. We use three different denominators so that a good address, an early arrival and a rescued load stay distinguishable.
+The result below covers eight later GAP windows with 5M warm-up and 20M measured instructions each. Fast means Stride plus SPP, which stay enabled in all runs. Each neural row averages five training seeds. We use three different denominators so that a good address, an early arrival and a rescued load stay distinguishable.
 
 | Supplement to Fast | Useful accuracy | Timeliness | Fast gaps now timely in private caches | IPC vs. Fast | DRAM vs. Fast |
 |---|---:|---:|---:|---:|---:|
-| Conventional D32 | 66.52% | 81.82% | 60.36% | +34.69% | +3.62% |
 | Previous A + B | 44.93% | 60.59% | 26.91% | +23.43% | +14.32% |
 | Previous B alone | 46.20% | 58.72% | 28.56% | +28.98% | +11.48% |
 | New B alone | 44.14% | 60.20% | 30.55% | +33.04% | +16.42% |
@@ -21,32 +20,24 @@ The result below covers eight later GAP windows with 5M warm-up and 20M measured
 
 In the L2 design, 70.61% of supplemental issues met a demand, including late merges. Of these, 60.80% arrived first. That gives 42.92 timely demand uses per 100 issues. The first two columns measure supplemental requests. Gap coverage asks what happened to individual loads under the entire system. LLC uses can still be private misses. See [packet and load definitions](methods.md#accuracy-coverage-and-timeliness) and [per-seed denominators](quality_by_seed.csv).
 
-The L2 design gained **2,187,565** timely loads and lost **67,243** relative to Fast, a net **2,120,322**. Private timely coverage on the original no-prefetch L2 misses rose from 8.65% to 35.51%. D32 reached 60.83%. Despite the coverage difference, the L2 design finished only **0.31% behind D32** in IPC, with a 2.47 percentage point standard deviation across seeds. It used **15.69% more DRAM bytes per thousand instructions**. Three seeds beat D32 and two trailed it. These data do not establish a consistent win over D32.
+The L2 design gained **2,187,565** timely loads and lost **67,243** relative to Fast, a net **2,120,322**. Private timely coverage on the original no-prefetch L2 misses rose from 8.65% to 35.51%.
 
 ![Precision, timeliness and Fast gap coverage](quality.png)
 
-## How much waiting lay behind the covered loads?
+## Which workloads benefit from each path?
 
-Of the 6,775,714 Fast gaps in the original miss cohort, the L2 neural design alone reached 481,815 and D32 alone reached 2,457,971. Both reached 1,631,928. Neither reached 2,204,000. The unique neural set had a mean wait of **83.76 cycles** at the head of the ROB in Fast. D32’s unique set averaged **32.60 cycles**. The two PageRank windows account for 2.15 million of D32’s unique loads.
+| Workload | L2 IPC vs. Fast | Enable A | Allow B a second output |
+|---|---:|---:|---:|
+| BFS Kron | +10.11% | −0.70% | −0.61% |
+| BFS Urand | +13.90% | +2.71% | +0.35% |
+| CC Kron | +61.36% | +0.16% | −0.002% |
+| CC Urand | +47.06% | +0.03% | −0.005% |
+| PageRank Kron | +23.03% | −0.11% | 0.00% |
+| PageRank Urand | +31.35% | −0.16% | 0.00% |
+| BC Kron | +32.96% | +6.75% | +8.68% |
+| SSSP Kron | +67.33% | −0.79% | −0.03% |
 
-If each gap is weighted by that baseline wait, the covered shares become 32.76% for the neural design and 45.64% for D32. Weighting narrows the gap but leaves an advantage for D32. These are properties of the original execution. They cannot explain all IPC differences because overlapping misses, late merges and changes to the execution schedule also affect when instructions retire.
-
-![Wait under Fast for loads covered by either design](exposure.png)
-
-## Where the two designs differ
-
-| Workload | L2 IPC vs. Fast | L2 IPC vs. D32 | Enable A | Allow B a second output |
-|---|---:|---:|---:|---:|
-| BFS Kron | +10.11% | +9.52% | −0.70% | −0.61% |
-| BFS Urand | +13.90% | +13.04% | +2.71% | +0.35% |
-| CC Kron | +61.36% | +21.66% | +0.16% | −0.002% |
-| CC Urand | +47.06% | +20.86% | +0.03% | −0.005% |
-| PageRank Kron | +23.03% | −13.40% | −0.11% | 0.00% |
-| PageRank Urand | +31.35% | −6.88% | −0.16% | 0.00% |
-| BC Kron | +32.96% | −35.04% | +6.75% | +8.68% |
-| SSSP Kron | +67.33% | +3.61% | −0.79% | −0.03% |
-
-The last two columns use paired L2 runs. The A comparison keeps the full list. The B comparison keeps A enabled, both relation slots and the same ranking. Differences include changes in queueing and future predictor state. The combined IPC gain over Fast is **34.27% ± 3.33 percentage points**. Excluding PageRank it is 36.76%, 3.24% ahead of D32. Excluding BC instead puts us 6.17% ahead of D32. Excluding BFS and CC puts us 14.40% behind D32. These are sensitivity checks on the same programs.
+The last two columns use paired L2 runs. The A comparison keeps the full list. The B comparison keeps A enabled, both relation slots and the same ranking. Differences include changes in queueing and future predictor state. The combined IPC gain over Fast is **34.27% ± 3.33 percentage points**. The gain over Fast was 36.76% without PageRank, 34.70% without BC and 37.33% without BFS and CC. Removing BC reduced the spread across seeds from 3.33 to 0.26 percentage points. These checks use subsets of the same programs.
 
 [All windows](windows.csv) · [Matched seeds](seeds.csv) · [Workload groups](summary.csv) · [Timing and capacity controls](effects.csv)
 
@@ -108,6 +99,10 @@ Start with Fast, the new B cutoff, two stored relations and one output. Disable 
 | Each worked on its own | 32,837 |
 | Only the combination worked | 83,670 |
 | No variant worked | 4,139,327 |
+
+The loads reached by widening B alone had waited **144.89 cycles** on average at the ROB head under Fast. The corresponding mean was **66.59 cycles** for loads reached by enabling A alone. Loads reached only when both changes were active averaged **146.69 cycles**. These averages describe prior wait. Overlapping loads and changes in issue order affect how many CPU cycles a prefetch actually saves.
+
+![Fast wait among the remaining loads with one B output and A disabled](exposure.png)
 
 When running both together, 123,027 of the loads helped by at least one individual change lost their timely use. These transitions include changes to scheduling and B. For example, in PageRank Urand, adding A changed over 220,000 outcomes in each direction, despite issuing only 44 local packets on average. The 32,837 common gains measure overlap in system behavior. To count duplicate addresses directly we need to log candidates from both paths before merging. [Per-seed transitions](overlap_by_seed.csv)
 

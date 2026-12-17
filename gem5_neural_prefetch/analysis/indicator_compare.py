@@ -87,7 +87,6 @@ def run(row, matched=False):
             "accepted",
             "reserved",
             "onset",
-            "d32",
             "blocked_interval",
             "blocked_queue",
             "selected_positive",
@@ -100,8 +99,7 @@ def run(row, matched=False):
         for suffix in ("", "_ticks"):
             assert record["gained" + suffix] + record["common" + suffix] == int(r[choice + suffix])
             assert record["lost" + suffix] + record["common" + suffix] == int(base[choice + suffix])
-        for key in ("onset", "d32"):
-            record["hit_" + key] = int(r[choice + "_" + key])
+        record["hit_onset"] = int(r[choice + "_onset"])
         if later(w) and gate in GATES[2:] and r["lane_file"] == "-":
             control = next(
                 x

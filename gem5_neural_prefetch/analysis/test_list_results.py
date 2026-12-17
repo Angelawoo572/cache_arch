@@ -37,16 +37,17 @@ class Evidence(unittest.TestCase):
             self.assertEqual(selected[p], max(range(-2, 7), key=objective))
 
     def test_overlap(self):
-        a, b, ab, base, d32 = [(np.arange(32) & (1 << j)) != 0 for j in range(5)]
-        m = masks(np.ones_like(base), base, a, b, ab, d32)
-        self.assertEqual(m["baseline_gap"].sum(), 16)
-        self.assertEqual(m["a_only"].sum(), 4)
-        self.assertEqual(m["extra_b_only"].sum(), 4)
-        self.assertEqual(m["either"].sum(), 4)
-        self.assertEqual(m["joint_only"].sum(), 2)
-        self.assertEqual(m["no_timely"].sum(), 2)
-        self.assertEqual(m["not_retained_together"].sum(), 6)
-        self.assertEqual(m["new_only_vs_d32"].sum(), 8)
+        a, b, ab, base, gap = [(np.arange(32) & (1 << j)) != 0 for j in range(5)]
+        m = masks(gap, base, a, b, ab)
+        self.assertEqual(m["fast_gap"].sum(), 16)
+        self.assertEqual(m["baseline_gap"].sum(), 8)
+        self.assertEqual(m["a_only"].sum(), 2)
+        self.assertEqual(m["extra_b_only"].sum(), 2)
+        self.assertEqual(m["either"].sum(), 2)
+        self.assertEqual(m["joint_only"].sum(), 1)
+        self.assertEqual(m["no_timely"].sum(), 1)
+        self.assertEqual(m["not_retained_together"].sum(), 3)
+        self.assertTrue(all(not mask[~gap].any() for mask in m.values()))
 
     def test_mixed_routing(self):
         row = {

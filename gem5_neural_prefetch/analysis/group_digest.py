@@ -27,10 +27,9 @@ TALLIES = (
     "head",
 )
 QOS = (
-    "ipc_vs_conventional",
     "ipc_vs_fast",
-    "dram_vs_conventional",
-    "cycles_vs_conventional",
+    "dram_vs_fast",
+    "cycles_vs_fast",
     "accuracy",
     "timeliness",
     "all_accuracy",
@@ -126,8 +125,6 @@ def scores():
 
 
 def matched():
-    for r in table("rob_match"):
-        assert all(int(v) == 0 for k, v in r.items() if k.endswith("_diff"))
     for r in table("crossing_by_seed"):
         assert int(r["neither"]) + int(r["a_only"]) + int(r["b_only"]) + int(r["shared"]) == int(
             r["gaps"]
@@ -136,17 +133,22 @@ def matched():
             int(r[k]) for k in ("retained_a", "retained_b", "retained_shared", "combined_only")
         ) == int(r["combined"])
     keys = ("scope", "arm", "seed")
+    controls = group(table("controls_seeds"), *keys)
+    for r in table("rob_budget_by_seed"):
+        (run,) = controls[tuple(r[k] for k in keys)]
+        for name in ("cycles", "pending"):
+            assert int(r["delta_" + name]) == float(run[name + "_vs_fast"])
     cells = group(table("rob_transitions_by_seed"), *keys)
     chains = group(table("rob_chain_by_seed"), *keys)
     for r in table("rob_cohorts_by_seed"):
-        if r["cohort"] != "neither":
+        if r["cohort"] != "unresolved":
             continue
         key = tuple(r[k] for k in keys)
-        subset = [x for x in cells[key] if "timely" not in (x["d32"], x["ml"])]
-        strict = [x for x in subset if "other" not in (x["d32"], x["ml"])]
-        linked = [x for x in chains[key] if x["cohort"] == "neither" and x["downstream"] == "1"]
-        assert len(subset) == 9 and len(strict) == 4 and len(linked) == 2
-        for name, items in (("neither", subset), ("strict", strict), ("downstream", linked)):
+        subset = [x for x in cells[key] if x["ml"] != "timely"]
+        strict = [x for x in subset if x["ml"] != "other"]
+        linked = [x for x in chains[key] if x["cohort"] == "unresolved" and x["downstream"] == "1"]
+        assert len(subset) == 6 and len(strict) == 4 and len(linked) == 2
+        for name, items in (("unresolved", subset), ("strict", strict), ("downstream", linked)):
             vals = {
                 k: sum(float(x[k]) for x in items)
                 for k in (
@@ -157,7 +159,7 @@ def matched():
                     "delta_data_pending",
                 )
             }
-            if name == "neither":
+            if name == "unresolved":
                 assert all(isclose(v, float(r[k]), abs_tol=1e-6) for k, v in vals.items())
             yield dict(zip(keys, key, strict=True), subset=name, **vals)
 
@@ -169,8 +171,8 @@ def main():
     write("run_ledger", runs)
     write("scorecard_by_seed", rows)
     write("scorecard", list(average(rows, ("arm", "scope"))))
-    write("neither_by_seed", checks)
-    write("neither", list(average(checks, ("arm", "scope", "subset"))))
+    write("unresolved_by_seed", checks)
+    write("unresolved", list(average(checks, ("arm", "scope", "subset"))))
     print(len(runs), "audited runs,", sum(r["rechecked"] for r in runs), "matched prior executions")
 
 

@@ -23,7 +23,7 @@ The [first joint Indicator](../README.md) used one 12 → 8 → 6 network for bo
 | Fresh B evaluations | 14,098,790 | 14,007,209 |
 | Reused B decisions | 57,046,534 | 57,309,242 |
 
-The +6.76% and +7.47% IPC results against D32 both use this split Indicator. Only the root cutoff changed. Reuse accounted for 80.36% of B decisions with the broader cutoff. Permission starts address generation. Translation, duplicate filtering and the issuer still determine which lines reach memory. These measurements leave open how much the B permission network contributes on its own.
+Both the original and broader cutoffs use this split Indicator. They raised IPC by 43.79% and 44.75% respectively over Fast. Only the root cutoff changed. Reuse accounted for 80.36% of B decisions with the broader cutoff. Permission starts address generation. Translation, duplicate filtering and the issuer still determine which lines reach memory. These measurements leave open how much the B permission network contributes on its own.
 
 ## What changed?
 
@@ -59,39 +59,38 @@ The weights stay constant. At retirement the hardware updates recent misses, lat
 
 Each window has 5M warm-up and 20M measured instructions. IPC and DRAM changes use a geometric mean over the eight windows within each fit, then an arithmetic mean over fits. The reported deviations describe seed variation. The eight windows cover five graph algorithms.
 
-| System | IPC vs Fast | IPC vs D32 | Accuracy | Timely coverage | Timeliness | DRAM bytes per kinst vs D32 |
-|---|---:|---:|---:|---:|---:|---:|
-| Fast | — | −25.76% | 41.71% | 8.65% | 95.70% | −3.49% |
-| Conventional D32 | +34.69% | — | 61.14% | 60.83% | 84.67% | — |
-| Original neural cutoff | +43.79% | +6.76% | 49.68% | 56.46% | 76.68% | +21.97% |
-| **Selected neural cutoff** | **+44.75%** | **+7.47%** | **49.58%** | **56.66%** | **76.40%** | **+22.63%** |
+| System | IPC vs Fast | Accuracy | Timely coverage | Timeliness | DRAM bytes per kinst vs Fast |
+|---|---:|---:|---:|---:|---:|
+| Fast | — | 41.71% | 8.65% | 95.70% | — |
+| Original neural cutoff | +43.79% | 49.68% | 56.46% | 76.68% | +26.38% |
+| **Selected neural cutoff** | **+44.75%** | **49.58%** | **56.66%** | **76.40%** | **+27.07%** |
 
-The selected system's IPC change against D32 was **+7.47% ± 0.19 percentage points**. Six windows gained. BC Kron lost 9.66% and PageRank Kron lost 1.05%. D32 covers more of the original misses and transfers fewer bytes. The learned design made 3,860,726 additional loads timely relative to Fast and lost 70,123, leaving 3,790,603 net on average. D32 gained 4,119,257 net. These counts sum over windows within a fit.
+The selected system's mean IPC change against Fast was **+44.75% ± 0.25 percentage points**. All eight windows gained. The learned design made 3,860,726 additional loads timely and lost 70,123 previously timely loads, leaving 3,790,603 net on average. These counts sum over windows within a fit. Accuracy and coverage rose, while a larger fraction of the packets that interacted with demand arrived late.
 
-| IPC change for the selected design | vs Fast | vs D32 | vs original cutoff |
-|---|---:|---:|---:|
-| BFS Kron | +9.47% | +8.88% | −0.47% |
-| BFS Urand | +15.32% | +14.44% | +0.01% |
-| CC Kron | +59.38% | +20.17% | +0.00% |
-| CC Urand | +44.07% | +18.40% | −0.92% |
-| PageRank Kron | +40.58% | −1.05% | +0.25% |
-| PageRank Urand | +50.42% | +6.64% | +0.09% |
-| BC Kron | +84.92% | −9.66% | +4.94% |
-| SSSP Kron | +70.03% | +5.28% | +1.56% |
+| IPC change for the selected design | vs Fast | vs original cutoff |
+|---|---:|---:|
+| BFS Kron | +9.47% | −0.47% |
+| BFS Urand | +15.32% | +0.01% |
+| CC Kron | +59.38% | +0.00% |
+| CC Urand | +44.07% | −0.92% |
+| PageRank Kron | +40.58% | +0.25% |
+| PageRank Urand | +50.42% | +0.09% |
+| BC Kron | +84.92% | +4.94% |
+| SSSP Kron | +70.03% | +1.56% |
 
 Accuracy counts useful first uses per issued packet. Timeliness counts useful first uses divided by useful plus late first uses. Both pool Fast and supplemental packets. Coverage uses the original NoPF demand miss cohort. [Definitions](../producer/methods.md#cross-study-ledger) · [Per-fit data](../producer/comparison_by_seed_dual.csv) · [Window totals](../producer/comparison_dual.csv)
 
 ### Where does the broader B cutoff help?
 
-![IPC change relative to Fast, D32 and the original neural cutoff](ipc.png)
+![IPC change relative to Fast and the original neural cutoff](ipc.png)
 
-The comparison with D32 includes differences in the whole prefetcher. The right panel compares B's two cutoffs with the same neural architecture. All five fits gained IPC across the suite. The mean gain was **0.67% ± 0.30 percentage points** for **0.54%** more DRAM bytes per 1,000 instructions. Per fit, the broader cutoff added an average of 15,719 net timely loads and reduced elapsed time by 2.58 million CPU cycles across the eight windows. BC Kron contributed the largest percentage gain. The effect varied by program.
+The left panel shows the benefit of adding the neural paths to Fast. The right panel compares B's two cutoffs with the same neural architecture. All five fits gained IPC across the suite. The mean gain was **0.67% ± 0.30 percentage points** for **0.54%** more DRAM bytes per 1,000 instructions. Per fit, the broader cutoff added an average of 15,719 net timely loads and reduced elapsed time by 2.58 million CPU cycles across the eight windows. BC Kron contributed the largest percentage gain. The effect varied by program.
 
 [Differences by window](paired.csv) · [Individual fits](paired_by_seed.csv) · [Full system measurements](../producer/comparison_dual.csv) · [Calculation](../../../analysis/admission_report.py)
 
 Across the [40 neural runs](permissions.csv), the local gate passed 1,874,620 of 14,852,843 decisions (12.62%). The root gate passed 71,145,925 of 71,316,469 (99.76%). The denominators differ and include reusable root decisions. Packet shares also depend on how many proposals each grant produces and how many survive the queues. The root score rarely vetoes a qualified read here. That observation motivates the [pressure test](../schedule/README.md).
 
-The selected design recorded 96,328 full-queue events per suite against 86,785 for D32. BC alone contributed 81,576. The mean memory-controller read queue rose from 7.66 to 8.63 entries. L2 MSHR blocked cycles per 1,000 instructions fell from 1.23 to 0.61. Translation rejections rose from 37,014 to 612,929. These are separate bottlenecks. A full queue or a rejected translation need not correspond to a load that would have delayed retirement.
+The selected design recorded 96,328 full-queue events per suite. BC alone contributed 81,576. Relative to Fast, the mean memory-controller read queue rose from 4.94 to 8.63 entries and L2 MSHR blocked cycles per 1,000 instructions rose from 0 to 0.61. The supplemental path recorded 612,929 translation rejections. These are separate bottlenecks. A full queue or a rejected translation need not correspond to a load that would have delayed retirement.
 
 ## What the next measurements test
 

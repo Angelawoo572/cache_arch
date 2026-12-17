@@ -49,7 +49,7 @@ struct Pair {
 };
 
 struct Count {
-    U plans=0,in_time=0,roots=0,lines=0,gaps=0,timely=0,exact=0,original=0,d32=0;
+    U plans=0,in_time=0,roots=0,lines=0,gaps=0,timely=0,exact=0,original=0;
     U projected=0,unbounded=0;
 };
 struct Launch {
@@ -169,7 +169,6 @@ struct Site {
                         ++v.timely;
                         v.exact+=p.va==l.va;
                         v.original+=bool(l.flags&32);
-                        v.d32+=bool(l.flags&16);
                         seen[k]|=1u<<a;
                     }
                 }
@@ -187,7 +186,7 @@ struct Site {
         for(I k=0;k<Levels;k++)for(I a=0;a<Methods;a++){
             const Count &v=counts[k][a];
             std::cout<<"lead,"<<rank<<','<<names[a]<<','<<(1u<<k)<<','<<v.plans<<','<<v.in_time
-                     <<','<<v.roots<<','<<v.lines<<','<<v.gaps<<','<<v.timely<<','<<v.exact<<','<<v.original<<','<<v.d32<<','<<v.projected<<','<<v.unbounded<<'\n';
+                     <<','<<v.roots<<','<<v.lines<<','<<v.gaps<<','<<v.timely<<','<<v.exact<<','<<v.original<<','<<v.projected<<','<<v.unbounded<<'\n';
         }
     }
 };

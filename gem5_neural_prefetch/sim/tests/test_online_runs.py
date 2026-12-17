@@ -62,7 +62,7 @@ class Campaign(unittest.TestCase):
     def test_campaign(self):
         self.assertEqual(len(runs.windows()), 8)
         self.assertEqual(runs.windows("gap_bfs_kron20"), [self.window])
-        self.assertEqual(runs.arms(), ["fast", "conventional", "step", "A"])
+        self.assertEqual(runs.arms(), ["fast", "A"])
         self.assertEqual(runs.arms("m9_fast_d32_h1_w1_b2,A"), ["fast", "A"])
         self.assertRaises(ValueError, runs.windows, "gap_bfs_kron20__o0")
         self.assertRaises(ValueError, runs.arms, "missing")
@@ -77,9 +77,7 @@ class Campaign(unittest.TestCase):
             self.assertTrue(Path(args[args.index("-f") + 1]).is_absolute())
             self.assertEqual(
                 job["mode"],
-                {"step": "m9_step_d32_h1_w4_b2", "conventional": "m9_all_d32_h2_w4_b2"}.get(
-                    arm, "m9_fast_d32_h1_w1_b2"
-                ),
+                runs.CONTROLS["fast"],
             )
 
     def output(self, directory, work=1000000):

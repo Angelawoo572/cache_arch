@@ -1,7 +1,7 @@
 """Freeze a descriptive address partition on the earlier program windows only.
 
 Labels live outside the simulator. Every later evaluation reads these same
-ordinal groups, including conventional and ablated executions.
+ordinal groups, including Fast and the single-path executions.
 """
 
 import argparse

@@ -105,7 +105,6 @@ def summary(stage, index):
                 r = dict(arm=arm, seed=seed, scope=scope, **totals(runs))
                 for prefix in (
                     "fast",
-                    "conventional",
                     "fixed",
                     "b_only",
                     "open_root",
@@ -118,14 +117,14 @@ def summary(stage, index):
                     "uniform",
                 ):
                     records = index if prefix in arms else base
-                    fit = "0" if prefix in ("fast", "conventional") else seed
+                    fit = "0" if prefix == "fast" else seed
                     ref = [records[prefix, fit, w] for w in subset]
                     change = compare(runs, ref)
                     r.update({k + "_vs_" + prefix: v for k, v in change.items()})
-                r["worst_vs_conventional"] = min(
+                r["worst_vs_fast"] = min(
                     100
                     * (
-                        float(row["ipc"]) / float(base["conventional", "0", row["window"]]["ipc"])
+                        float(row["ipc"]) / float(base["fast", "0", row["window"]]["ipc"])
                         - 1
                     )
                     for row in runs

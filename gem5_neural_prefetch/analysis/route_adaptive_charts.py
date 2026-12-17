@@ -101,8 +101,6 @@ def proxy():
 
 
 def arm_name(arm, row, position, fixed):
-    if arm == "conventional":
-        return "D32"
     if arm == "pooled_root":
         return f"Pooled root · lead {position['scaled']}"
     if arm == "pos_fixed":
@@ -135,12 +133,12 @@ def row_label(ax, i, text, winner):
 def overall(fig, names, selected, summary):
     columns = (
         (0.309, "IPC vs Fast", "ipc_vs_fast"),
-        (0.418, "IPC vs D32", "ipc_vs_conventional"),
-        (0.511, "SD (pp)", "ipc_vs_conventional_sd"),
+        (0.418, "Coverage", "coverage"),
+        (0.511, "SD (pp)", "ipc_vs_fast_sd"),
         (0.617, "Accuracy", "accuracy"),
         (0.728, "Timeliness", "timeliness"),
         (0.844, "Gap coverage", "gap_coverage"),
-        (0.987, "DRAM vs D32", "dram_vs_conventional"),
+        (0.987, "DRAM vs Fast", "dram_vs_fast"),
     )
     ax = fig.add_axes([LEFT, 0.438, END - LEFT, 0.258])
     ax.set(xlim=(0, 1), ylim=(len(names), 0))
@@ -157,7 +155,7 @@ def overall(fig, names, selected, summary):
             value = float(summary[arm][key])
             color = INK
             if key.endswith("_sd"):
-                text = "—" if arm == "conventional" else f"{value:.2f}"
+                text = f"{value:.2f}"
             elif "_vs_" in key:
                 text = f"{value:+.2f}%"
                 if key.startswith("ipc_") and value:
@@ -168,9 +166,9 @@ def overall(fig, names, selected, summary):
 
 
 def by_window(fig, names, selected, results):
-    fig.text(LEFT, 0.386, "IPC change against D32 by workload", weight="bold", size=13)
+    fig.text(LEFT, 0.386, "IPC change against Fast by workload", weight="bold", size=13)
     ws = windows()
-    arms = [a for a in names if a != "conventional"]
+    arms = list(names)
     scale = max(1e-6, *(abs(results[a, w]) for a in arms for w in ws))
     ax = fig.add_axes([LEFT, 0.141, END - LEFT, 0.190])
     ax.set(xlim=(0, 1), ylim=(len(arms), 0))
@@ -211,11 +209,10 @@ def live():
     fixed = load("fields/choice.json")["fixed"]
     summary = {r["arm"]: r for r in read(OUT / "adaptive_summary.csv") if r["scope"] == "all"}
     results = {
-        (r["arm"], r["scope"]): float(r["ipc_vs_conventional"])
+        (r["arm"], r["scope"]): float(r["ipc_vs_fast"])
         for r in read(OUT / "adaptive_windows.csv")
     }
     arms = (
-        "conventional",
         "pooled_root",
         "pos_fixed",
         pos["selected"],
@@ -227,8 +224,8 @@ def live():
     fig = sheet(
         "17   /   LIVE GEM5 COMPARISON",
         "Do the early choices hold up in later execution?",
-        "Blue marks the overall early winner. IPC and DRAM ratios use geometric means per seed. SD measures seed variation in IPC vs D32.",
-        "Accuracy and timeliness cover supplemental requests. Gap coverage counts Fast gaps reached in time. DRAM uses bytes per thousand instructions.",
+        "Blue marks the archived selection. IPC and DRAM ratios use geometric means per seed. SD measures seed variation in IPC vs Fast.",
+        "Accuracy and timeliness cover supplemental requests. Coverage uses original misses. Gap coverage uses Fast gaps. DRAM uses bytes per thousand instructions.",
     )
     overall(fig, names, lock["overall"], summary)
     by_window(fig, names, lock["overall"], results)

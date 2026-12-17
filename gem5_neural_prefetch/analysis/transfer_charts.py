@@ -85,12 +85,12 @@ def cell(f, x, y, v, *, lower_better=False):
 
 
 def performance(pdf, regular=False):
-    # Keep the reference and both deterministic controls on the same input.
+    # Keep the reference and Fast on the same input.
     # Only the full system has multiple neural fits.
     batches = defaultdict(lambda: defaultdict(list))
     key = "rounds" if regular else "window"
     for r in table("regular_results" if regular else "windows_by_seed"):
-        if r["arm"] in ("fast", "conventional", "root_broad"):
+        if r["arm"] in ("fast", "root_broad"):
             batches[r[key]][r["arm"]].append(r)
 
     labels, ratios, gains = [], [], []
@@ -98,21 +98,19 @@ def performance(pdf, regular=False):
     for w in inputs:
         group = batches[w]
         (fast,) = group["fast"]
-        (d32,) = group["conventional"]
         fitted = group["root_broad"]
         assert len(fitted) == len({r["seed"] for r in fitted}) == 5
-        (base,) = {float(r["no_prefetch_ipc"]) for r in [fast, d32, *fitted]}
-        f, d = float(fast["ipc"]), float(d32["ipc"])
+        (base,) = {float(r["no_prefetch_ipc"]) for r in [fast, *fitted]}
+        f = float(fast["ipc"])
         m = mean(float(r["ipc"]) for r in fitted)
         labels.append(w if regular else label(w))
-        ratios.append([1, f / base, d / base, m / base])
+        ratios.append([1, f / base, m / base])
         gains.append(
             [
                 100 * (f / base - 1),
-                100 * (d / base - 1),
                 100 * (m / base - 1),
                 100 * (m / f - 1),
-                min(float(r["vs_fast"]) for r in fitted) if regular else 100 * (m / d - 1),
+                min(float(r["vs_fast"]) for r in fitted),
             ]
         )
 
@@ -126,23 +124,21 @@ def performance(pdf, regular=False):
     else:
         fig = sheet(
             "PROGRAM COMPARISON",
-            "Where does ML add speed beyond Fast and D32?",
+            "Where does ML add speed beyond Stride and SPP?",
             "Each row compares the same instructions. The full system keeps Fast active and runs the frozen Indicator, A and B.",
-            "ML uses the mean IPC of five fits. The first three columns use NoPF. The last two compare ML directly with Fast and D32.",
+            "ML uses the mean IPC of five fits. The first two columns compare with NoPF. The last two show mean and worst IPC changes against Fast.",
         )
 
     bars = fig.add_axes([0.166, 0.18, 0.292, 0.51])
     positions = np.arange(len(labels))
-    for j, (arm, color) in enumerate(
-        (("NoPF", "#9AB1C2"), ("Fast", COBALT), ("D32", "#74538B"), ("ML", TEAL))
-    ):
+    for j, (arm, color) in enumerate((("NoPF", "#9AB1C2"), ("Fast", COBALT), ("ML", TEAL))):
         bars.barh(
-            positions + (j - 1.5) * 0.196,
+            positions + (j - 1) * 0.24,
             np.asarray(ratios)[:, j],
             color=color,
-            height=0.174,
+            height=0.212,
         )
-        x = 0.166 + j * 0.076
+        x = 0.166 + j * 0.098
         box(fig, x, 0.72, 0.011, 0.019, color)
         row(fig, x + 0.016, 0.729, arm, bold=True, size=10.5)
     bars.set_yticks(positions, labels)
@@ -153,11 +149,11 @@ def performance(pdf, regular=False):
     bars.grid(axis="x", color=GRID, lw=0.8)
     bars.axvline(1, color=INK, lw=0.8, ls="--")
     row(fig, 0.043, 0.729, "Rounds / load" if regular else "Input", bold=True, size=10.5)
-    columns = ["Fast", "D32", "ML", "ML vs Fast", "Worst vs Fast" if regular else "ML vs D32"]
-    row(fig, 0.62, 0.758, "IPC change vs NoPF (%)", DIM, True, "center", 10.6)
-    row(fig, 0.865, 0.758, "Incremental IPC change (%)", DIM, True, "center", 10.6)
+    columns = ["Fast", "ML", "Mean vs Fast", "Worst vs Fast"]
+    row(fig, 0.603, 0.758, "IPC change vs NoPF (%)", DIM, True, "center", 10.6)
+    row(fig, 0.846, 0.758, "Incremental IPC change (%)", DIM, True, "center", 10.6)
     for j, title in enumerate(columns):
-        x = (0.525, 0.62, 0.715, 0.815, 0.915)[j]
+        x = (0.55, 0.656, 0.78, 0.912)[j]
         row(fig, x, 0.719, title, bold=True, align="center", size=10.5)
         for i, values in enumerate(gains):
             cell(fig, x, 0.69 - 0.51 * (i + 0.5) / len(labels), values[j])
@@ -173,15 +169,14 @@ def paths(pdf):
         "PATH CONTRIBUTIONS",
         "How much does each prediction path add?",
         "All paths include Fast. A predicts local addresses and B uses returned values. The last two columns compare both paths with one.",
-        "Mean IPC change (%), five fits. Winner excludes D32. Ties favor Fast, then A, then B. Mixed means the winning path varied across fits.",
+        "Mean IPC change (%), five fits. Ties favor Fast, then A, then B. Mixed means the winning path varied across fits.",
     )
     for x, s in [
         (0.045, "Input"),
         (0.215, "Winner"),
-        (0.34, "A"),
-        (0.44, "B"),
-        (0.54, "Both"),
-        (0.64, "D32"),
+        (0.37, "A"),
+        (0.49, "B"),
+        (0.61, "Both"),
         (0.76, "Add A to B"),
         (0.86, "Add B to A"),
     ]:
@@ -193,8 +188,8 @@ def paths(pdf):
         row(f, 0.045, y, label(r["window"]), bold=True, size=10.6)
         row(f, 0.215, y, r["group"], DIM if r["group"] == "Mixed" else COBALT, True, size=10.5)
         for x, k in zip(
-            (0.34, 0.44, 0.54, 0.64, 0.76, 0.86),
-            ("local", "linked", "full", "d32", "a_on_b", "b_on_a"),
+            (0.37, 0.49, 0.61, 0.76, 0.86),
+            ("local", "linked", "full", "a_on_b", "b_on_a"),
         ):
             cell(f, x, y, r[k])
     save(f, "paths_cnn", pdf)

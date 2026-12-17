@@ -77,7 +77,6 @@ def summary():
                     "net_ticks",
                     "stall",
                     "onset",
-                    "d32",
                 ]:
                     d[f] = avg(g, f)
                 net = totals(g, "net")

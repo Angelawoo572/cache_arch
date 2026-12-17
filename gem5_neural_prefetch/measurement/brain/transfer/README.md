@@ -8,7 +8,7 @@ A predictable sequence of addresses can still leave the CPU waiting. A dependent
 
 ![Fixed-stride performance at four amounts of work between loads](regular.png)
 
-Each access reads a new line. The stream keeps a 64-byte step while varying the checksum work between loads. Each row has its own 500K warm-up and 2M-instruction measurement. More work per load reduces the number of loads in a row. Only compare systems within a row. D32 reproduced Fast's cycle count in all four cases.
+Each access reads a new line. The stream keeps a 64-byte step while varying the checksum work between loads. Each row has its own 500K warm-up and 2M-instruction measurement. More work per load reduces the number of loads in a row. Only compare systems within a row.
 
 | Rounds per load | Measured loads | Fast IPC vs NoPF | Full IPC vs Fast, mean ± SD | Worst fit vs Fast | Extra packets, mean | Timely coverage, Fast → full |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ Each access reads a new line. The stream keeps a 64-byte step while varying the 
 
 **One round shows why a strict deadline can miss a benefit.** Fast issued 186,259 requests and recorded only one timely use, with 98,516 late events. It still saved 1,129,639 cycles against NoPF. A late prefetch can start a transfer before the demand arrives. That explanation is consistent with these timings and needs a direct merge analysis to quantify.
 
-[All 28 runs](regular_runs.csv) · [Per-fit scores](regular_results.csv) · [Per-load checks](regular_audit.csv) · [Source](../../../workloads/micro/stream_mix.c)
+[All 24 runs](regular_runs.csv) · [Per-fit scores](regular_results.csv) · [Per-load checks](regular_audit.csv) · [Source](../../../workloads/micro/stream_mix.c)
 
 ## What the processor can do
 
@@ -39,7 +39,7 @@ The hardware shares compute, translation and issue resources. A permission can s
 ## Three comparisons
 
 1. **Does Fast actually help?** Compare Fast with no prefetching (NoPF) on each input. A separate regular stream varies the work between consecutive line accesses. Check the mean and the worst of five ML fits against Fast at each rate. A tie with Fast says little when Fast itself barely changes IPC.
-2. **What does each path add?** Run the same instruction window with Fast, Fast + A, Fast + B and the full design. Compare the full design with Fast + B for A's marginal effect and with Fast + A for B's. The conventional D32 prefetcher is a separate performance reference.
+2. **What does each path add?** Run the same instruction window with Fast, Fast + A, Fast + B and the full design. Compare the full design with Fast + B for A's marginal effect and with Fast + A for B's.
 3. **When does B have to choose between producers?** Replay the seven non-graph NoPF captures. Separate several observations of one producer instruction from competing instructions, then check whether the selected relation predicts a later consumer address.
 
 ## How often does B choose a producer that works again?
@@ -60,7 +60,7 @@ These measurements replay recorded values from NoPF, with L2 misses as a proxy f
 
 We keep each measured instruction stream intact. Splitting a pointer chain into isolated addresses would remove the loads that supply the data and change the overlap between requests. The labels Fast, A, B, A+B and Mixed describe whole windows after measurement. The hardware never sees these labels.
 
-The [run plan](methods.md#execution-matrix) combines 199 transfer runs with 56 archived graph runs. The [regular stream](methods.md#regular-stream) adds 28 runs. NoPF provides a separate reference for each window. The graph inputs have been studied before. The non-graph kernels test transfer beyond those programs.
+The [run plan](methods.md#execution-matrix) combines 192 transfer runs with 48 archived graph runs. The [regular stream](methods.md#regular-stream) adds 24 runs. NoPF provides a separate reference for each window. The graph inputs have been studied before. The non-graph kernels test transfer beyond those programs.
 
 The [address evidence](links.md) asks how often a recent value explains a demand miss and how much lead remains at its observed return. The [key analysis](methods.md#producer-key-comparison) asks whether B can choose a relation that repeats. Only the live gem5 comparisons measure the resulting IPC under contention.
 

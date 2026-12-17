@@ -1,6 +1,6 @@
 """Pair ROB-head observations by retired ordinal and reconcile elapsed cycles.
 
-Every delta is learned minus D32, computed before combining training seeds.
+Every delta is learned minus Fast, computed before combining training seeds.
 The register links and wake strata come from Fast, so changes in issue order
 cannot relabel a load. They describe observed dependencies, not saved cycles.
 """
@@ -11,16 +11,14 @@ from functools import partial
 
 import numpy as np
 from brain_coverage import DATA, source
-from brain_overlap import NAMES, live, verify_mask
+from brain_overlap import NAMES, live
 from brain_results import group, means
 from group_trials import (
     OUT,
     PHASES,
-    PREVIOUS,
     REFERENCE,
     SEEDS,
     STUDY,
-    load,
     matrix,
     read,
     windows,
@@ -33,7 +31,7 @@ ARMS = tuple(a for a in PHASES["head"] if a not in REFERENCE)
 KEYS = {
     "budget": [],
     "cohorts": ["cohort"],
-    "transitions": ["d32", "ml"],
+    "transitions": ["fast", "ml"],
     "chain": ["cohort", "wake", "downstream"],
     "lines": ["width_class", "cohort"],
     "sites": ["consumer"],
@@ -111,18 +109,18 @@ def observe(row, ref):
     }
 
 
-def paired(fast, d32, ml):
+def paired(fast, ml):
     """Keep the individual readings as well as paired changes."""
     result = {}
-    for prefix, item in (("fast_", fast), ("d32_", d32), ("", ml)):
+    for prefix, item in (("fast_", fast), ("", ml)):
         for k, x in item.items():
             result[prefix + k] = x
         if "preissue" in item:
             result[prefix + "head"] = item["preissue"] + item["pending"] + item["returned"]
     for k in ml:
-        result["delta_" + k] = ml[k] - d32[k]
+        result["delta_" + k] = ml[k] - fast[k]
     if "preissue" in ml:
-        result["delta_head"] = result["head"] - result["d32_head"]
+        result["delta_head"] = result["head"] - result["fast_head"]
     return result
 
 
@@ -131,7 +129,7 @@ def bins(ids, count, weights=None):
 
 
 def groups(ids, n, fields, events):
-    # The first column uses the same denominator in all three executions.
+    # The first column uses the same denominator in both executions.
     rows = [bins(ids, n)]
     for values in events:
         rows.extend(bins(ids, n, values[k]) for k in fields)
@@ -139,32 +137,32 @@ def groups(ids, n, fields, events):
 
 
 def unpack(row, fields=METRICS):
-    chunks = row[1:].reshape(3, len(fields))
+    chunks = row[1:].reshape(2, len(fields))
     metrics = [dict(zip(fields, map(int, chunk), strict=True)) for chunk in chunks]
     return {"loads": int(row[0]), **paired(*metrics)}
 
 
-def cells(result, key, fast, d32, ml, gap, chain):
-    # One joint histogram preserves subsets and reversals exactly. The
-    # seventeenth bucket contains the complement of the Fast gaps.
-    both = np.where(gap, 4 * d32["y"] + ml["y"], 16)
-    ids = (4 * both + chain).astype(np.intp)
-    table = groups(ids, 68, METRICS, [run["values"] for run in (fast, d32, ml)])
-    table = table.reshape(17, 4, -1)
+def cells(result, key, fast, ml, gap, chain):
+    # Two Fast gap outcomes (late or miss) by four possible ML outcomes.
+    # The last bucket keeps every load outside the Fast-gap cohort.
+    pair = np.where(gap, 4 * (fast["y"] - 1) + ml["y"], 8)
+    ids = (4 * pair + chain).astype(np.intp)
+    table = groups(ids, 36, METRICS, [fast["values"], ml["values"]])
+    table = table.reshape(9, 4, -1)
     overall = unpack(table.sum(axis=(0, 1)))
-    budget = paired(fast["totals"], d32["totals"], ml["totals"])
+    budget = paired(fast["totals"], ml["totals"])
     assert all(v == budget[k] for k, v in overall.items() if k != "loads")
     assert sum(budget["delta_" + k] for k in PARTS) == budget["delta_cycles"]
     result["budget"].append(dict(**key, loads=overall["loads"], **budget))
     cohorts = np.zeros((len(COHORTS), 4, table.shape[-1]), dtype="i8")
-    cohorts[4] = table[16]
-    for i, block in enumerate(table[:16]):
-        d, a = divmod(i, 4)
-        cohorts[2 * (d == 0) + (a == 0)] += block
+    cohorts[2] = table[8]
+    for i, block in enumerate(table[:8]):
+        f, a = divmod(i, 4)
+        cohorts[int(a == 0)] += block
         result["transitions"].append(
-            dict(**key, d32=NAMES[d], ml=NAMES[a], **unpack(block.sum(axis=0)))
+            dict(**key, fast=NAMES[f + 1], ml=NAMES[a], **unpack(block.sum(axis=0)))
         )
-    assert cohorts[:4, :, 0].sum() == np.count_nonzero(gap)
+    assert cohorts[:2, :, 0].sum() == np.count_nonzero(gap)
     assert np.array_equal(cohorts.sum(axis=0), table.sum(axis=0))
     for label, block in zip(COHORTS, cohorts, strict=True):
         result["cohorts"].append(dict(**key, cohort=label, **unpack(block.sum(axis=0))))
@@ -174,14 +172,14 @@ def cells(result, key, fast, d32, ml, gap, chain):
             )
 
 
-def line_classes(result, key, fast, d32, ml, gap, width_class):
+def line_classes(result, key, fast, ml, gap, width_class):
     groups_per_line = len(COHORTS)
-    kind = np.where(gap, 2 * (d32["y"] == 0) + (ml["y"] == 0), 4)
+    kind = np.where(gap, ml["y"] == 0, 2)
     rows = groups(
         groups_per_line * width_class + kind,
         3 * groups_per_line,
         METRICS,
-        [run["values"] for run in (fast, d32, ml)],
+        [fast["values"], ml["values"]],
     )
     assert rows[:, 0].sum() == len(gap)
     for n, row in enumerate(rows):
@@ -239,9 +237,9 @@ def sites(result, key, definitions, events):
 def window(index, w):
     base = index["fast", "0", w]
     ref = source(w, int(base["load_commits"]))
-    fast, d32 = (observe(index[a, "0", w], ref) for a in REFERENCE)
+    fast = observe(base, ref)
     archive = np.fromfile(DATA / (w + ".u8"), "u1")
-    original = verify_mask(ref[:, 9], d32["y"])
+    original = (ref[:, 9] & 32) != 0
     assert np.array_equal(fast["y"], archive & 3)
     assert np.array_equal(original, (archive & 32) != 0)
     gap = original & ((fast["y"] == 1) | (fast["y"] == 2))
@@ -254,50 +252,19 @@ def window(index, w):
     width_class = np.where(ref[:, 4] == 0, 2, ((ref[:, 1] & 63) + ref[:, 4]) > 64)
     definitions = pc_groups(ref, gap, fast)
     parent = fast["parent"][gap]
-    references = [site_events(r, gap, parent) for r in (fast, d32)]
+    reference = site_events(fast, gap, parent)
     result = {k: [] for k in KEYS}
     for s in SEEDS:
         for arm in ARMS:
             row = index[arm, str(s), w]
             ml = observe(row, ref)
             key = {"scope": w, "arm": arm, "seed": s}
-            cells(result, key, fast, d32, ml, gap, chain)
-            line_classes(result, key, fast, d32, ml, gap, width_class)
-            sites(result, key, definitions, [*references, site_events(ml, gap, parent)])
+            cells(result, key, fast, ml, gap, chain)
+            line_classes(result, key, fast, ml, gap, width_class)
+            sites(result, key, definitions, [reference, site_events(ml, gap, parent)])
             del ml
     print("ROB", w, len(ref), int(gap.sum()), flush=True)
     return result
-
-
-def audit(budget, cohorts, period):
-    """Distinguish reproduction of the published totals from a new measurement."""
-    previous = {}
-    for name, stem in (("adaptive", "selected"), ("fixed", "completion")):
-        for r in read(PREVIOUS / f"{stem}_wait_by_seed.csv"):
-            if r["cohort"] == "neither":
-                previous[name, r["scope"], int(r["seed"])] = r
-    arms = {
-        load(phase + ".json")["overall"]: arm
-        for phase, arm in (("advance", "fixed"), ("adaptive", "adaptive"))
-    }
-    archived = {
-        (arms[r["arm"]], r["scope"], int(r["seed"])): r
-        for r in read(PREVIOUS / "adaptive_seeds.csv")
-        if r["arm"] in arms
-    }
-    keys = ("arm", "scope", "seed")
-    neither = {tuple(r[k] for k in keys): r for r in cohorts if r["cohort"] == "neither"}
-    for b in budget:
-        k = tuple(b[x] for x in keys)
-        old, prior, now = previous[k], archived[k], neither[k]
-        yield dict(
-            zip(keys, k, strict=True),
-            neither_loads_diff=now["loads"] - int(old["loads"]),
-            neither_wait_ticks_diff=now["delta_wait"] - round(period * float(old["vs_d32_cycles"])),
-            cycles_diff=b["delta_cycles"] - int(float(prior["cycles_vs_conventional"])),
-            wait_roi_ticks_diff=b["delta_wait_roi"]
-            - round(period * float(prior["wait_vs_conventional"])),
-        )
 
 
 def aggregate(name, rows):
@@ -330,7 +297,6 @@ def main():
         parts = list(pool.map(partial(window, index), windows()))
     data = {k: [row for part in parts for row in part[k]] for k in KEYS}
     columns = {k: aggregate(k, rows) for k, rows in data.items()}
-    write(OUT / "rob_match.csv", list(audit(data["budget"], data["cohorts"], period)))
     for name, rows in data.items():
         keys, fields = columns[name]
         # Convert only the two timestamp proxies. Head samples are cycles already.

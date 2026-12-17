@@ -314,13 +314,12 @@ def quality(book):
         "ACCURACY    /    COVERAGE    /    TIMING",
         "Which predictions helped, and were they early enough?",
         "The first two panels follow supplemental requests. The third follows Fast’s late or missed loads in the fixed private-cache cohort.",
-        "A useful LLC request can still leave a private miss. Each score pools eight windows per seed, then averages the five seeds. D32 has one deterministic run per window.",
+        "A useful LLC request can still leave a private miss. Each score pools eight windows per seed, then averages the five seeds.",
     )
     source = {
         r["arm"]: r for r in rows("quality") if r["unit"] == "supplement" and r["scope"] == "all"
     }
     names = {
-        "conventional": "D32",
         "joint": "Previous A + B",
         "b_only": "Previous B only",
         "toggle_a": "New B without A",
@@ -349,7 +348,7 @@ def quality(book):
         for i, a in enumerate(names):
             v = float(source[a][key])
             sd = float(source[a][key + "_sd"])
-            c = COLORS.get(a, INK if a == "conventional" else DIM)
+            c = COLORS.get(a, DIM)
             ax.barh(i, v, height=0.5, color=c)
             ax.errorbar(v, i, xerr=sd, fmt="none", color=INK, capsize=2, lw=1.2)
             ax.text(v + sd + 2, i, f"{v:.1f}", va="center", color=c, size=10.4, weight="bold")
@@ -515,9 +514,7 @@ def comparison(book):
     )
     lines = [
         ("IPC vs. Stride + SPP", "ipc_vs_fast", "{:+.2f}%"),
-        ("IPC vs. conventional D32", "ipc_vs_conventional", "{:+.2f}%"),
         ("DRAM vs. Stride + SPP", "dram_vs_fast", "{:+.2f}%"),
-        ("DRAM vs. conventional D32", "dram_vs_conventional", "{:+.2f}%"),
         ("Requests at L2  /  LLC", ("issued_btu_l2", "issued_btu_l3"), "{:,.0f}"),
         ("Private timely gained  /  lost", ("gained", "lost"), "{:,.0f}"),
         ("Net private timely change", "net", "{:+,.0f}"),
@@ -532,12 +529,12 @@ def comparison(book):
             0.487 + 0.185 * j, 0.71, NAME[a], size=14, color=COLORS[a], weight="bold", ha="center"
         )
     for i, (desc, k, fmt) in enumerate(lines):
-        y = 0.658 - i * 0.044
-        if i in (0, 4, 8):
+        y = 0.658 - i * 0.053
+        if i in (0, 2, 6):
             f.add_artist(
                 plt.Line2D([0.052, 0.942], [y + 0.032] * 2, transform=f.transFigure, color=GRID)
             )
-        f.text(0.054, y, desc, size=11.8, weight="bold" if i in (0, 4, 8) else "normal")
+        f.text(0.054, y, desc, size=11.8, weight="bold" if i in (0, 2, 6) else "normal")
         for j, a in enumerate(ARMS):
             r = all_data[a]
             value = (
@@ -552,7 +549,7 @@ def comparison(book):
                 size=11.8,
                 ha="center",
                 color=COLORS[a],
-                weight="bold" if i in (0, 1, 2, 3, 6) else "normal",
+                weight="bold" if i in (0, 1, 4) else "normal",
             )
     save(f, "comparison", book)
 
@@ -560,48 +557,42 @@ def comparison(book):
 def exposure(book):
     f = sheet(
         "MATCHED LOADS    /    L2",
-        "What do the neural and conventional predictors reach?",
-        "Start with loads that Fast missed or reached late. Each load belongs to one row according to whether it was timely with the two supplements.",
-        "Weighted by the original Fast wait from ROB head to data return. These fixed reference cycles describe exposure. They cannot establish cycles saved.",
+        "Which change reached the loads that waited longest?",
+        "Start with Fast gaps that still lacked a timely use with one B output and A off. Each row identifies which changes made them timely.",
+        "Wait runs from ROB head to data return in Fast. These cycles measure prior exposure. Actual cycles saved depend on the execution schedule.",
     )
-    groups = ["new_only_vs_d32", "d32_only_vs_new", "both_vs_d32", "neither_vs_d32"]
-    names = ["Only A + list", "Only D32", "Both", "Neither"]
+    groups = ["a_only", "extra_b_only", "either", "joint_only", "no_timely"]
+    names = ["A alone", "Wider B alone", "Either alone", "Only together", "No change helped"]
     r = next(x for x in rows("overlap") if x["window"] == "all")
     for j, (key, title, unit) in enumerate(
         [
-            ("", "Share of Fast gaps", "Loads (%)"),
-            ("_cycles", "Share of baseline wait", "Fast wait (%)"),
-            ("per", "Mean wait per load", "Fast cycles"),
+            ("", "Share of loads", "Remaining loads (%)"),
+            ("_cycles", "Share of wait", "Fast wait (%)"),
+            ("per", "Wait per load", "Mean Fast cycles"),
         ]
     ):
         ax = panel(
-            f, 0.17 + 0.272 * j, 0.302, 0.208, 0.36, title, names if j == 0 else [""] * len(names)
+            f, 0.19 + 0.265 * j, 0.29, 0.208, 0.395, title, names if j == 0 else [""] * len(names)
         )
         ax.set_xlabel(unit, labelpad=8)
-        for i, k in enumerate(groups):
-            val = (
-                float(r[k + "_cycles"]) / float(r[k])
-                if key == "per"
-                else 100 * float(r[k + key]) / float(r["fast_gap" + key])
-            )
-            c = [COBALT, TEAL, PURPLE, DIM][i]
+        values = [
+            float(r[k + "_cycles"]) / float(r[k])
+            if key == "per"
+            else 100 * float(r[k + key]) / float(r["baseline_gap" + key])
+            for k in groups
+        ]
+        for i, val in enumerate(values):
+            c = [COBALT, TEAL, PURPLE, AMBER, DIM][i]
             ax.barh(i, val, height=0.45, color=c)
             ax.text(
-                val + (2 if key == "per" else 1),
-                i,
-                f"{val:.1f}",
-                va="center",
-                size=11,
-                weight="bold",
-                color=c,
+                val + 0.025 * max(values), i, f"{val:.1f}", va="center", size=11,
+                weight="bold", color=c,
             )
-        ax.set_xlim(0, 110 if key == "per" else 52)
-    f.text(0.17, 0.19, "Fast gaps", color=DIM, weight="bold", size=12)
-    f.text(0.27, 0.19, f"{float(r['fast_gap']):,.0f}", color=INK, size=13)
-    f.text(0.44, 0.19, "Neural only", color=COBALT, weight="bold", size=12)
-    f.text(0.56, 0.19, f"{float(r[groups[0]]):,.0f}", color=INK, size=13)
-    f.text(0.713, 0.19, "D32 only", color=TEAL, weight="bold", size=12)
-    f.text(0.818, 0.19, f"{float(r[groups[1]]):,.0f}", color=INK, size=13)
+        ax.set_xlim(0, max(values) * 1.35)
+    f.text(0.19, 0.16, "Fast gaps", color=DIM, weight="bold", size=12)
+    f.text(0.29, 0.16, f"{float(r['fast_gap']):,.0f}", color=INK, size=13)
+    f.text(0.5, 0.16, "Remaining with one B output", color=DIM, weight="bold", size=12)
+    f.text(0.8, 0.16, f"{float(r['baseline_gap']):,.0f}", color=INK, size=13)
     save(f, "exposure", book)
 
 

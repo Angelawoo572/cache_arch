@@ -1,4 +1,4 @@
-"""Compare Fast, D32 and the frozen network on four regular streams."""
+"""Compare Fast and the frozen network on four regular streams."""
 
 import argparse
 import os
@@ -66,7 +66,7 @@ def main():
             r.update(c)
         base = {r["arm"]: r for r in batch if r["arm"] in CONTROLS}
         for r in batch:
-            m = observation(r, base["fast"], base["conventional"])
+            m = observation(r, base["fast"])
             results.append(dict(rounds=rounds, arm=r["arm"], seed=r["seed"], **m))
     assert len({r["manifest"] for r in audits}) == len(keys)
     online_runs.write(OUT / "regular_audit.csv", audits)

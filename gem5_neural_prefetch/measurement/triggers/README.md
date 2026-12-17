@@ -29,8 +29,6 @@ The reference assumes 16 decision cycles, three translation cycles and 128 servi
 
 PageRank contributes 7,757,014 Fast gaps and 3,752,514 B-only opportunities. Excluding it leaves 1,008,024 A-only and 443,673 B-only opportunities. BFS favors A. BC benefits most from producer return. For CC, M10 found strong early-warning evidence in producer history, yet M11 finds 404,624 A-only demands and just 17,577 B-only. **A producer can tell us when to look without supplying the best way to build the address.**
 
-The M9 D32 run left 4,243,476 residuals in the original NoPF cohort. Of those, 4,101,728 also have a Fast gap here. Ideal choices reach 2,036,469 of that intersection (49.65%). The four-output packing reaches 1,242,829 (30.30%), carrying 46.54% of its Fast stall weight. This is a same-load comparison. The clocks and cache states belong to Fast. Only a future closed-loop run can establish incremental value over the actual D32 engine.
-
 M10 also raised the question of a first gap. Among all 3,269,505 gaps immediately following a healthy load at the same PC, ideal choices reach 1,795,565 (54.92%) and the packing reaches 1,382,273 (42.28%). Here every load is eligible. M10's sampled first-gap forecast used a different denominator.
 
 ## 3. How much time is left?

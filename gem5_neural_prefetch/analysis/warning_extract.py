@@ -249,7 +249,6 @@ def native_rows(raw, timing, load, base, fast, table):
         "gap_stall": float(labels["stall"][one].sum()),
         "fast_gaps": int(is_resid.sum()),
         "fast_stall": float(fast.stall[is_resid].sum()),
-        "still_gap": int((one & again).sum()),
     }
     assert one.sum() == brk.sum()
     unchanged, same_last, comparable = program_order(

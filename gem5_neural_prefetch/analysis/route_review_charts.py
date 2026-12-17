@@ -160,22 +160,22 @@ def scorecard():
     selected = load("adaptive.json")["overall"]
     assert all(row["arm"] == selected for row in rows)
     windows = [r for r in rows if r["window"] != "all"]
-    wins = [sum(float(r["pct_vs_" + ref]) > 0 for r in windows) for ref in ("fast", "d32")]
+    wins = sum(float(r["pct_vs_fast"]) > 0 for r in windows)
     n = len(windows)
     fig = sheet(
         "19   /   FROZEN POLICY",
-        f"The early winner beats Fast on {wins[0]}/{n} windows and D32 on {wins[1]}/{n}",
-        f"One configuration per seed across all windows   /   {selected}   /   Accuracy, timeliness and Fast gap recovery show changes vs D32.",
+        f"The selected policy beats Fast on {wins}/{n} windows",
+        f"One configuration per seed across all windows   /   {selected}   /   Quality columns report absolute percentages.",
         "The final row uses geometric ratios for IPC and traffic, pooled counts for quality and five suite means for seed wins. Lower traffic is better.",
     )
     columns = [
         ("IPC vs Fast", "%", "pct_vs_fast"),
-        ("IPC vs D32", "%", "pct_vs_d32"),
-        ("Seed wins", "vs D32 (of 5)", "seed_wins_vs_d32"),
-        ("Accuracy", "points", "accuracy"),
-        ("Timeliness", "points", "timeliness"),
-        ("Gaps saved", "points", "gap_coverage"),
-        ("DRAM", "% vs D32", "dram_pct_vs_d32"),
+        ("Coverage", "% of misses", "coverage"),
+        ("Seed wins", "vs Fast (of 5)", "seed_wins_vs_fast"),
+        ("Accuracy", "%", "accuracy"),
+        ("Timeliness", "%", "timeliness"),
+        ("Gaps saved", "%", "gap_coverage"),
+        ("DRAM", "% vs Fast", "dram_pct_vs_fast"),
     ]
     ax = fig.add_axes([0.043, 0.153, 0.914, 0.61])
     ax.set(xlim=(-1.47, len(columns)), ylim=(len(rows), -1.46))
@@ -195,16 +195,16 @@ def scorecard():
     for j, (heading, unit, key) in enumerate(columns):
         ax.text(j + 0.5, -1, heading, ha="center", weight="bold", size=11.6)
         ax.text(j + 0.5, -0.44, unit, ha="center", size=10.5, color=DIM)
-        values = [float(row[key]) - float(row.get("d32_" + key, 0)) for row in rows]
+        values = [float(row[key]) for row in rows]
         cap = max(0.01, *map(abs, values))
         for i, (row, v) in enumerate(zip(rows, values, strict=True)):
             is_all = row["window"] == "all"
-            if key == "seed_wins_vs_d32":
+            if key == "seed_wins_vs_fast":
                 text = str(int(v))
                 color = GRID
                 opacity = 0.45
             else:
-                text = f"{v:+.2f}"
+                text = f"{v:+.2f}" if "_vs_" in key else f"{v:.2f}"
                 better = (v < 0) if key.startswith("dram") else (v > 0)
                 color = TEAL if better else AMBER
                 opacity = 0.045 + 0.255 * abs(v) / cap
@@ -218,7 +218,7 @@ def scorecard():
                 va="center",
                 ha="center",
                 size=12.2,
-                weight="bold" if is_all or j == 1 else "normal",
+                weight="bold" if is_all or j == 0 else "normal",
             )
     return fig
 
@@ -231,9 +231,9 @@ def capacity():
     sizes = sorted({int(r["packets"]) for r in early})
     fig = sheet(
         "20   /   OUTPUT QUEUE",
-        "Does matching the conventional output queue close the gap?",
+        "Can a deeper output queue increase IPC?",
         "Only the number of waiting packets changes. All policies retain the same issue budget. Each line compares the same model and seed.",
-        "The late test uses D32’s queue size regardless of the early ranking. A full queue discards a proposal after translation and duplicate checks.",
+        "The later test uses the largest queue regardless of the early ranking. A full queue discards a proposal after translation and duplicate checks.",
     )
     parents = [load(stage + ".json")["overall"] for stage in ("advance", "adaptive")]
     leading = ("Fixed lead", "Wait MLP")
@@ -245,7 +245,7 @@ def capacity():
         fig.text(x, 0.713, t, size=14, weight="bold")
     fig.text(0.043, 0.662, "Geometric IPC change vs the original queue", size=11.7, color=DIM)
     fig.text(
-        0.502, 0.662, "IPC vs D32 after increasing the neural output capacity", size=11.7, color=DIM
+        0.502, 0.662, "IPC vs Fast after increasing the neural output capacity", size=11.7, color=DIM
     )
     left = fig.add_axes([0.103, 0.258, 0.298, 0.335])
     left.grid(axis="y", color=GRID)
@@ -261,7 +261,7 @@ def capacity():
     ax = fig.add_axes([0.502, 0.15, 0.455, 0.43])
     ax.set(xlim=(0, 1), ylim=(len(ws), 0))
     ax.axis("off")
-    ax.text(0, -0.36, "D32 reference", color=DIM, weight="bold", size=10.8)
+    ax.text(0, -0.36, "Fast reference", color=DIM, weight="bold", size=10.8)
     cell = 0.183
     for i, w in enumerate(ws):
         ax.text(
@@ -287,7 +287,7 @@ def capacity():
             )
             for i, w in enumerate(ws):
                 r = current[f"{p}_q{n}", w] if k else prior[p, w]
-                v = float(r["ipc_vs_conventional"])
+                v = float(r["ipc_vs_fast"])
                 color = TEAL if v > 0 else AMBER
                 ax.add_patch(
                     plt.Rectangle(
@@ -319,22 +319,22 @@ def retirement():
     }
     fig = sheet(
         "21   /   PAIRED LOADS",
-        "ML reaches fewer unique gaps, but those loads waited longer",
-        "Compare each completion policy separately with D32 on the same Fast gaps. The identities of the loads in each group can change.",
+        "How does retirement wait change when ML covers a Fast gap?",
+        "Compare each completion policy on the same Fast gaps. The identities of the loads in each group can change.",
         "Negative values mean less waiting with ML. The wait proxy includes time before issue. Differences cannot be attributed to individual packets.",
     )
-    keys = ("arm_only", "d32_only", "both", "neither")
-    groups = ["Only ML timely", "Only D32 timely", "Both timely", "Neither timely"]
+    keys = ("recovered", "unresolved")
+    groups = ["ML timely", "Still untimely"]
     for x, title, field, unit, div in (
         (0.158, "Fast gaps", "loads", "Million loads", 1e6),
         (0.426, "Original wait", "fast_per_load", "Cycles per load in Fast", 1),
-        (0.694, "Wait change", "vs_d32_cycles", "ML − D32, million cycles", 1e6),
+        (0.694, "Wait change", "vs_fast_cycles", "ML − Fast, million cycles", 1e6),
     ):
         ax = pane(fig, x, 0.226, title, unit, groups if field == "loads" else [""] * len(keys))
         ax.set_ylim(len(keys) - 0.45, -0.55)
         both = [[float(data[p, k][field]) / div for k in keys] for p in policies]
         lo = min(0, min(min(vals) for vals in both))
-        hi = max(max(vals) for vals in both)
+        hi = max(0, max(max(vals) for vals in both))
         pad = (hi - lo) * 0.025
         ax.set_xlim(lo - 9 * pad if lo else 0, hi + 9 * pad)
         ax.axvline(0, color=DIM, lw=0.8)

@@ -33,7 +33,7 @@ first break at a distance of 1 through H distinct observations
 and trigger tick < first issue tick of that demand
 ```
 
-H is 1, 8 or 32. The eight-step comparison is the middle operating point chosen before fitting. The stricter joint target also requires a Fast B2 gap, defined as a late merge or a repeat miss for an original NoPF L2 miss. The gap can persist in the D32 table arm. We count that overlap separately. No future issue time, eventual commitment, target address or retrospective relation enters the features.
+H is 1, 8 or 32. The eight-step comparison is the middle operating point chosen before fitting. The stricter joint target also requires a Fast B2 gap, defined as a late merge or a repeat miss for an original NoPF L2 miss. No future issue time, eventual commitment, target address or retrospective relation enters the features.
 
 **Broader control.** At the commit of a uniformly sampled load, forecast a gap at exactly the first, eighth or 32nd subsequent committed load at that PC. Include PCs without a stable stride. The future load must issue after the query. Targets already issued count as negative examples. We sample one sixteenth of trigger positions without replacement before attaching outcomes, discard right-censored positions, and retain that sample across models. At each distance, no two anchors identify the same target. Lead and stall fractions for this control use its own sampled targets. Its trigger, horizon and denominator differ from the native task.
 

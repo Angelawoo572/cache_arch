@@ -86,18 +86,18 @@ struct Stats {
     U pfMoves=0,actual=0,atFirst=0,delaySum=0,elapsed=0;
     U queue=0,ii=0,macDrops=0,macWait=0,macWork=0;
     U total=0,base=0,hit=0,gain=0,loss=0;
-    int64_t onset=0,d32=0;
+    int64_t onset=0;
     int64_t ticks=0;
     U pfGain=0,pfLoss=0,cHits=0;
     static std::string fields(){
-        return "candidates,proposals,issued,withdrawn,shifted,late,pf_sent,skipped,pf_moves,reserved,earliest,added_cycles,elapsed,queue_drops,ii_drops,compute_drops,compute_wait,work_cycles,gaps,baseline,hit,gained,lost,net,onset_net,d32_net,net_ticks,pf_gain,pf_loss,c_matches";
+        return "candidates,proposals,issued,withdrawn,shifted,late,pf_sent,skipped,pf_moves,reserved,earliest,added_cycles,elapsed,queue_drops,ii_drops,compute_drops,compute_wait,work_cycles,gaps,baseline,hit,gained,lost,net,onset_net,net_ticks,pf_gain,pf_loss,c_matches";
     }
     void print(std::ostream &s) const {
         s<<candidates<<','<<proposed<<','<<issued<<','<<withdrawn<<','<<shifted<<','<<late<<','
          <<pfSent<<','<<skipped<<','<<pfMoves<<','<<actual<<','<<atFirst<<','<<delaySum<<','<<elapsed
          <<','<<queue<<','<<ii<<','<<macDrops<<','<<macWait<<','<<macWork<<','<<total<<','<<base
          <<','<<hit<<','<<gain<<','<<loss<<','<<int64_t(gain)-int64_t(loss)<<','<<int64_t(onset)
-         <<','<<int64_t(d32)<<','<<ticks<<','<<pfGain<<','<<pfLoss<<','<<cHits<<'\n';
+         <<','<<ticks<<','<<pfGain<<','<<pfLoss<<','<<cHits<<'\n';
     }
 };
 struct Ledger {
@@ -157,7 +157,7 @@ struct Ledger {
             a.gain+=now&&!prev; a.loss+=prev&&!now;
             a.pfGain+=has&&!was; a.pfLoss+=was&&!has;
             int sign=int(now)-int(prev);
-            a.ticks+=sign*int64_t(g.ticks);a.onset+=sign*g.onset;a.d32+=sign*g.d32;
+            a.ticks+=sign*int64_t(g.ticks);a.onset+=sign*g.onset;
         }
         a.total=r.start?0:r.gaps.size();
         if(r.start) while(!live.empty()&&!base[live.back()]) live.pop_back();

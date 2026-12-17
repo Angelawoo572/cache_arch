@@ -16,7 +16,7 @@ OUT = M / "brain/fanout"
 SEED = json.loads((M / "neural/design.json").read_text())["seed"]
 FIELDS = {
     "site": "rank distance consumers recent in_history offered ambiguous denied rejected outranked selected cached full admitted blocked duplicate writes stable_writes crossings producers stable_reads alternate eligible second added removed dual",
-    "lead": "rank table lead plans in_time roots lines gaps timely exact original d32 projected unbounded",
+    "lead": "rank table lead plans in_time roots lines gaps timely exact original projected unbounded",
     "audit": "loads mac queries dropped full rejected cached unscaled scaled bitmap",
     "rival": "producer prior incoming decrements replaced eligible_instead",
 }
@@ -115,7 +115,7 @@ def run(meta, binary, seed):
             assert row["pending"] >= 0
             assert row["eligible"] + row["added"] - row["removed"] == row["second"]
         if kind == "lead":
-            assert row["d32"] <= row["original"] <= row["timely"] <= row["unbounded"]
+            assert row["original"] <= row["timely"] <= row["unbounded"]
             assert row["roots"] <= row["projected"] <= row["plans"]
         if kind == "rival":
             row["producer"] = hex(row["producer"])

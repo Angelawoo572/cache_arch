@@ -38,7 +38,7 @@ def heat(rows):
         "01   /   IPC",
         "How much does each path add to Stride and SPP?",
         "IPC change in percent    /    Every column includes Stride + SPP    /    Teal is faster, orange is slower    /    Color saturates at ±40%",
-        "Each run restores the same workload checkpoint, warms for 250k instructions and measures 1M. The last row averages per-seed geometric means. Controls run once.",
+        "Each run restores the same workload checkpoint, warms for 250k instructions and measures 1M. The last row averages per-seed geometric means. Fast runs once per window.",
     )
     a = f.add_axes([0.166, 0.155, 0.79, 0.535])
     a.axis("off")
@@ -49,8 +49,6 @@ def heat(rows):
         ("conv", "CNN + B"),
         ("counts", "Counts + B"),
         ("tcn", "TCN + B"),
-        ("step", "One link"),
-        ("conventional", "Full D32"),
     ]
     groups = sorted({w for w, k in rows if w.startswith("gap_")}) + ["all"]
     a.set_ylim(len(groups) + 0.05, -0.62)

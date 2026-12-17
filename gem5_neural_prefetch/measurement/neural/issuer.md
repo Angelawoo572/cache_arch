@@ -43,7 +43,7 @@ Each row counts complete dynamic demands. Both missing parts of a split load mus
 | `free`, `hit`, `gaps` | Reach before capacity limits, reach after scheduling, all Fast gaps |
 | `gained`, `lost`, `common` | Dynamic loads reached only with the gate, only without filtering, or with both |
 | `vs_tree_*` | Same paired accounting against the learned tree under the corresponding policy. Blank where unavailable |
-| `hit_onset`, `hit_d32` | Reached first gaps after healthy loads, reached members of the earlier D32 intersection |
+| `hit_onset` | Reached first gaps after healthy loads |
 | `fragments_C`, `fragments_P`, `fragments_F` | Newly assigned fragments by trigger. These can differ from whole loads |
 
 Use accepted divided by eligible for launch rate, hit divided by gaps for coverage and hit ticks divided by stall ticks for stall share. Compare the two choices on the same admissions. The trace fixes the future Fast schedule and demand stream. It cannot establish IPC, actual memory traffic or displaced conventional hits.

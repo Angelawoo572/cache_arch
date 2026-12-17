@@ -15,12 +15,11 @@ OUT = ROOT / "admission"
 ARM = "root_broad"
 NAMES = {
     "fast": "Fast (Stride + SPP)",
-    "conventional": "Conventional D32",
     "fixed": "Original B cutoff",
 }
 METRICS = {
-    "ipc_vs_d32": "ipc_pct",
-    "dram_vs_d32": "dram_pct",
+    "ipc_vs_fast": "ipc_pct",
+    "dram_vs_fast": "dram_pct",
     "acc": "accuracy_pp",
     "coverage": "coverage_pp",
     "timeliness": "timeliness_pp",
@@ -36,11 +35,11 @@ def load(path):
 
 
 def compare(a, b):
-    # Cancel the common D32 denominator before averaging over training fits.
+    # Cancel the common Fast denominator before averaging over training fits.
     delta = {}
     for k, field in METRICS.items():
         x, y = float(a[k]), float(b[k])
-        delta[field] = 100 * (x - y) / (100 + y) if k.endswith("_vs_d32") else x - y
+        delta[field] = 100 * (x - y) / (100 + y) if k.endswith("_vs_fast") else x - y
     return delta
 
 
@@ -206,7 +205,7 @@ def label(w):
 
 def draw(pairs):
     ink, muted, teal, rust = "#112f49", "#466479", "#00776f", "#b84b21"
-    fig, axs = plt.subplots(1, 3, figsize=(13.4, 6.2), sharey=True)
+    fig, axs = plt.subplots(1, len(NAMES), figsize=(12.0, 6.2), sharey=True)
     fig.subplots_adjust(left=0.158, right=0.963, top=0.718, bottom=0.169, wspace=0.265)
     fig.text(
         0.035,
@@ -219,13 +218,13 @@ def draw(pairs):
     fig.text(
         0.035,
         0.849,
-        "Fast + Indicator + A + B     /     Same eight gem5 windows, three separate reference systems",
+        "Fast + Indicator + A + B     /     Eight gem5 windows, two reference systems",
         fontsize=13,
         color=muted,
     )
     ws = sorted(
         {w for w, k in pairs if w != "all"},
-        key=lambda w: pairs[w, "conventional"]["ipc_pct"],
+        key=lambda w: pairs[w, "fast"]["ipc_pct"],
         reverse=True,
     ) + ["all"]
     for ax, (ref, title) in zip(axs, NAMES.items(), strict=True):

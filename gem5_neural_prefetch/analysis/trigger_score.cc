@@ -105,10 +105,9 @@ struct Calendar {
 };
 
 struct Totals {
-    U count=0,stall=0,persist=0,persistStall=0,late=0,first=0,firstStall=0,original=0;
+    U count=0,stall=0,late=0,first=0,firstStall=0,original=0;
     void add(const Load &x,bool onset) {
         ++count;stall+=x.stall;
-        if(x.flags&16) {++persist;persistStall+=x.stall;}
         late+=!!(x.flags&2);original+=!!(x.flags&32);
         if(onset) {++first;firstStall+=x.stall;}
     }
@@ -137,7 +136,7 @@ int main(int argc,char **argv) {
         lastGap[x.pc]=x.gap();
     }
     std::ofstream out(dir+"masks.csv"), resource(dir+"budgets.csv");
-    out<<"profile,mask,other_mask,split,count,stall_ticks,d32,d32_ticks,late,onset,onset_ticks,original\n";
+    out<<"profile,mask,other_mask,split,count,stall_ticks,late,onset,onset_ticks,original\n";
     resource<<"profile,launches,deliveries,peak_pending,missed_slot_deadlines\n";
     std::ifstream in(argv[4]);
     Profile z;
@@ -188,8 +187,8 @@ int main(int argc,char **argv) {
         for(I k=0;k<sums.size();++k) {
             auto &m=sums[k];
             if(!m.count) continue;
-            out<<z.name<<','<<k%64<<','<<(k/64)%64<<','<<k/4096<<','<<m.count<<','<<m.stall<<','<<m.persist<<','
-               <<m.persistStall<<','<<m.late<<','<<m.first<<','<<m.firstStall<<','<<m.original<<'\n';
+            out<<z.name<<','<<k%64<<','<<(k/64)%64<<','<<k/4096<<','<<m.count<<','<<m.stall<<','
+               <<m.late<<','<<m.first<<','<<m.firstStall<<','<<m.original<<'\n';
         }
         if (z.schedule) {
             std::ofstream selected(dir+z.name+".selected",std::ios::binary);

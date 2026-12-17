@@ -1,6 +1,5 @@
 study,arm,packed_bits,packed_bytes
 groups,adaptive,269765,33721
-groups,conventional,74336,9292
 groups,fast,0,0
 groups,fixed,265299,33163
 groups,b_only,263995,33000

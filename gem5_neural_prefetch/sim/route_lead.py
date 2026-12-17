@@ -9,7 +9,6 @@ from statistics import geometric_mean
 from route_trials import (
     BASE,
     CONFIG,
-    CONTROLS,
     OUT,
     ROOT,
     SEEDS,
@@ -67,21 +66,13 @@ def choices(phase):
 
 
 def early_reference():
-    path = STUDY / "measurement/traversal/results/windows.csv"
+    # Match the budgeted Stride + SPP reference used for the live coverage cohort.
+    from brain_coverage import references
+
     wanted = {w.split("__")[0] + "__o0" for w in windows()}
-    refs = {}
-    for r in read(path):
-        w = r["workload"] + "__o0"
-        if (
-            r["arm"] == CONTROLS["conventional"]
-            and int(r["offset"]) == 0
-            and int(r["instructions"]) == BASE["measure"]
-            and w in wanted
-        ):
-            assert w not in refs
-            refs[w] = float(r["ipc"])
-    assert set(refs) == wanted
-    return refs
+    refs = references()
+    assert all(int(refs[w]["instructions"]) == BASE["measure"] for w in wanted)
+    return {w: float(refs[w]["ipc"]) for w in wanted}
 
 
 def configure(seed, w, arm, p, template):
@@ -150,6 +141,11 @@ def ordered(rows, refs, phase, arms):
 def choose(rows, refs, phase):
     arms = choices(phase)
     ranking, geometric = ordered(rows, refs, phase, arms)
+    # Recomputing comparisons must leave the actual later runs reproducible.
+    manifest = phase.removesuffix("_early") + ".json"
+    if (OUT / manifest).exists():
+        assert all(arms[k] == v for k, v in load(manifest)["arms"].items())
+        return
     scaled, spacing = baseline()
     if phase == "advance_early":
         # Always pair the original distance with and without the new timing.
@@ -244,8 +240,8 @@ def run_matrix(args, phase, arms, todo, refs):
             row = f.result()
             row.update(seed=futures.pop(f), placement="L2", **arms[row["arm"]])
             if refs is not None:
-                row["d32_ipc"] = refs[row["window"]]
-                row["ipc_ratio"] = row["ipc"] / row["d32_ipc"]
+                row["fast_ipc"] = refs[row["window"]]
+                row["ipc_ratio"] = row["ipc"] / row["fast_ipc"]
             rows.append(row)
             print(
                 len(rows),

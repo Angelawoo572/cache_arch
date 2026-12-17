@@ -53,7 +53,6 @@ def count(data, h, selected, period):
         "distinct": len(first_hit),
         "useful": len(gap),
         "joint_rows": int((selected & early & data["gap"]).sum()),
-        "table_gap": int(data["table_gap"][gap].sum()),
         "stall": float(stall.sum()),
         "service_room": int((lead >= 16 + data["service"][gap]).sum()),
     }

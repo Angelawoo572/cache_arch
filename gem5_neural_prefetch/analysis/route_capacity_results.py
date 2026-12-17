@@ -38,14 +38,14 @@ def early_summary():
     records = []
     for (arm,), rows in group(runs.values(), "arm").items():
         ref = [old[r["parent"], r["seed"], r["window"]] for r in rows]
-        ratios = [float(r["ipc"]) / float(r["d32_ipc"]) for r in rows]
+        ratios = [float(r["ipc"]) / float(r["fast_ipc"]) for r in rows]
         records.append(
             {
                 "arm": arm,
                 "parent": rows[0]["parent"],
                 "packets": rows[0]["packets"],
                 "wins": sum(x > 1 for x in ratios),
-                "ipc_vs_d32": 100 * (geometric_mean(ratios) - 1),
+                "ipc_vs_fast": 100 * (geometric_mean(ratios) - 1),
                 "ipc_vs_original": change(rows, ref, "ipc"),
                 "dram_vs_original": change(rows, ref, "dram_bytes_per_ki"),
                 "issue_full": sum(int(r["issue_full"]) for r in rows),
@@ -101,7 +101,7 @@ def results():
     summary = []
     for r in means(records, keys, fields):
         batch = groups[r["arm"], r["scope"]]
-        for b in ("fast", "conventional", "small_queue"):
+        for b in ("fast", "small_queue"):
             r["paired_wins_vs_" + b] = sum(x["wins_vs_" + b] for x in batch)
         summary.append(r)
     write(OUT / "capacity_summary.csv", summary)

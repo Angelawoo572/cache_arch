@@ -21,7 +21,7 @@ There are two ways to describe a change.
 * **Program order.** At one load PC, three equal virtual-line moves followed by a different move account for 2.32% of the remaining stall weight. Histories outside the short categories account for 93.64%. Those histories may still contain longer patterns. SPP supplied 6,086 of the 16,345 timely first uses on stable breaks. A change in stride alone would have interrupted useful conventional work.
 * **Native observation order.** After a confident matched step, we observed 151,919 first breaks with a committed owner. Of these, 27,780 still took the expected virtual step in program order. The native prefetcher works on a filtered, out-of-order sequence of physical lines. In the fixed-stride control all 682 native breaks kept the programmed virtual step. In CSR all 183 did. The two definitions count different events.
 
-Only 74,481 first breaks were also Fast gaps in the original NoPF L2-miss cohort. They carried 10.65M of 533.27M residual stall cycles. Of those 74,481 loads, 21,092 remained gaps in the D32 table execution. In contrast, **94.30% of all Fast residuals produced no new Stride candidate at their own notification**. That statistic describes the notification at the demand. A previous request could already have targeted the line.
+Only 74,481 first breaks were also Fast gaps in the original NoPF L2-miss cohort. They carried 10.65M of 533.27M residual stall cycles. **94.30% of all Fast residuals produced no new Stride candidate at their own notification**. That statistic describes the notification at the demand. A previous request could already have targeted the line.
 
 Looking back up to one, eight and 32 matched native steps leaves at least 144 cycles before 20,942, 55,659 and 55,667 respective gap targets. These counts allow perfect selection among eligible triggers. The opportunity nearly saturates at eight native steps.
 
@@ -60,7 +60,7 @@ The commit-time control sampled one in 16 load positions and asked about the fir
 | All 26 inputs | 8.55% | 49.31% | 58.30% |
 | All inputs, target algorithm held out | — | 22.75% | 53.94% |
 
-At 32 loads, 312,413 alerts from 3,124,119 eligible sampled queries flagged 144,600 future gaps before issue. Of those, 107,447 had 144 cycles of lead and **44,665** also remained late or missed in D32. The latter intersection is a promising target set for address studies. The lead time comes from Fast. D32 changes execution timing.
+At 32 loads, 312,413 alerts from 3,124,119 eligible sampled queries flagged 144,600 future gaps before issue. Of those, 107,447 had at least 144 cycles of lead under Fast. This measures available time before issue. To help a load, the predictor must also identify its address.
 
 The signal differed sharply across workloads. With a separate 10% budget in each window, the 32-load full probe flagged 90.63% and 95.65% of the two BFS windows' eligible stall weight with that lead. The two PageRank windows reached 12.96% and 16.68%. Ranking by gap probability and prioritizing expensive stalls are different objectives.
 
@@ -78,4 +78,4 @@ One [recorded BFS example](examples.csv) illustrates the distinction. In the lat
 
 Keep the first-break signal as a low-cost feature and widen the question to expensive future gaps. As a starting point, retain PC, address and timing history, completed service times and load semantics. Test the richer value and cross-PC inputs when they identify an actual producer. The 15-input result needs confirmation on fresh data. H=32 is the strongest of three **warning** distances in this sample. It is not a selected prefetch distance.
 
-The next study should ask which early warnings can already name a legal line or a feasible producer plan. Measure that separately for new addresses beyond D32 and earlier delivery of known addresses. Require a fair test of hardware size and traffic before committing to TCN, attention or delta memory. No learned prefetcher has been enabled in this stage.
+The next study should ask which early warnings can already name a legal line or a feasible producer plan. Measure new addresses missed by Fast separately from earlier delivery of known addresses. Require a fair test of hardware size and traffic before committing to TCN, attention or delta memory. No learned prefetcher has been enabled in this stage.

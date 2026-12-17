@@ -122,7 +122,6 @@ def summarize(rows, tag):
                     "lost",
                     "net_ticks",
                     "onset_net",
-                    "d32_net",
                     "proposals",
                     "issued",
                     "c_matches",

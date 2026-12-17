@@ -206,8 +206,7 @@ def paired(w, runs, ref, archived, top, checks):
 def score(manifest, top):
     groups = {}
     for row in rows(manifest):
-        control = row["arm"] in {"fast", "step", "conventional"}
-        if control and not (STUDY / row["run"] / "m5out/outcomes.bin").exists():
+        if row["arm"] == "fast" and not (STUDY / row["run"] / "m5out/outcomes.bin").exists():
             continue
         groups.setdefault(row["window"], []).append(row)
     refs = references()

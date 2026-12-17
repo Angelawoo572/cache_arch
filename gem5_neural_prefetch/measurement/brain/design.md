@@ -12,7 +12,7 @@ Start with the accesses that Stride and SPP still miss. The [earlier experiment]
 
 The two sides answer different questions. The left side groups all Fast gaps by which candidates the earlier three-trigger experiment could deliver. A split load requiring both mechanisms contributes to the overlap. The right side groups remaining stall cycles among original no-prefetch L2 misses using offline address expressions. A direct pointer can explain the true address even when a local predictor could also have reached the same line.
 
-Across eight later windows, **81.1%** of residual stall weight under Fast came from expressions involving a value multiplied by four or eight. Without PageRank the fraction was **68.2%**. Under the stronger D32 engine the shares were 72.1% and 49.8%. This explains why widening the transforms available to B matters. A neural ranker cannot recover an address its execution unit cannot express.
+Across eight later windows, **81.1%** of residual stall weight under Fast came from expressions involving a value multiplied by four or eight. Without PageRank the fraction was **68.2%**. This explains why widening the transforms available to B matters. A neural ranker cannot recover an address its execution unit cannot express.
 
 [Load opportunities and warning slack](opportunities.csv) · [Mechanisms by window](mechanisms.csv) · [Pooled weights](mechanism_summary.csv) · [Source tables and calculation](../../analysis/brain_opportunities.py)
 

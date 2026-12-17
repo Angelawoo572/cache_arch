@@ -8,17 +8,15 @@ We use all eight later GAP checkpoints. The pilot warms for 250,000 committed ar
 
 The commit handler records ticks from the first instruction in the region through the counter reaching the chosen instruction total. A 250-tick clock period gives cycles. IPC divides one million by those cycles. Warm state and in-flight requests survive the boundary. Score submissions and permissions can therefore straddle it. Memory-controller statistics include the simulator’s additional 2,000-instruction drain plus small commit overshoot. The [run ledger](runs.csv) gives both denominators. Traffic uses DRAM read plus write bytes per 1,000 instructions in the statistics interval. Cache and translation counters use the interval of their own source. A blank optional gem5 statistic means the simulator omitted it. An absent event in the learned counters means zero occurrences.
 
-The reported percentage is the geometric mean of matched per-window ratios, converted to a percentage within each seed. We then take the arithmetic mean and sample standard deviation over the five training seeds. The [paired differences](differences.csv) first divide the two arms within each matched seed and window. Every graph has equal weight in the relevant set. Total cycles and counts sum over windows within a seed. The three deterministic controls run once each per checkpoint and are shared across comparisons. Reusing those controls adds no independent observations. The seeds vary A and B training. The indicator is frozen throughout.
+The reported percentage is the geometric mean of matched per-window ratios, converted to a percentage within each seed. We then take the arithmetic mean and sample standard deviation over the five training seeds. The [paired differences](differences.csv) first divide the two arms within each matched seed and window. Every graph has equal weight in the relevant set. Total cycles and counts sum over windows within a seed. Each checkpoint has one shared Fast run. Reusing that run across seeds adds no independent observations. The seeds vary A and B training. The indicator is frozen throughout.
 
 ## Controls
 
-All runs keep L1D Stride and L2 SPP active and share a limit of two packet handoffs per aligned 16 cycles. The [prior simulator comparison](../traversal/results/README.md) supplied both D32 controls. Every learned arm adds its own path to Fast. The D32 engine runs in separate control arms.
+All runs keep L1D Stride and L2 SPP active and share a limit of two packet handoffs per aligned 16 cycles. Every learned arm adds its own path to Fast.
 
 | Run key | What the run enables |
 |---|---|
 | fast | Stride + SPP with the shared cap |
-| step | Fast plus one stepped root and one dependent link, D32 H1 W4 |
-| conventional | Fast plus all three early table-based starts, D32 H2 W4 |
 | neural | Frozen MLP gates on A and B, local distance MLP, cross-attention and a displacement vote |
 | delta | Change B to use the contextual Delta transform, keeping the same attention weights |
 | open_b | Spend the B query cycles and admit every scored opportunity |

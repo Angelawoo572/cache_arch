@@ -27,7 +27,7 @@ from online_runs import digest
 RAW = WORK.parent / "critical"
 OUT = GROUPS.parent / "critical"
 LEARNED = ("root_broad",)
-CONTROL = "conventional"
+CONTROL = "fast"
 PRIMARY = ("restore", "reverse")
 PAIRED = ("exposed", "hidden", "exposed_one", "hidden_one")
 PHASES = ("observe", "pair", "repeat", "confirm")
@@ -84,7 +84,7 @@ def archive(arm, seed, w):
 
 def observed_job(arm, seed, w):
     if arm == CONTROL:
-        # Preserve the original D32 manifest so the observer data can be reused.
+        # Use the same Fast configuration as the original observer.
         return prepare("head", arm, 0, w)
     _, _, original = archive(arm, seed, w)
     args = original["args"]

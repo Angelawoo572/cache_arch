@@ -1,4 +1,4 @@
-"""Compare two neural cutoffs with NoPF, Fast and D32 on matched windows."""
+"""Compare two neural cutoffs with NoPF and Fast on matched windows."""
 
 import csv
 from pathlib import Path
@@ -15,7 +15,7 @@ def read(file):
 
 def calculate():
     head = read(GROUPS / "head.csv")
-    runs = [r for r in head if r["arm"] in ("fast", "fixed", "conventional")]
+    runs = [r for r in head if r["arm"] in ("fast", "fixed")]
     runs.extend(r for r in read(ROOT / "brain/dual/later.csv") if r["arm"] == "root_broad")
     base = {(r["window"], r["arm"], int(r["seed"])): r for r in runs}
     assert len(base) == len(runs)
@@ -35,8 +35,8 @@ def calculate():
         fits = []
         for s in seeds:
             ipc = {"nopf": geometric_mean(no_pf[w] for w in chosen)}
-            for k in ("fast", "conventional", "fixed", "root_broad"):
-                seed = 0 if k in ("fast", "conventional") else s
+            for k in ("fast", "fixed", "root_broad"):
+                seed = 0 if k == "fast" else s
                 batch = [base[w, k, seed] for w in chosen]
                 for r in batch:
                     assert int(r["roi_insts"]) == 20_000_000 and int(r["warmup"]) == 5_000_000
@@ -45,12 +45,9 @@ def calculate():
             record = {a + "_index": 100 * u / ipc["fast"] for a, u in ipc.items()}
             for a, b in [
                 ("fast", "nopf"),
-                ("conventional", "fast"),
                 ("fixed", "fast"),
-                ("fixed", "conventional"),
                 ("root_broad", "fast"),
                 ("root_broad", "fixed"),
-                ("root_broad", "conventional"),
             ]:
                 record[a + "_vs_" + b] = 100 * (ipc[a] / ipc[b] - 1)
             fits.append(record)

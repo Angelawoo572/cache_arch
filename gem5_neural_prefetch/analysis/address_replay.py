@@ -20,7 +20,6 @@ class Outcome:
         self.bit = (1 << (z["id"] & 1)).astype("u1")
         self.need = g["need"][self.gid]
         self.ticks = g["ticks"][self.gid].astype("i8")
-        self.d32 = g["d32"][self.gid]
         self.onset = g["onset"][self.gid]
         pf = g["observed" if service == -1 else "fixed"]
         self.pf = pf[self.gid]
@@ -62,7 +61,6 @@ class Outcome:
                 ticks=int(self.ticks[new].sum()) + self.full_ticks,
                 stall=self.stall,
                 onset=int(self.onset[new].sum()),
-                d32=int(self.d32[new].sum()),
                 contributing=len(self.events),
                 success=len(np.unique(self.a[match])),
             )

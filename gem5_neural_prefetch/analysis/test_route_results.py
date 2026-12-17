@@ -16,12 +16,11 @@ class Measures(unittest.TestCase):
         orig = np.arange(len(y)) < 6
         gap = orig & ((f == 1) | (f == 2))
         ft = np.array([60, 20, 200, 1, 0, 0, 0], dtype="u8")
-        dt = np.array([1, 1, 180, 1, 60, 0, 0], dtype="u8")
         yt = np.array([0, 25, 4, 2, 1, 300, 0], dtype="u8")
-        stats = partition(gap, d, y, ft, dt, yt, 2)
-        self.assertEqual([stats[k] for k in COHORTS], [1, 1, 1, 1, 3])
-        self.assertEqual(stats["arm_only_fast_cycles"], 100)
-        self.assertEqual(stats["arm_only_arm_cycles"], 2)
+        stats = partition(gap, y, ft, yt, 2)
+        self.assertEqual([stats[k] for k in COHORTS], [2, 2, 3])
+        self.assertEqual(stats["recovered_fast_cycles"], 130)
+        self.assertEqual(stats["recovered_arm_cycles"], 2)
         self.assertEqual(stats["outside_arm_cycles"], 150.5)
         self.assertGreater(
             sum(stats[k + "_arm_cycles"] - stats[k + "_fast_cycles"] for k in COHORTS), 0

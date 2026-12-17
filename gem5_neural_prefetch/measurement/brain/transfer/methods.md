@@ -8,22 +8,21 @@ Each gem5 run restores a checkpoint, warms up and measures a fixed number of com
 
 | Inputs | Windows | Warm-up instructions | Measured instructions | Transfer runs | Archived runs |
 |---|---:|---:|---:|---:|---:|
-| GAP graph applications | 8 | 5M | 20M | 80 | 56 |
-| Shuffled list, search tree, chained hash, CSR gather, fixed stride | 5 | 500K | 2M | 85 | 0 |
-| [SpMV](../../../workloads/micro/spmv.c) and [Jacobi stencil](../../../workloads/micro/stencil.c) | 2 | 5M | 20M | 34 | 0 |
-| **Total** | **15** | | | **199** | **56** |
+| GAP graph applications | 8 | 5M | 20M | 80 | 48 |
+| Shuffled list, search tree, chained hash, CSR gather, fixed stride | 5 | 500K | 2M | 80 | 0 |
+| [SpMV](../../../workloads/micro/spmv.c) and [Jacobi stencil](../../../workloads/micro/stencil.c) | 2 | 5M | 20M | 32 | 0 |
+| **Total** | **15** | | | **192** | **48** |
 
-Each window contributes 17 executions. Fast and D32 run once each. Three learned configurations each use five training seeds (811, 1627, 3203, 6419 and 12829). The 56 archived graph runs comprise 16 [Fast and D32 controls](../groups/head.csv) and 40 [full-system executions](../dual/later.csv) selected by the `root_broad` arm. The 80 graph interventions disable one path at a time. The seven non-graph windows contribute all 119 executions directly. Each window also has a separate NoPF reference outside these counts.
+Each window contributes 16 executions. Fast runs once. Three learned configurations each use five training seeds (811, 1627, 3203, 6419 and 12829). The 48 archived graph runs comprise eight [Fast runs](../groups/head.csv) and 40 [full-system executions](../dual/later.csv) selected by the `root_broad` arm. The 80 graph interventions disable one path at a time. The seven non-graph windows contribute all 112 executions directly. Each window also has a separate NoPF reference outside these counts.
 
 | Arm | Active hardware |
 |---|---|
 | `fast` | Stride and SPP |
-| `conventional` | D32, the conventional traversal baseline with Fast active |
 | `a_only` | Fast, local Indicator and spatial CNN. B discovery, computation and producer reads are disabled. |
 | `b_only` | Fast, root Indicator and B. A's bank, local queries and neural work are disabled. |
 | `root_broad` | Fast, both neural permissions and both address generators |
 
-The learned paths share 32 lanes for 8-bit multiply-accumulate (MAC) operations, eight output slots and a budget of two packets per 16 cycles. Supplemental requests target L2. D32 retains its own 32 output slots. The D32 comparison includes this capacity difference. See the [hardware accounting](../producer/methods.md#cross-study-ledger).
+The learned paths share 32 lanes for 8-bit multiply-accumulate (MAC) operations, eight output slots and a budget of two packets per 16 cycles. Supplemental requests target L2. See the [hardware accounting](../producer/methods.md#cross-study-ledger).
 
 ## Calibration and scope
 
@@ -39,7 +38,7 @@ The earlier graph windows supplied training data. Results for the later graph wi
 
 The [stream kernel](../../../workloads/micro/stream_mix.c) reads one word per new 64-byte line. It performs 1, 4, 16 or 64 integer mixing rounds per word. The checksum never selects the next address. Each rate has 500K warm-up and 2M measured instructions, so the number of lines consumed can differ across rates.
 
-Use each rate's own NoPF reference. First compare Fast with NoPF, then compare the full model with Fast for every fit. A very small positive difference can reflect only a few execution cycles. Check the change in cycles, timely uses, traffic and MACs alongside IPC. The four rates each contribute Fast, D32 and five full model fits, for **28 runs** separate from the execution matrix. The [regular comparison](../../../sim/regular_check.py) writes `regular_runs.csv`, `regular_audit.csv` and `regular_results.csv`.
+Use each rate's own NoPF reference. First compare Fast with NoPF, then compare the full model with Fast for every fit. A very small positive difference can reflect only a few execution cycles. Check the change in cycles, timely uses, traffic and MACs alongside IPC. The four rates each contribute Fast and five full model fits, for **24 runs** separate from the execution matrix. The [regular comparison](../../../sim/regular_check.py) writes `regular_runs.csv`, `regular_audit.csv` and `regular_results.csv`.
 
 ## Metrics and classification
 
@@ -57,7 +56,7 @@ The [audit](../../../analysis/group_audit.py) checks instruction boundaries, ret
 
 Packet rates pool Fast and supplemental packets. The `supplemental_` rates restrict the calculation to the extra path. A missing denominator gives a blank rate. The tables also include DRAM bytes per thousand instructions, controller queue occupancy, MSHR blocking, issue and translation counters, and MACs per committed load. DRAM statistics include gem5's post-ROI drain and use the corresponding instruction count. A change in pending ROB-head cycles alone cannot establish how many execution cycles a prefetch saved.
 
-The first fit (811) assigns a descriptive label to each window by minimum elapsed cycles among Fast, A, B and A+B. Exact ties favor that order. D32 is scored separately. The label is stable only if all four other fits agree, otherwise the window is **Mixed**. The analysis records ties, whether Fast improved on NoPF, and whether the full model avoided a slowdown against Fast in every fit. Training seeds measure fit variability on the same input.
+The first fit (811) assigns a descriptive label to each window by minimum elapsed cycles among Fast, A, B and A+B. Exact ties favor that order. The label is stable only if all four other fits agree, otherwise the window is **Mixed**. The analysis records ties, whether Fast improved on NoPF, and whether the full model avoided a slowdown against Fast in every fit. Training seeds measure fit variability on the same input.
 
 `windows_by_seed.csv` and `windows.csv` give individual and mean outcomes. `routing_by_seed.csv` and `routing.csv` include the marginal IPC effects of adding A to B and B to A. For `grouped.csv`, freeze group membership from fit 811. Within each suite and each remaining fit, take the geometric mean IPC ratio to Fast across those windows and sum their cycle changes. Report the mean and sample standard deviation over those four fits. No group label enters the predictor.
 
@@ -102,7 +101,7 @@ python sim/regular_check.py --jobs 2
 python analysis/transfer_charts.py --only regular
 ```
 
-Run and audit the 199 transfer executions. The audit writes `runs_audit.csv` and joins the checked transfer runs to the archived controls and full model runs.
+Run and audit the 192 transfer executions. The audit writes `runs_audit.csv` and joins the checked transfer runs to the archived controls and full model runs.
 
 ```bash
 python sim/transfer_trials.py --jobs 4

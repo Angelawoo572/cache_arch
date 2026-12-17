@@ -4,12 +4,12 @@
 
 ## Population and prior evidence
 
-We reused the [M11 extraction](../triggers/extraction.csv) of 16 Fast executions, two phases of each of eight GAP algorithm and graph pairs. Each window measures 20 million committed instructions on the 4 GHz x86 O3 model. Conventional means the **combined** Fast path with L1D Stride and L2 SPP. A Fast gap is a committed demand with an L2 miss or a late merge. It can be a split load. An onset follows a healthy committed load at the same PC. D32 identifies the intersection with a measured M9 residual by dynamic load ordinal. All clocks and payloads here are from Fast. The [M0–M10 evidence ledger](../triggers/evidence.md) links the preceding experiments.
+We reused the [M11 extraction](../triggers/extraction.csv) of 16 Fast executions, two phases of each of eight GAP algorithm and graph pairs. Each window measures 20 million committed instructions on the 4 GHz x86 O3 model. Conventional means the **combined** Fast path with L1D Stride and L2 SPP. A Fast gap is a committed demand with an L2 miss or a late merge. It can be a split load. An onset follows a healthy committed load at the same PC. All clocks and payloads here are from Fast. The [M0–M10 evidence ledger](../triggers/evidence.md) links the preceding experiments.
 
 - M0–M2 motivate identity checks, actual payloads, per-demand accounting and ROB-head stall weight.
 - M3–M5 found short producer lead times and concentrated relations. We keep published integer transforms and test service separately from arrival time.
 - M6–M8 motivate measuring update loss, trigger throughput and translation cost. M12 retains M11's three translation cycles. The [M11 latency sweep](../triggers/README.md) covers slower translation.
-- M9 supplies the detector, the D32 control and a reason to bound width. M10 supplies joint Fast feedback, pressure and the first-gap question. M11 narrows the implementable vocabulary to offsets at C, scalar transforms at P and typed fields at F.
+- M9 supplies the detector and a reason to bound width. M10 supplies joint Fast feedback, pressure and the first-gap question. M11 narrows the implementable vocabulary to offsets at C, scalar transforms at P and typed fields at F.
 
 ## Event clock and state
 

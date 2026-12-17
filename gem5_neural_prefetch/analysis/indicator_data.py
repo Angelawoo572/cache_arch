@@ -25,6 +25,11 @@ def read(path):
         return list(csv.DictReader(f))
 
 
+def fast_metrics(row):
+    """Drop legacy overlap counters from the archived issuer's raw output."""
+    return {k: v for k, v in row.items() if "d32" not in k.split("_")}
+
+
 def save(file, rows):
     with (OUT / file).open("w") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")

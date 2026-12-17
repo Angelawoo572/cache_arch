@@ -13,7 +13,7 @@ from itertools import product
 import numpy as np
 from indicator_data import OUT as PRIOR
 from indicator_data import RAW as STATE
-from indicator_data import STUDY, arrays, read, windows
+from indicator_data import STUDY, arrays, fast_metrics, read, windows
 
 OUT = STUDY / "measurement/neural"
 RAW = STUDY / "raw/neural"
@@ -171,7 +171,7 @@ def replay(row, configs, later, score_dir=RAW):
         rec.update(
             {
                 k: v if k in ("gate", "policy", "timing", "choice") or not v else int(v)
-                for k, v in r.items()
+                for k, v in fast_metrics(r).items()
             }
         )
         if later:

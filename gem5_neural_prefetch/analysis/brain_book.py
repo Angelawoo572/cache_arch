@@ -15,7 +15,7 @@ from brain_charts import (
 )
 from brain_diagram import architecture
 from brain_fanout_plot import plot as fanout
-from brain_flow import activity, complement, paired, pressure, residuals
+from brain_flow import activity, paired, pressure, residuals
 from brain_selection import plot as select
 from matplotlib.backends.backend_pdf import PdfPages
 
@@ -27,44 +27,46 @@ def opening():
         "FULL GEM5    /    FIVE TRAINING SEEDS",
         "Where can a neural prefetcher help?",
         "Eight graph workloads across five algorithms. Each simulation warms for 5M instructions and measures the next 20M.",
-        "All arms include Stride + SPP. D32 is a conventional table engine. IPC and traffic summarize geometric ratios across windows, averaged over training seeds.",
+        "Fast runs Stride + SPP. IPC and traffic average per-seed geometric ratios. Timely gains use the original L2 miss cohort.",
     )
-    for i, (key, title, col) in enumerate(
+    timely = {
+        r["arm"]: float(r["net"])
+        for r in rows("timely_summary")
+        if r["scope"] == "all"
+    }
+    for i, (title, value, col) in enumerate(
         [
-            ("ipc_vs_fast", "IPC vs. Stride + SPP", TEAL),
-            ("ipc_vs_conventional", "IPC vs. D32", AMBER),
-            ("traffic_vs_fast", "DRAM traffic vs. Stride + SPP", COBALT),
+            ("IPC vs. Fast", f"{float(j['ipc_vs_fast']):+.2f}%", TEAL),
+            ("DRAM per kinst vs. Fast", f"{float(j['traffic_vs_fast']):+.2f}%", AMBER),
+            ("Net timely loads vs. Fast", f"{timely['joint']:+,.0f}", COBALT),
         ]
     ):
         x = 0.043 + 0.31 * i
         f.text(x, 0.695, title, color=DIM, weight="bold", size=12)
-        f.text(x, 0.598, f"{float(j[key]):+.2f}%", weight="bold", size=33, color=col)
+        f.text(x, 0.598, value, weight="bold", size=33, color=col)
     names = [
         "Stride + SPP",
-        "D32, one link",
-        "D32, full table",
         "Joint neural",
         "B only",
         "Held-out fit",
     ]
-    keys = ["fast", "step", "conventional", "joint", "b_only", "transfer"]
+    keys = ["fast", "joint", "b_only", "transfer"]
     for x, t in zip(
         [0.043, 0.333, 0.507, 0.71, 0.949],
-        ["Design", "IPC", "IPC vs. Fast", "DRAM vs. Fast", "IPC vs. D32"],
+        ["Design", "IPC", "IPC vs. Fast", "DRAM vs. Fast", "Net timely vs. Fast"],
         strict=True,
     ):
         f.text(x, 0.505, t, size=12, color=DIM, weight="bold", ha="left" if x == 0.043 else "right")
     for i, (label, key) in enumerate(zip(names, keys, strict=True)):
-        y = 0.454 - i * 0.057
+        y = 0.436 - i * 0.084
         r = data[key]
         is_bold = key == "joint"
         parts = [
             label,
             f"{float(r['ipc']):.3f}",
-            *[
-                f"{float(r[k]):+.2f}%"
-                for k in ("ipc_vs_fast", "traffic_vs_fast", "ipc_vs_conventional")
-            ],
+            f"{float(r['ipc_vs_fast']):+.2f}%",
+            f"{float(r['traffic_vs_fast']):+.2f}%",
+            f"{timely[key]:+,.0f}" if key != "fast" else "Reference",
         ]
         for x, p in zip([0.043, 0.333, 0.507, 0.71, 0.949], parts, strict=True):
             f.text(
@@ -90,9 +92,6 @@ def hardware():
     for r in ledger:
         groups[r["group"]] = groups.get(r["group"], 0) + int(r["bits"])
     total = (sum(groups.values()) + 7) // 8
-    (d32,) = [
-        int(r["bits"]) / 8 for r in rows("../traversal/hardware") if r["component"] == "total"
-    ]
     learned = sum(int(r["bits"]) for r in ledger if r["component"].endswith("_weights"))
     j = summary("full")["joint"]
     f = sheet(
@@ -104,7 +103,7 @@ def hardware():
     for i, (head, value) in enumerate(
         [
             ("Packed storage", f"{total / 1024:.2f} KiB"),
-            ("Relative to D32", f"{total / d32:.2f}×"),
+            ("Decision latency", f"{float(j['decision_delay']):.2f} cycles"),
             ("Weight fields", f"{learned // 8} B"),
             ("Array utilization", f"{float(j['use_mac_pct']):.2f}%"),
         ]
@@ -247,7 +246,6 @@ def book():
         select([r for r in rows("selection") if r["phase"] == "tune"])
         full()
         coverage()
-        complement()
         residuals()
         pressure()
         hardware()

@@ -1,4 +1,4 @@
-"""Match D32's output capacity without changing the neural compute or issue budget."""
+"""Vary output queue capacity without changing the neural compute or issue budget."""
 
 import argparse
 import json
@@ -18,7 +18,7 @@ def choices(phase):
     limit = constant(ENGINE, r"Queue\s*=\s*(\d+)")
     capacities = [limit]
     if phase.endswith("_early"):
-        # Reproduce the current depth, double it up to the conventional limit.
+        # Reproduce the current depth, double it up to the largest tested depth.
         while capacities[0] > Q:
             capacities.insert(0, capacities[0] // 2)
         assert capacities[0] == Q

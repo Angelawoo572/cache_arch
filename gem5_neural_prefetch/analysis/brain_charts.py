@@ -205,9 +205,9 @@ def full():
         "FULL GEM5    /    PERFORMANCE",
         "Which workloads finish sooner?",
         "Percent change from Stride + SPP. The last line averages per-seed geometric means. Lower traffic is better.",
-        "5M warm-up and 20M measured instructions per checkpoint. Joint uses five seeds. The two D32 engines are deterministic. All share the issue cap.",
+        "5M warm-up and 20M measured instructions per checkpoint. Each model uses five seeds and the same issue cap. Whiskers show one seed SD.",
     )
-    arms = ["joint", "step", "conventional"]
+    arms = ["joint", "b_only", "transfer"]
     table = {(r["window"], r["arm"]): r for r in rows("windows") if r["phase"] == "full"}
     ws = sorted({w for w, a in table})
     total = summary("full")
@@ -221,7 +221,7 @@ def full():
         ax = frame(f, x, 0.353, names if i == 0 else [""] * len(names), title, "", 0.18, 0.47)
         ax.axvline(0, color=INK, lw=1)
         for z, (a, c, label) in enumerate(
-            zip(arms, [TEAL, COBALT, PURPLE], ["Joint neural", "D32 step", "D32 full"], strict=True)
+            zip(arms, [TEAL, COBALT, PURPLE], ["Joint", "B only", "Held-out fit"], strict=True)
         ):
             values = [float(table[w, a][metric]) for w in ws] + [float(total[a][metric])]
             ypos = np.arange(len(names)) + (z - 1) * 0.24
@@ -234,7 +234,7 @@ def full():
                 0.19,
                 color=c,
                 label=label,
-                xerr=errors if z == 0 else None,
+                xerr=errors,
                 error_kw={"ecolor": INK, "elinewidth": 1, "capsize": 1.8},
             )
         ax.axhline(len(ws) - 0.5, color=GRID)

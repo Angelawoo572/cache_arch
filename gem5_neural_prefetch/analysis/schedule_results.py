@@ -61,7 +61,7 @@ COUNTERS = (
     + ["link_" + k for k in LINK]
     + ["busy_expired_" + k for k in PORTS]
 )
-CONTROLS = ("fixed", "fast", "conventional", "open_root", "open", "attention2")
+CONTROLS = ("fixed", "fast", "open_root", "open", "attention2")
 
 
 def check_schedule(row):
@@ -459,7 +459,7 @@ def summarize(index, base):
             ]
             result = dict(arm=arm, seed=seed, scope=scope, **score(runs))
             for name in CONTROLS:
-                s = "0" if name in ("fast", "conventional") else seed
+                s = "0" if name == "fast" else seed
                 ref = [base[name, s, r["window"]] for r in runs]
                 diff = compare(runs, ref)
                 props = totals(ref)

@@ -66,6 +66,9 @@ def jobs(phase):
 def choose(rows, refs):
     arms = choices("position_early")
     ranking, geometric = ordered(rows, refs, "position_early", arms)
+    if (OUT / "position.json").exists():
+        assert all(arms[k] == v for k, v in load("position.json")["arms"].items())
+        return
     neural = next(r["arm"] for r in ranking if r["arm"] not in (REF, FIX))
     attn = next(r["arm"] for r in ranking if r["kind"] in ("one", "two"))
     fastest = next(r["arm"] for r in geometric if r["arm"] not in (REF, FIX))

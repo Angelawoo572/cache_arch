@@ -12,8 +12,8 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 GRAY = "#EDF3F6"
 WINDOWS = [r["window"] for r in table("membership")]
-ARMS = ["fast", "spatial", "linked", "b_only", "fixed", "conventional"]
-ARM_NAMES = ["Fast", "Fast + A", "B, A muted", "Fast + B", "A + B", "D32"]
+ARMS = ["fast", "spatial", "linked", "b_only", "fixed"]
+ARM_NAMES = ["Fast", "Fast + A", "B, A muted", "Fast + B", "A + B"]
 GROUPS = ["Fast", "A", "B", "Shared"]
 GROUP_NAMES = ["Fast timely", "Only A", "Only B", "Both paths"]
 COLOR = [TEAL, COBALT, PURPLE, AMBER]
@@ -109,7 +109,7 @@ def replay(pdf):
         "01   /   RETROSPECTIVE GROUPS",
         "Which path can reach the same load again?",
         "One fit identifies opportunities. Four other fits replay those addresses and run each policy on the complete instruction stream.",
-        "All ML policies include Fast. Muting A keeps its compute cost. Fast and D32 run once. Each row uses the same group of original misses in both panels.",
+        "All ML policies include Fast. Muting A keeps its compute cost. Fast runs once. Each row uses the same group of original misses in both panels.",
     )
     a = f.add_axes([0.037, 0.54, 0.926, 0.212])
     a.set(xlim=(0, 100), ylim=(0, 16))
@@ -211,12 +211,12 @@ def signed(a, values, fmt, err=None):
 def retirement(pdf):
     f = sheet(
         "03   /   RETIREMENT",
-        "When does a late request still help the CPU?",
-        "Wait-trained position model versus D32. The left panel compares the same loads. The right panel accounts for every cycle of the whole run.",
-        "Savings are D32 minus ML. A head load counts as pending only after issue, before completion and during a cycle with zero retirement.",
+        "Where do pending cycles change relative to Fast?",
+        "Wait-trained position model versus Fast. The left panel compares the same loads. The right panel accounts for every cycle of the whole run.",
+        "Savings are Fast minus ML. A head load counts as pending only after issue, before completion and during a cycle with zero retirement.",
     )
-    groups = ["arm_only", "d32_only", "both", "neither", "outside"]
-    labels = ["ML only", "D32 only", "Both timely", "Neither timely", "Outside gaps"]
+    groups = ["recovered", "unresolved", "outside"]
+    labels = ["Recovered", "Unresolved", "Outside gaps"]
     a = pane(
         f,
         0.141,
@@ -243,7 +243,9 @@ def retirement(pdf):
                 size=10.4,
                 weight="bold",
             )
-    a.set_xlim(-77, 77)
+    lo, hi = a.get_xlim()
+    margin = 0.22 * (hi - lo)
+    a.set_xlim(min(lo, 0) - margin, max(hi, 0) + margin)
     a.axvline(0, c=INK, lw=1)
     f.text(0.357, 0.733, "Wait proxy", size=10.4, color=COBALT, weight="bold")
     f.text(0.422, 0.733, "Pending", size=10.4, color=TEAL, weight="bold")
@@ -287,9 +289,9 @@ def windows(pdf):
             (
                 "delta_pending",
                 "Pending at the head of the ROB",
-                "Cycles avoided vs D32   /   millions",
+                "Cycles avoided vs Fast   /   millions",
             ),
-            ("ipc_vs_conventional", "IPC versus D32", "Geometric mean change   /   percent"),
+            ("ipc_vs_fast", "IPC versus Fast", "Geometric mean change   /   percent"),
         ]
     ):
         a = pane(

@@ -21,7 +21,6 @@ def sample(win, h, training):
             "steps": d[f"gap{h}"][ix].astype(int),
             "lead": d[f"lead{h}"][ix],
             "stall": d[f"stall{h}"][ix],
-            "table": d[f"table{h}"][ix],
         }
 
 
@@ -65,7 +64,6 @@ def run(job):
                         "early": int(early_gap.sum()),
                         "hits": int(hit.sum()),
                         "room144": int(ample.sum()),
-                        "still_gap": int((ample & d["table"]).sum()),
                         "stall": float(d["stall"].sum()),
                         "early_stall": float(d["stall"][early_gap].sum()),
                         "warned_stall": float(d["stall"][hit].sum()),

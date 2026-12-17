@@ -49,6 +49,29 @@ def consumers(row, base, pre, post, eligible, orig, now):
     }
 
 
+def request_changes(row, src):
+    """A writeback delay can change later scheduling and prefetch opportunities."""
+    out = {}
+    for k in (
+        "issued_btu",
+        "issued_stride",
+        "issued_spp",
+        "used_btu",
+        "late_btu",
+        "issue_full",
+        "dram_bytes",
+    ):
+        out["delta_" + k] = int(row[k]) - int(src[k])
+    for path in ("local", "roots", "children"):
+        k = "learned_" + path + "_sent"
+        out["delta_" + path + "_sent"] = int(row.get(k) or 0) - int(src.get(k) or 0)
+    if row["arm"] != CONTROL:
+        assert out["delta_issued_btu"] == sum(
+            out["delta_" + path + "_sent"] for path in ("local", "roots", "children")
+        )
+    return out
+
+
 def observe(job):
     row, src = job
     stamp = audit(row)
@@ -105,6 +128,7 @@ def observe(job):
     for col, k in enumerate(("data", "writeback")):
         for prefix, mask in (("target_", timed), ("applied_", got)):
             out[prefix + k] = int(now[mask, col].sum()) - int(orig[mask, col].sum())
+    out.update(request_changes(row, src))
     out.update(consumers(row, src, pre, post, targets, orig, now))
     return stamp, out
 

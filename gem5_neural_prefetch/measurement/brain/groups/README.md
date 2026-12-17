@@ -4,46 +4,40 @@
 
 ## Why we added an observer to gem5
 
-The earlier wait-trained neural prefetcher had **lower timely coverage yet higher IPC** than conventional D32. One possible explanation was that the loads it reached had more time exposed at retirement. We repeated the same 96 executions and measured the actual head of the O3 reorder buffer. The [reconciliation](rob_match.csv) checks against the prior runs. Each window includes 5M warm-up and 20M measured instructions.
+Does a timely line help the core retire more instructions? We repeated [88 executions](head_audit.csv) with an observer at the head of the O3 reorder buffer. Eight Fast runs provide the reference for two neural designs, each trained with five seeds. All runs use 5M warm-up and 20M measured instructions per window. Fast runs Stride and SPP. Both neural designs keep Fast active.
 
-A **pending cycle** here requires all three observations. The core retires no micro-op, a load blocks the ROB head, and that load has issued but has no observed data return or executed writeback. Count it only if that load later retires in the interval. The earlier wait measurement instead used the time from the preceding retirement to that load's retirement. The two metrics can disagree.
+A **pending cycle** requires three observations. The core retires no micro-op, a load blocks the ROB head, and that load has issued but has no observed data return or executed writeback. Count it only if that load later retires in the interval. The earlier wait proxy used the time from the preceding retirement to that load's retirement. The two metrics can disagree.
 
 ![Fast pending cycles and elapsed execution time](retirement.png)
 
-| Per seed across the eight windows | Wait-trained lead | Fixed 32-step lead |
+| Mean change from Fast across eight windows | Wait-trained lead | Fixed 32-step lead |
 |---|---:|---:|
-| IPC vs D32 | +3.78% | +6.76% |
-| Elapsed cycles vs D32 | −11.05M | −20.36M |
-| Earlier retirement wait vs D32 | −10.53M | −20.21M |
-| All pending cycles vs D32 | −10.57M | −20.28M |
-| Neither timely, earlier wait vs D32 | −9.07M | −8.09M |
-| Neither timely, pending cycles vs D32 | −9.09M | −8.12M |
+| IPC | +39.78% | +43.79% |
+| Elapsed CPU cycles | −134.18M | −143.48M |
+| Earlier retirement wait proxy | −136.03M | −145.70M |
+| Pending cycles at the ROB head | −135.34M | −145.04M |
 
-The wait-trained lead won the previous combined early screen. Fixed 32 won the completion screen and came second in that combined ranking. Both run the same neural Indicator, spatial A and typed B. The fixed setting names a producer position **32 strides ahead**. It has eight output slots. Conventional D32 is a different design. The [32-slot neural result](../routing/README.md#does-output-capacity-explain-the-losses) changes queue capacity independently.
+Both designs run the same neural Indicator, spatial A and typed B. The fixed setting reads a future producer field **32 strides ahead**. It has eight output slots. The [wait-trained model](../routing/README.md) learns how far ahead to read. These results compare each design to the same Fast run within a window. [IPC and traffic](controls.csv) · [Elapsed cycle budget](rob_budget.csv)
 
 ## Matching the very same loads
 
-Start with no-prefetch L2 misses where Fast was late or missed. Match by program, retired load ordinal, PC and virtual address. The mean load counts below are rounded. The last column subtracts D32 from the wait-trained design. Negative values mean less time blocked in the neural run.
+A Fast gap is an original no-prefetch L2 miss where Fast was late or missed. We match retired loads by program, ordinal, PC and virtual address. A gap is recovered when the neural system records a timely first use on that load. The other gaps remain unresolved. The table shows mean counts over five fits for the wait-trained model. The last column subtracts Fast from the neural run, so negative values mean fewer blocked cycles.
 
-| Timely outcome | Loads | Pending cycles per load in Fast | Change in pending cycles |
+| Outcome | Loads | Pending cycles per load in Fast | Change in pending cycles |
 |---|---:|---:|---:|
-| Neural only | 929,734 | 58.23 | −54.70M |
-| D32 only | 1,371,575 | 38.70 | +50.55M |
-| Both | 2,718,324 | 31.89 | +0.01M |
-| Neither | 1,756,081 | 63.88 | −9.09M |
-| Outside those Fast gaps | 43,215,407 | 1.51 | +2.66M |
+| Recovered Fast gaps | 3,648,057 | 38.61 | −136.39M |
+| Unresolved Fast gaps | 3,127,657 | 52.84 | +4.49M |
+| Outside those Fast gaps | 43,215,407 | 1.51 | −3.44M |
 
-The neural system reached fewer unique gaps. Its unique group had more pending time per load under Fast. The difference between the two unique groups accounts for about 4.15M fewer pending cycles. A larger reduction occurred where neither system was timely. The other loads gave back about 2.66M. [Per-load cohorts](rob_cohorts.csv) · [Elapsed cycle budget](rob_budget.csv)
+The wait-trained model saved most of its pending cycles on recovered gaps. The unresolved group spent **4.49M more** cycles pending. With the fixed lead, 3,751,118 gaps were recovered and the unresolved group spent **0.64M fewer** cycles pending. Each model changes which loads remain unresolved. These totals describe the distribution of stalls within each run. [Per-load cohorts](rob_cohorts.csv) · [Fast-to-neural outcomes](rob_transitions.csv) · [Sensitivity](unresolved.csv)
 
-**What changed without a timely hit?** In 268,792 cases a D32 miss became a late merge under ML, with 16.78M fewer pending cycles. The reverse happened 269,176 times and cost 10.63M. Even with almost equal counts the two directions differ by over six million cycles. Restrict both outcomes to a miss or late merge, excluding unmarked hits, and the reduction across all four transitions is 6.31M. [Transitions](rob_transitions.csv) · [Sensitivity](neither.csv)
+**What can we claim?** A load can feed another retired load through a register dependency. In the wait-trained model's unresolved group, loads with such a link in Fast spent about 0.86M fewer cycles pending, even as the group as a whole spent more. This observation alone cannot establish which instructions determined total execution time. It misses some dependencies and does not isolate the effect of an individual prefetch. [Chains](rob_chain.csv) · [Observed register edges](rob_pairs.csv)
 
-**What can we claim?** The reduction is visible at the actual ROB head. A particular dependency-chain explanation still lacks support. Within the neither-timely group, take only loads that fed another retired load through a unique latest observed register writer in Fast. This subset accumulated about **79,000 more** pending cycles with ML. Time moved elsewhere. A dependent that never appears as a measured retired load also escapes this test. Queueing, changed overlap and downstream instructions can all affect elapsed time. Treat the grouped counts as a breakdown of observed stalls, without assigning saved cycles to individual packets. [Chains](rob_chain.csv) · [Observed register edges](rob_pairs.csv)
-
-## Why is PageRank Kron still behind?
+## Why does PageRank Kron need an early start?
 
 At `0x404438 → 0x40443f` the index predicts the address exactly. The dependent load issues a median of **one cycle** after the field returns in Fast. For 2,048,443 of 2,247,912 gaps, that interval is shorter than the consumer's observed service time even without any inference overhead. Starting from the preceding stream element gives the machine more time.
 
-For the same consumer, moving the fixed policy from commit to completion raised timely rescues from 343,077 to 1,016,181. D32 reached 1,222,265. The neural design still spent 358,128 more pending cycles on the matched edge. Over the entire window, single-line loads cost about 1.236M additional pending cycles. Split loads saved 0.968M. The net increase was 0.268M pending cycles and the full run cost 0.496M additional elapsed cycles. [Issue margins](elements.csv) · [Line widths](rob_lines.csv) · [Earlier trigger comparison](../routing/advance_sites.csv)
+For the same consumer, moving the fixed policy from commit to completion raised timely rescues from 343,077 to 1,016,181. In the completion run the matched register edge spent 14.33M fewer cycles pending than in Fast. Across the window, single-line loads spent 17.94M fewer cycles pending and split loads spent 3.01M more. The net reduction in pending cycles was 14.93M. The program used 15.41M fewer elapsed cycles. [Issue margins](elements.csv) · [Line widths](rob_lines.csv) · [Earlier trigger comparison](../routing/advance_sites.csv)
 
 BC has a different constraint. One field can serve two loads with very different deadlines. [The two-consumer study](../dual/README.md) tests whether those loads should read the same future element.
 
@@ -59,7 +53,7 @@ Use the fixed completion system as the parent. The [two interventions](effects.c
 | Compute A but mute its packets vs remove A | −0.05% | +0.04% | −0.24% | −0.88% |
 | Enable A packets vs mute them | +0.19% | +2.81% | +0.0005% | −0.09% |
 
-Fast plus B alone gained 6.61% over D32. Adding A improved suite IPC by 0.14% with a seed SD of 0.23 percentage points. Only 14 of 40 window-seed pairs improved. The earlier B-only advantage disappears in the suite mean but persists in specific windows. In BFS Urand A helped all five fits. It also cost 20.06% more DRAM traffic there. In both PageRank windows and SSSP, removing A helped every fit.
+Fast plus B alone gained 43.59% IPC over Fast. Adding A improved suite IPC by 0.14% with a seed SD of 0.23 percentage points. Only 14 of 40 window-seed pairs improved. The earlier B-only advantage disappears in the suite mean but persists in specific windows. In BFS Urand A helped all five fits. It also cost 20.06% more DRAM traffic there. In both PageRank windows and SSSP, removing A helped every fit.
 
 BFS Urand accounts for 348,479 of A's 395,874 packets per seed. On PageRank Kron A sent only 73 packets on average. Computing A without issuing there still added 128.83M MACs and the system sent 14,201 fewer B children than with A fully removed. Across the suite, the two-path system used 20.08 MACs per load versus 14.73 with A off. Recorded MAC reservation drops rose from 147,123 to 661,078. Gate cost, resource contention and changes in future state all enter these comparisons. Eliminating redundant local addresses alone would leave the cost of invoking A. [Counters](controls.csv) · [Per-fit effects](effects_by_seed.csv)
 
@@ -75,17 +69,17 @@ These measurements classify recorded outcomes. No predictor retrains on a newly 
 
 ![Independent address replay and intact execution](address_groups.png)
 
-| Discovery group | Original misses | Fast + A | Fast + B | Fast + A + B | D32 |
-|---|---:|---:|---:|---:|---:|
-| Fast timely | 683,030 | 96.77% | 89.76% | 89.79% | 90.57% |
-| Only A timely | 37,049 | 56.77% | 6.01% | 43.28% | 5.20% |
-| Only B timely | 3,713,267 | 0.18% | 81.04% | 80.84% | 79.05% |
-| Both paths timely on a Fast gap | 16,461 | 56.97% | 87.99% | 85.61% | 21.54% |
-| Remaining | 3,445,234 | 0.75% | 23.17% | 23.56% | 36.07% |
+| Discovery group | Original misses | Fast + A | Fast + B | Fast + A + B |
+|---|---:|---:|---:|---:|
+| Fast timely | 683,030 | 96.77% | 89.76% | 89.79% |
+| Only A timely | 37,049 | 56.77% | 6.01% | 43.28% |
+| Only B timely | 3,713,267 | 0.18% | 81.04% | 80.84% |
+| Both paths timely on a Fast gap | 16,461 | 56.97% | 87.99% | 85.61% |
+| Remaining | 3,445,234 | 0.75% | 23.17% | 23.56% |
 
 The percentages are timely outcomes in the complete program. In the isolated address replay, first-line availability on A's distinctive group rose from 11.59% with B to 50.20% with both. Each group has its own timeline and the replay uses the run's recorded arrivals. The same physical line can occur in multiple groups. The [replay](repeat_replay.csv) does not measure CPU speed. The [live comparison](repeat_groups.csv) retains all instructions and their dependencies.
 
-The two paths have distinct opportunities. B dominates by count. Running both retains nearly the entire B-group rate but loses 13.49 percentage points on A's group relative to A alone. D32 reaches more of the remaining group. These are repeatable differences on the same addresses. They cannot prove each neural block is necessary.
+The two paths have distinct opportunities. B dominates by count. Running both retains nearly the entire B-group rate but loses 13.49 percentage points on A's group relative to A alone. These are repeatable differences on the same addresses. They cannot prove each neural block is necessary.
 
 ### Would a simple PC table have known in advance?
 
@@ -97,13 +91,13 @@ The second test uses **only early outcomes** to choose the group for each later 
 
 In all three interventions we retain compute reservations and relax the score cutoffs. Eligibility, expiration, translation and contention still apply. [Paired effects](effects.csv) measure the full impact at each fit's original issue budget.
 
-| Change | IPC vs parent | IPC vs D32 | DRAM vs parent |
+| Change | IPC vs parent | IPC vs Fast | DRAM vs parent |
 |---|---:|---:|---:|
-| Permit local A when scored | +0.03% | +6.80% | +0.26% |
-| Permit B roots when scored | +0.64% | +7.45% | +0.87% |
-| Permit both | +0.81% | +7.62% | +0.78% |
+| Permit local A when scored | +0.03% | +43.84% | +0.26% |
+| Permit B roots when scored | +0.64% | +44.72% | +0.87% |
+| Permit both | +0.81% | +44.95% | +0.78% |
 
-Opening the root improved suite IPC in all five fits. In BC Kron the system sent 86,112 additional children, raised IPC 5.64% relative to the parent and still finished 9.06% behind D32. CC Urand slowed in every fit, by 1.00% on average. The existing gate restricts some useful requests. Always opening it has a measurable cost on other inputs. The experiments do not support calling the current neural cutoffs essential for suite IPC.
+Opening the root improved suite IPC in all five fits. In BC Kron the system sent 86,112 additional children and raised IPC 5.64% relative to the parent. CC Urand slowed in every fit, by 1.00% on average. The existing gate restricts some useful requests. Always opening it has a measurable cost on other inputs. The experiments do not support calling the current neural cutoffs essential for suite IPC.
 
 ## Does temporal attention improve A?
 
@@ -111,11 +105,11 @@ Opening the root improved suite IPC in all five fits. In BC Kron the system sent
 
 The figure compares the full fixed-lead model with each variant. The table below reverses that comparison to show the gain from changing A alone. B and both gates keep the same configuration. IPC and DRAM changes use the geometric mean across windows, averaged over five fits. Parentheses give the sample standard deviation in percentage points for the paired IPC change.
 
-| Intervention | IPC vs D32 | IPC vs parent | DRAM vs D32 | MACs per retired load |
+| Intervention | IPC vs Fast | IPC vs parent | DRAM vs Fast | MACs per retired load |
 |---|---:|---:|---:|---:|
-| Parent | +6.759% | Reference | +21.97% | 20.08 |
-| A with one temporal head | +6.800% | +0.039% (0.131) | +21.92% | 21.22 |
-| A with two temporal heads | +6.891% | +0.124% (0.049) | +21.42% | 22.07 |
+| Parent | +43.792% | Reference | +26.38% | 20.08 |
+| A with one temporal head | +43.847% | +0.039% (0.131) | +26.33% | 21.22 |
+| A with two temporal heads | +43.970% | +0.124% (0.049) | +25.82% | 22.07 |
 
 ### What did two heads change for A?
 
@@ -125,7 +119,7 @@ Two heads issued 312,944 local packets per fit compared with 395,874 for the par
 
 ## Where do retirement stalls and IPC move together?
 
-The figure compares the wait-trained lead with D32 across the eight windows. A shorter wait for data at the head of the ROB can expose stalls elsewhere. Compare the change in pending cycles with the IPC of the whole window.
+The figure compares the wait-trained lead with Fast across the eight windows. A shorter wait for data at the head of the ROB can expose stalls elsewhere. Compare the change in pending cycles with the IPC of the whole window.
 
 ![IPC and actual head stalls by workload](workloads.png)
 

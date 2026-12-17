@@ -21,7 +21,7 @@ static void charge_false_starts() {
     assert(a.free.n==1 && a.packed.n==0 && a.accepted[0]==1);
     assert(a.blockedII==1 && a.blockedQueue==1 && a.useful==0);
     auto b=run(d,z,{99,100,100});
-    assert(b.packed.n==1 && b.packed.ticks==700 && b.packed.d32==1);
+    assert(b.packed.n==1 && b.packed.ticks==700 && b.packed.onsetTicks==700);
     assert(b.packed.onset==1 && b.accepted[0]==1 && b.useful==1);
     auto disabled=cfg();
     disabled.cutoff=256;
@@ -110,7 +110,7 @@ static void join_dense_sparse() {
     assert(d.capacity[0]==0 && d.capacity[1]==1);
     assert(d.events[0].at==19 && d.events[1].end==0 && d.events[2].end==1);
     assert(d.edges.size()==1 && d.edges[0].observedDeadline==316);
-    assert(d.total.n==1 && d.total.d32==1 && d.total.onset==1);
+    assert(d.total.n==1 && d.total.onset==1 && d.total.onsetTicks==20);
     Dataset ordered;
     h.tap=Producer;
     matches[0]={1,0,0,0,Fixed,1};

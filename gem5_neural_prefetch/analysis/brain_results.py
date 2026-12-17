@@ -109,7 +109,7 @@ def baseline(phase, records):
         )
         if not match:
             raise ValueError((k, r["run"], t["run"]))
-    assert len(checks) == (8 if phase == "full" else 24)
+    assert len(checks) == len(windows())
     return checks
 
 
@@ -374,10 +374,9 @@ def omit_window(records, index):
 
 
 def residual_sites():
-    """Match the hottest live PC to D32 outcomes and the Fast trace's leading expression."""
+    """Match the hottest live PC to the Fast trace's leading expression."""
     reported = rows("coverage_pc.csv")
     live = [r for r in reported if r["arm"] == "joint" and r["residual_now_rank"] == "1"]
-    windows_by_pc = group(rows("overlap_pc.csv"), "window", "pc")
     trace = group(rows("fanout/site.csv"), "window", "consumer_pc")
     totals = group([r for r in rows("coverage.csv") if r["arm"] == "joint"], "window")
     result = []
@@ -385,24 +384,13 @@ def residual_sites():
         assert sorted(int(r["seed"]) for r in sites) == list(SEEDS)
         # Require agreement among all seeds, not a ranking on a truncated union.
         (pc,) = {r["pc"] for r in sites}
-        (matched,) = windows_by_pc[w, pc]
         top = min(trace[w, pc], key=lambda r: int(r["rank"]))
         rec = {"window": w, "pc": pc, "seeds": len(sites)}
         for k in ("producer_pc", "shift", "base", "share_of_residual_stall", "rank"):
             rec["fast_" + k] = top[k]
         for k in ("reference_residual", "residual_now", "late", "miss", "gained", "lost", "net"):
             rec[k], rec[k + "_sd"] = mean_sd([int(r[k]) for r in sites])
-        assert isclose(rec["residual_now"], float(matched["joint_residual"]))
         assert isclose(rec["late"] + rec["miss"], rec["residual_now"])
-        for k in (
-            "d32_residual",
-            "d32_rescues",
-            "d32_rescue_share",
-            "joint_rescues",
-            "joint_rescue_share",
-            "both_residual",
-        ):
-            rec[k] = matched[k]
         count = len(sites)
         assert count == len(totals[w,])
         rec["window_residual"] = sum(int(r["residual_now"]) for r in totals[w,]) / count

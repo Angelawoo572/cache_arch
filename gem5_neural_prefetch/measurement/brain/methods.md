@@ -15,16 +15,16 @@ python -m unittest discover -s sim/tests
 python -m unittest test_bitmap_a test_typed_b test_brain_c test_brain_coverage
 ```
 
-The simulation uses the same single-core x86 O3 SE hierarchy and Stride plus SPP as the [pilot](../online/methods.md). The shared hardware cap is two prefetch handoffs per 16-cycle epoch. The original conventional arms ran from an immutable copy of the previous simulator while the learned extension was compiling. The logged Fast repeat used the new binary. No control carries an active neural configuration. A clean reproduction can run all arms with the new build. The [result checker](../../analysis/brain_results.py) compares the exact ticks, DRAM traffic and prefetch issues.
+The simulation uses the same single-core x86 O3 SE hierarchy and Stride plus SPP as the [pilot](../online/methods.md). The shared hardware cap is two prefetch handoffs per 16-cycle epoch. The original Fast baseline ran from an immutable copy of the previous simulator while the learned extension was compiling. The logged Fast repeat used the new binary. No control carries an active neural configuration. A clean reproduction can run all arms with the new build. The [result checker](../../analysis/brain_results.py) compares the exact ticks, DRAM traffic and prefetch issues.
 
 | Binary used for this release | SHA-256 |
 |---|---|
-| Conventional controls | `451d994b022f5ae0f25acdf0300760ab861d6fcd5253a6f0a5b848a06840b95d` |
+| Fast baseline | `451d994b022f5ae0f25acdf0300760ab861d6fcd5253a6f0a5b848a06840b95d` |
 | Joint model and instrumented Fast | `7c277b2556e8efd68dbd8e217751f24bd1e4cc89bdf2991ba469605c1cfc3a9e` |
 
 ## From early selection to later tests
 
-The release includes 933 distinct gem5 runs. There are 136 initial prefixes, 48 warmed prefixes, 48 full early selection runs, 544 short later runs and 157 full later runs. The latter comprise 24 deterministic controls, 8 instrumented Fast checks, 120 runs of the three learned configurations and 5 BC follow-ups. Each design-level result is computed on the matched eight-window panel. BC follow-ups are separate.
+The release includes 901 distinct gem5 runs. There are 136 initial prefixes, 48 warmed prefixes, 48 full early selection runs, 528 short later runs and 141 full later runs. The latter comprise 8 deterministic Fast runs, 8 instrumented Fast checks, 120 runs of the three learned configurations and 5 BC follow-ups. Each design-level result is computed on the matched eight-window panel. BC follow-ups are separate.
 
 The [trial driver](../../sim/brain_runs.py) builds plain-text descriptors from the three weight files. It copies the Indicator image with only the decision lifetime field replaced. A separate transfer diagnostic restores the three pooled leads. All other held-out parameters stay fixed. Descriptor generation is deterministic. The descriptor directory is ignored by Git.
 
@@ -53,7 +53,6 @@ The [shared runner](../../sim/online_runs.py) hashes all descriptor and model by
 | Name in the CSV files | Change from the main joint arm |
 |---|---|
 | `fast` | Only Stride and SPP. The instrumented repeat also writes the ordinal outcome stream |
-| `step`, `conventional` | Add the established D32 stepped engine or full table traversal to Fast |
 | `a_only`, `b_only` | Remove the other path and its demand on shared compute. B-only queries the gate only when an edge exists. A-only removes link context |
 | `narrow`, `pointers` | Use width-two projections or restrict the transform set to near pointers |
 | `degree`, `depth` | Switch between one and the learned maximum of four A lines, or between one and two B links |
@@ -73,7 +72,6 @@ Short-window controls compare mechanisms at the same offsets and duration. They 
 python analysis/brain_opportunities.py
 python analysis/brain_storage.py
 python analysis/brain_coverage.py
-python analysis/brain_overlap.py
 python analysis/brain_results.py
 python analysis/brain_fanout.py
 python analysis/brain_fanout_plot.py
@@ -89,4 +87,4 @@ IPC is measured from the exact committed instruction count divided by elapsed cy
 
 For each seed, each workload contributes equally to the geometric mean of IPC ratios or DRAM intensity ratios. Summaries use the arithmetic mean and sample standard deviation across training seeds. A single-run control has no measured seed variance. Workload rows average training seeds within one workload. These are repeated fits on the same executions. The spread cannot estimate uncertainty over arbitrary new programs.
 
-The coverage join uses one observation per committed load, including split loads. Check every PC and virtual address and use the same no-prefetch L2 miss cohort in all arms. First-use gains and losses are counts summed across windows. The residual-site table requires all five seeds to agree on the highest residual count PC in each window. It joins this PC to the earlier expression with the highest residual stall weight at that instruction. Expression labels are used only in analysis. [Coverage definitions](coverage.md) and [overlap with D32](overlap.md) distinguish timely first uses, late merges, repeat misses and other outcomes.
+The coverage join uses one observation per committed load, including split loads. Check every PC and virtual address and use the same no-prefetch L2 miss cohort in all arms. First-use gains and losses are counts summed across windows. The residual-site table requires all five seeds to agree on the highest residual count PC in each window. It joins this PC to the earlier expression with the highest residual stall weight at that instruction. Expression labels are used only in analysis. The [coverage definitions](coverage.md) distinguish timely first uses, late merges, repeat misses and other outcomes.

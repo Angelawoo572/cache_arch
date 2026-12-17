@@ -12,10 +12,10 @@ from group_trials import SEEDS, policy, publish, read
 from online_runs import digest, request, run, windows, write
 from transfer_inputs import ADDED, MICRO, OUT, RAW, ROOT, length
 
-# Reuse the complete audited graph runs for Fast, D32 and the calibrated network.
+# Reuse the complete audited graph runs for Fast and the calibrated network.
 FULL = "root_broad"
 LOCAL = ("a_only", "b_only")
-DETERMINISTIC = ("fast", "conventional")
+DETERMINISTIC = ("fast",)
 MODELS = (FULL, *LOCAL)
 TARGETS = [f"micro_{k}__o0" for k in MICRO] + [f"{k}__o0" for k in ADDED]
 GRAPH = list(windows())
@@ -128,7 +128,7 @@ def keys():
 
 
 def build(w, arm, seed):
-    fixed = arm in ("fast", "conventional")
+    fixed = arm in DETERMINISTIC
     directory = None if fixed else RAW / "frozen" / str(seed)
     job = request(w, arm, *length(w), directory)
     if not fixed:

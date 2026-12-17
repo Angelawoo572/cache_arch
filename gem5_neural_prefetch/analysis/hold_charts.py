@@ -71,7 +71,7 @@ def method(pdf):
         size=15,
         color=INK,
     )
-    box(0.008, 0.719, 0.287, "Fast late or missed", "Neither D32 nor ML was timely", TEAL)
+    box(0.008, 0.719, 0.287, "Fast late or missed", "ML also missed the deadline", TEAL)
     box(0.352, 0.719, 0.287, "Match the load", "Same ordinal, PC and byte address", COBALT)
     box(0.696, 0.719, 0.296, "Measure each service time", "First issue to data arrival", PURPLE)
     arrow(0.301, 0.795, 0.346, 0.795)
@@ -129,7 +129,7 @@ def asymmetric(pdf, t, ws):
     f = sheet(
         "02    /    SENSITIVITY",
         "What happens when a load gives up its timing advantage?",
-        "Delay the earlier result in each comparison between the broad neural root gate and conventional D32.",
+        "Delay the earlier result in each comparison between the broad neural root gate and Stride + SPP.",
         "Each intervention has its own baseline and load set. The difference describes sensitivity and cannot be added to the original IPC gain.",
     )
     for i, (field, title) in enumerate(
@@ -137,7 +137,7 @@ def asymmetric(pdf, t, ws):
     ):
         a = axis(f, 0.121 + 0.477 * i, title, ws)
         for j, (k, name, c) in enumerate(
-            (("restore", "Delay ML", TEAL), ("reverse", "Delay D32", PURPLE))
+            (("restore", "Delay ML", TEAL), ("reverse", "Delay Fast", PURPLE))
         ):
             r = [t[k, w] for w in ws]
             v = np.array([float(x[field]) for x in r]) / 1e6
@@ -178,6 +178,31 @@ def pairs(pdf, t, ws):
     draw(f, "matched", pdf)
 
 
+def feedback(pdf, t, ws):
+    f = sheet(
+        "04    /    ONE-CYCLE TEST",
+        "What else changes when a load waits one extra cycle?",
+        "Delay loads that stalled under Fast. Compare the full neural run with its own undelayed execution, fit 811.",
+        "Target and other stalls sum to the change in zero-retirement cycles. The packet counts include spatial, root and child requests.",
+    )
+    a = axis(f, 0.121, "Where retirement stalls move", ws)
+    b = axis(f, 0.598, "Change in ML packets issued", ws)
+    rows = [t["exposed_one", w] for w in ws]
+    y = np.arange(len(ws))
+    for field, offset, name, color in (
+        ("target_zero", -0.21, "Target loads", COBALT),
+        ("other_zero", 0, "Other stalls", AMBER),
+        ("delta_zero", 0.21, "Net", TEAL),
+    ):
+        values = [float(r[field]) / 1000 for r in rows]
+        a.scatter(values, y + offset, color=color, s=30, label=name)
+    a.legend(loc="lower left", bbox_to_anchor=(-0.22, 1.10), frameon=False, ncol=3)
+    a.set_xlabel("Change in thousands of cycles", labelpad=10)
+    b.scatter([float(r["delta_issued_btu"]) / 1000 for r in rows], y, color=PURPLE, s=34)
+    b.set_xlabel("Change in thousands of packets", labelpad=10)
+    draw(f, "feedback", pdf)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--method-only", action="store_true")
@@ -190,6 +215,7 @@ def main():
         method(pdf)
         asymmetric(pdf, changes, ws)
         pairs(pdf, table("paired"), ws)
+        feedback(pdf, changes, ws)
 
 
 if __name__ == "__main__":

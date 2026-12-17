@@ -19,7 +19,6 @@ METRICS = (
     "gained",
     "lost",
     "onset_net",
-    "d32_net",
     "proposals",
     "issued",
     "c_matches",

@@ -13,7 +13,7 @@ from online_runs import windows, write
 
 KEYS = ("arm", "seed", "window")
 OLD = ("joint", "b_only")
-REFS = ("fast", "conventional", *OLD, "one_line", "toggle_a", "l2")
+REFS = ("fast", *OLD, "one_line", "toggle_a", "l2")
 ACTIONS = ("a_only", "b_only", "both", "neither")
 FLOW = [
     "loads",
@@ -399,7 +399,7 @@ def held(rows):
             }
             for base in REFS:
                 matching = [
-                    refs[base, "0" if base in ("fast", "conventional") else s, r["window"]]
+                    refs[base, "0" if base == "fast" else s, r["window"]]
                     for r in subset
                 ]
                 summary["ipc_vs_" + base] = change(subset, matching, "ipc")
@@ -430,7 +430,6 @@ def held(rows):
                     for k in (
                         "ipc_vs_fast",
                         "dram_vs_fast",
-                        "ipc_vs_conventional",
                         "ipc_vs_l2",
                         "net",
                         "marked_l3",

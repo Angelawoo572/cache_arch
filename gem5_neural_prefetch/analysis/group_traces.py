@@ -20,7 +20,7 @@ from list_results import exact, key
 from route_coverage import timing
 from trace_io import read_trace
 
-SOURCES = ("stride", "spp", "local", "root", "child", "d32")
+SOURCES = ("stride", "spp", "local", "root", "child")
 ENGINE = STUDY.parent / ".runtime/brain/group_replay"
 
 

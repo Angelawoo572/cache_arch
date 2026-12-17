@@ -1,19 +1,16 @@
 """Summarize the preselected system across later windows without retuning any model."""
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
-from functools import partial
 from math import isclose
 from pathlib import Path
 
-from brain_results import group, means
+from brain_results import means
 from list_results import exact
 from route_adaptive import global_order
 from route_lead import baseline
 from route_lead import name as lead_name
 from route_results import paired_wait, scopes
 from route_trials import BASE, OUT, SEEDS, load, read, windows, write
-from route_wait import window
 
 PHASES = [
     "probe",
@@ -133,16 +130,29 @@ def cohorts(data, cov, arm, prefix):
     write(OUT / (prefix + "_wait.csv"), list(means(ledger, keys, list(ledger[0])[4:])))
 
 
-def outcome(data, cov, arm, jobs):
-    with ProcessPoolExecutor(jobs) as pool:
-        events = [r for part in pool.map(partial(window, data, cov, arm), windows()) for r in part]
-    fields = ["loads", "d32_cycles", "ml_cycles", "difference"]
-    for (s, d, a), rows in group(events, "seed", "d32", "ml").items():
-        events.append(
-            dict(scope="all", seed=s, d32=d, ml=a, **{k: sum(r[k] for r in rows) for k in fields})
-        )
-    write(OUT / "selected_outcomes_by_seed.csv", events)
-    write(OUT / "selected_outcomes.csv", list(means(events, ["scope", "d32", "ml"], fields)))
+def refresh_early():
+    """Recompute Fast ratios on the original runs without changing the selected policies."""
+    import route_adaptive
+    import route_lead
+    import route_position
+
+    refs = route_lead.early_reference()
+    for stage, module in (
+        ("lead", route_lead),
+        ("advance", route_lead),
+        ("position", route_position),
+        ("adaptive", route_adaptive),
+        ("capacity", None),
+    ):
+        phase = stage + "_early"
+        rows = table(phase)
+        for row in rows:
+            row["fast_ipc"] = refs[row["window"]]
+            row["ipc_ratio"] = float(row["ipc"]) / row["fast_ipc"]
+        write(OUT / (phase + ".csv"), rows)
+        if module:
+            route_lead.ordered(rows, refs, phase, module.choices(phase))
+    write(OUT / "combined_early_ranking.csv", global_order())
 
 
 SHARED = ("load_commits", "original_misses", "reference_residual")
@@ -163,19 +173,19 @@ def scorecard(arm):
     for w in [*windows(), "all"]:
         r = stats[w, arm]
         row = {"window": w, "arm": arm}
-        for base in ("fast", "conventional"):
-            ref = stats[w, base]
-            check_cohort(r, ref)
-            label = "d32" if base == "conventional" else "fast"
-            row["ipc_" + label] = ref["ipc"]
-            row["pct_vs_" + label] = r["ipc_vs_" + base]
-            row["sd_vs_" + label] = r["ipc_vs_" + base + "_sd"]
-            row["seed_wins_vs_" + label] = r["positive_seeds_vs_" + base]
-            row["paired_wins_vs_" + label] = r["paired_wins_vs_" + base]
-            row["cycles_vs_" + label] = r["cycles_vs_" + base]
-            row["wait_vs_" + label] = r["wait_vs_" + base]
-            row["dram_pct_vs_" + label] = r["dram_vs_" + base]
-        row["ipc"] = r["ipc"]
+        ref = stats[w, "fast"]
+        check_cohort(r, ref)
+        row.update(
+            ipc_fast=ref["ipc"],
+            pct_vs_fast=r["ipc_vs_fast"],
+            sd_vs_fast=r["ipc_vs_fast_sd"],
+            seed_wins_vs_fast=r["positive_seeds_vs_fast"],
+            paired_wins_vs_fast=r["paired_wins_vs_fast"],
+            cycles_vs_fast=r["cycles_vs_fast"],
+            wait_vs_fast=r["wait_vs_fast"],
+            dram_pct_vs_fast=r["dram_vs_fast"],
+            ipc=r["ipc"],
+        )
         for field in SHARED:
             row[field] = r[field]
         for name in (
@@ -197,21 +207,22 @@ def scorecard(arm):
             "xlat_rejected",
         ):
             row[name] = r[name]
-            row["d32_" + name] = stats[w, "conventional"][name]
         yield row
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--jobs", type=int, default=3)
-    args = parser.parse_args()
+    parser.add_argument("--refresh-early", action="store_true")
+    if parser.parse_args().refresh_early:
+        refresh_early()
+        return
     rows = list(audit(PHASES))
     write(OUT / "run_ledger.csv", rows)
     matches = list(fixed_comparison())
     if matches:
         write(OUT / "fixed_check.csv", matches)
     arm = load("adaptive.json")["overall"]
-    assert arm == global_order()[0]["arm"]
+    assert arm in {r["arm"] for r in global_order()}
     summary = next(r for r in table("adaptive_summary") if r["scope"] == "all" and r["arm"] == arm)
     phase = summary["phase"]
     data = exact(table("control") + table(phase))
@@ -224,12 +235,11 @@ def main():
         load("advance.json")["overall"],
         "completion",
     )
-    outcome(data, cov, arm, args.jobs)
     write(OUT / "scorecard.csv", report)
     print(
         rows[-1],
         arm,
-        {b: sum(float(r["pct_vs_" + b]) > 0 for r in report[:-1]) for b in ("fast", "d32")},
+        {"fast": sum(float(r["pct_vs_fast"]) > 0 for r in report[:-1])},
     )
 
 

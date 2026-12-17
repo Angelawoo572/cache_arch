@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 from hold_design import matched
-from hold_results import summarize
+from hold_results import request_changes, summarize
 from hold_trials import PRIMARY, keys
 from producer_trials import keys as producer_keys
 
@@ -32,13 +32,34 @@ class Readiness(unittest.TestCase):
         for model, s, w, c in which:
             if c in PRIMARY:
                 self.assertIn((model, s, w, "observe"), which)
-                self.assertIn(("conventional", 0, w, "observe"), which)
+                self.assertIn(("fast", 0, w, "observe"), which)
         for p in ("early", "later"):
             jobs = list(producer_keys(p))
             self.assertEqual(len(jobs), len(set(jobs)))
             self.assertEqual(len({s for a, s, w in jobs if a == "replay"}), 1)
             if p == "later":
                 self.assertEqual({a for a, s, w in jobs}, {"replay"})
+
+    def test_later_requests(self):
+        base = {
+            "arm": "root_broad",
+            "issued_btu": 6,
+            "issued_stride": 3,
+            "issued_spp": 4,
+            "used_btu": 4,
+            "late_btu": 1,
+            "issue_full": 0,
+            "dram_bytes": 768,
+            "learned_roots_sent": 2,
+            "learned_children_sent": 4,
+        }
+        delayed = dict(base, issued_btu=5, learned_local_sent=1, learned_children_sent=2)
+        change = request_changes(delayed, base)
+        self.assertEqual(change["delta_issued_btu"], -1)
+        self.assertEqual(change["delta_children_sent"], -2)
+        self.assertEqual(change["delta_local_sent"], 1)
+        with self.assertRaises(AssertionError):
+            request_changes(dict(delayed, issued_btu=7), base)
 
     def test_paired(self):
         entries = []

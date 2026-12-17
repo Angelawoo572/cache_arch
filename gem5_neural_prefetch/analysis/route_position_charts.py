@@ -200,7 +200,7 @@ def live():
             mode = "reuse" if r["reuse"] else "fresh"
             columns.append(f"{method}\n{mode.title()}")
             names.append(f"{method} · {mode}")
-    ipc = "ipc_vs_conventional"
+    ipc = "ipc_vs_fast"
     delta = np.array([[float(held[a, w][ipc]) for a in arms] for w in ws])
     labels = [[f"{v:+.2f}%" for v in row] for row in delta]
     extra = [
@@ -208,19 +208,19 @@ def live():
         ("Seed SD (pp)", [f"{float(summary[a][ipc + '_sd']):.2f}" for a in arms]),
         (
             "Wins",
-            [f"{summary[a]['paired_wins_vs_conventional']} / {summary[a]['pairs']}" for a in arms],
+            [f"{summary[a]['paired_wins_vs_fast']} / {summary[a]['pairs']}" for a in arms],
         ),
     ]
     fig = sheet(
         "15   /   LIVE POSITION SELECTION",
         "Does choosing the producer element improve IPC?",
         "Every design uses the same root gate. A fresh decision scores the positions again. Reuse can take a published lead from an earlier grant.",
-        "IPC ratios combine windows geometrically within each seed. Wins count faster runs against D32. Added cycles per query include waiting for MACs.",
+        "IPC ratios combine windows geometrically within each seed. Wins count faster runs against Fast. Added cycles per query include waiting for MACs.",
     )
     sections(
         fig,
         (
-            "Later IPC change against D32",
+            "Later IPC change against Fast",
             "Each cell averages five seeds. The bottom rows summarize all windows.",
         ),
         ("Cost of choosing a lead", "Queue shows mean issuer occupancy. Delay is in cycles."),

@@ -130,6 +130,12 @@ def global_order():
 def choose(rows, refs):
     arms = choices("adaptive_early")
     ranking, geo = ordered(rows, refs, "adaptive_early", arms)
+    if (OUT / "adaptive.json").exists():
+        prior = load("adaptive.json")
+        for k, v in prior["arms"].items():
+            assert arms[prior["selected"] if k == OMIT else k] == v
+        write(OUT / "combined_early_ranking.csv", global_order())
+        return
     selected = next(r["arm"] for r in ranking if r["arm"] != REF)
     fastest = next(r["arm"] for r in geo if r["arm"] != REF)
     # Pair early return with reuse at the selected launch interval. This

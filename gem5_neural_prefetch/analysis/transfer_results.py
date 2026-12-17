@@ -153,7 +153,7 @@ def data():
     return fresh
 
 
-def observation(r, fast, d32):
+def observation(r, fast):
     def n(k):
         return number(r, k)
 
@@ -174,9 +174,7 @@ def observation(r, fast, d32):
         "ipc": n("ipc"),
         "cycles": n("cycles"),
         "vs_fast": delta("ipc", fast),
-        "vs_d32": delta("ipc", d32),
         "dram_fast": delta("dram_bytes_per_ki", fast),
-        "dram_d32": delta("dram_bytes_per_ki", d32),
         "no_prefetch_ipc": n("no_prefetch_ipc"),
         "vs_nopf": 100 * (n("ipc") / n("no_prefetch_ipc") - 1),
         "issued": issued,
@@ -237,11 +235,11 @@ def observation(r, fast, d32):
 def window_results(db):
     result, fits = [], []
     for w in (*GRAPH, *TARGETS):
-        fast, d32 = (db[k, "0", w] for k in ("fast", "conventional"))
+        fast = db["fast", "0", w]
         for a in (*DETERMINISTIC, *MODELS):
             batch = [db[a, str(s), w] for s in ((0,) if a in DETERMINISTIC else SEEDS)]
             info = {"suite": collection(w), "window": w, "arm": a}
-            raw = [observation(r, fast, d32) for r in batch]
+            raw = [observation(r, fast) for r in batch]
             fits.extend(
                 dict(**info, seed=r["seed"], **stats) for r, stats in zip(batch, raw, strict=True)
             )
@@ -274,8 +272,6 @@ def route(db, w, seed):
         "local": change("a_only", "fast"),
         "linked": change("b_only", "fast"),
         "full": change("root_broad", "fast"),
-        "full_d32": change("root_broad", "conventional"),
-        "d32": change("conventional", "fast"),
         "a_on_b": change("root_broad", "b_only"),
         "b_on_a": change("root_broad", "a_only"),
     }
@@ -297,7 +293,6 @@ def classify(db):
             full_no_slowdown=all(r["full"] >= 0 for r in fits),
             full_wins=sum(r["full"] > 0 for r in fits),
             full_losses=sum(r["full"] < 0 for r in fits),
-            full_wins_d32=sum(r["full_d32"] > 0 for r in fits),
         )
         row["group"] = PATHS[first] if row["reproduced"] == len(fits) - 1 else "Mixed"
         for k in fits[0]:
@@ -316,7 +311,7 @@ def classify(db):
             ]
             if not subset:
                 continue
-            for a in (*PATHS, "conventional"):
+            for a in PATHS:
                 trials = []
                 for s in SEEDS[1:]:
                     f = [db["fast", "0", w] for w in subset]

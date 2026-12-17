@@ -4,7 +4,7 @@
 
 I’m trying to figure out which part of dependent prefetching is worth learning. Stride and SPP stay on. Our small network can either predict nearby lines or follow a producer that supplies the index for later loads.
 
-The L2 configuration improves IPC 34.27% over Stride plus SPP. It trails D32 by 0.31% on average with a 2.47 percentage point spread across seeds. On the same set of Fast gaps it covers 31.20% in private caches, compared with D32’s 60.36%. I want to understand why those differences in coverage and IPC are so different in size.
+The L2 configuration improved IPC by 34.27% over Stride plus SPP and reached 31.20% of their gaps in private caches. Among loads that still lacked a timely use with one B output and A off, the group helped by widening B alone had waited 144.89 cycles on average under Fast. I want to know how often fetching the second line earlier let the CPU retire instructions sooner.
 
 In betweenness centrality, one index feeds two arrays. We can read that index early once and compute both addresses. The current Indicator uses the leading consumer to make one decision for the entire list. Across training seeds, we see similar numbers of eligible lists but very different admission rates. In BFS, two predicted addresses often share a cache line, so paying for another prediction may add little.
 
@@ -17,7 +17,7 @@ Would you start there, or first measure how often B must choose among several pl
 * **Separate discovery from admission.** Measure how often attention chooses a useful producer when several candidates have valid transforms. Hold those choices fixed while varying the admission threshold. Track which reads survive the issuer and arrive in time.
 * **Separate a shared read from a second request.** Hold the discovered relations fixed. Count how often the second line differs from the first, arrives on time and covers a load that Fast or the first line would miss. Include requests that would have to give up their slots.
 * **Test the value of A.** Repeat the L2 comparison with the same gate queries and compute schedule but suppress A’s packets. This helps separate direct local predictions from schedule effects. Record the changes to B as the memory stream evolves.
-* **Check the whole system.** Use replay to estimate opportunity on a fixed trace. Confirm any selected causal policy in gem5 against both Stride plus SPP and D32. Report IPC, DRAM traffic, latency, storage and variability across seeds.
+* **Check the whole system.** Use replay to estimate opportunity on a fixed trace. Confirm any selected causal policy in gem5 against Stride plus SPP. Report IPC, DRAM traffic, latency, storage and variability across seeds.
 
 These are proposed experiments. The [current study](README.md) compares one versus two outputs, A on versus off, routing thresholds and cache destinations.
 
@@ -50,4 +50,4 @@ Let A go as soon as it has an address. An unresolved index in B cannot reserve a
 1. Measure the current duplicate and source breakdown. Run the same A computations while suppressing only their packets as a scheduling control. Compare that with bypassing A completely.
 2. Compare the original A, the same A retrained on the paired target and the candidate readout at equal opportunities. Cross the label change with source-specific feedback. Keep B and the existing Indicator fixed in this step.
 3. With A fixed, compare the current Indicator against the revised root decision. Then add the child decision alone. Keep the list width fixed and match the delay of any extra neural pass in the timing control.
-4. Select thresholds and widths in early windows, freeze them and rerun the later workloads at L2 with the same seeds. Compare to Fast, D32, B alone and the previous full model. Report IPC, useful accuracy, gained and lost timely loads, timeliness, bandwidth, pressure and hardware cost together. Show BC and BFS Urand separately and test transfer with complete algorithms excluded.
+4. Select thresholds and widths in early windows, freeze them and rerun the later workloads at L2 with the same seeds. Compare to Fast, B alone and the previous full model. Report IPC, useful accuracy, gained and lost timely loads, timeliness, bandwidth, pressure and hardware cost together. Show BC and BFS Urand separately and test transfer with complete algorithms excluded.

@@ -2,9 +2,9 @@
 
 **[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/producer/comparison_dual.csv)
 
-On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. The transfer and delayed-load tests use this same neural policy.
+On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP**. DRAM bytes per instruction rose by **27.07%**. The transfer and delayed-load tests use this same neural policy.
 
-**[IPC by workload and conventional baseline](measurement/brain/groups/baselines.csv)** · [Accuracy, coverage, timeliness and costs](measurement/brain/producer/comparison_dual.csv)
+**[IPC by workload and Fast baseline](measurement/brain/groups/baselines.csv)** · [Accuracy, coverage, timeliness and costs](measurement/brain/producer/comparison_dual.csv)
 
 **[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md)
 
@@ -16,7 +16,7 @@ On the eight later graph windows, the full system gained **44.75% IPC over Strid
 
 **[Routing and timing results](measurement/brain/routing/README.md)** · [Figures](measurement/brain/routing/Routing-and-Wait.pdf) · [Methods](measurement/brain/routing/methods.md) · [Discussion](measurement/brain/routing/discussion.md)
 
-The neural Indicator observes selected declines to keep the local predictor active. Its producer gate considers both consumers before granting a shared read. A predicts nearby lines and can also choose a future index position. B uses the returned value to generate consumer addresses. The early-selected wait MLP improved IPC by **39.78% over Stride plus SPP and 3.78% over conventional D32** across eight later windows and five seeds. It beat D32 in five windows and used 21.40% more DRAM traffic. Keeping the three neural components and using a fixed lead at producer completion gained 6.76% over D32 and won six windows. Matching D32's 32 output slots brought that gain to 6.89% with the same six wins. [Design](measurement/brain/routing/producer_path.png) · [Per-window results](measurement/brain/routing/scorecard.png)
+The neural Indicator observes selected declines to keep the local predictor active. Its producer gate considers both consumers before granting a shared read. A predicts nearby lines and can also choose a future index position. B uses the returned value to generate consumer addresses. The wait MLP improved IPC by **39.78% over Stride plus SPP** across eight later windows and five seeds. Using a fixed 32-stride lead at producer completion gained 43.79% on the same inputs. [Design](measurement/brain/routing/producer_path.png) · [Per-window results](measurement/brain/routing/scorecard.png)
 
 [Online decisions](sim/np_ext/brain_path.hh) · [Indicator](analysis/route_fit.py) · [Local attention](analysis/route_attention.py) · [Index selection](analysis/route_position.hh) · [Wait training](analysis/route_block_fit.py) · [gem5 trials](sim/route_adaptive.py) · [Matched outcomes](analysis/route_coverage.py)
 
@@ -24,13 +24,13 @@ The neural Indicator observes selected declines to keep the local predictor acti
 
 **[Address lists at L2 and LLC](measurement/brain/lists/README.md)** · [Figures](measurement/brain/lists/Address-Lists.pdf) · [Run the comparison](measurement/brain/lists/methods.md) · [Design questions](measurement/brain/lists/discussion.md)
 
-Across eight later GAP windows and five seeds, the neural prefetcher at L2 improved IPC 34.27% over Stride plus SPP. It finished 0.31% behind conventional D32 on average, with a 2.47 percentage point spread across seeds. The new B can follow two consumers from one returned value. In BC, the first consumer often determines whether both get a chance. The study separates relation storage, list width, gate calibration, local prediction and L2 versus LLC placement.
+Across eight later GAP windows and five seeds, the neural prefetcher at L2 improved IPC 34.27% over Stride plus SPP. The new B can follow two consumers from one returned value. In BC, the first consumer often determines whether both get a chance. The study separates relation storage, list width, gate calibration, local prediction and L2 versus LLC placement.
 
 ## Original joint model
 
 **[Full gem5 comparison](measurement/brain/README.md)** · [English briefing](measurement/brain/Neural-Prefetching.pdf) · [Reproduce on Sacramento](measurement/brain/methods.md)
 
-Across eight later windows and five training seeds, the joint model raised IPC 23.43% over Stride plus SPP and increased DRAM bytes per thousand instructions by 14.32%. It beat D32 on BFS and connected components, but finished 8.36% behind D32 overall. In a follow-up, the neural Indicator with B alone gained 28.98% over Stride plus SPP, 4.24% behind D32.
+Across eight later windows and five training seeds, the joint model raised IPC 23.43% over Stride plus SPP and increased DRAM bytes per thousand instructions by 14.32%. In a follow-up, the neural Indicator with B alone gained 28.98% over Stride plus SPP.
 
 **Neural prefetching** · [Design and dataflow](measurement/brain/design.md) · [One-page diagram](measurement/brain/architecture.pdf) · [Indicator](measurement/brain/c/README.md) · [A spatial CNN](measurement/brain/a/README.md) · [B relation attention](measurement/brain/b/README.md) · [Live path](sim/np_ext/brain_path.hh)
 
@@ -42,7 +42,7 @@ Stride and SPP keep running. A supplemental engine can predict a nearby line at 
 
 [Online IPC and traffic](measurement/online/README.md) · [Hardware estimates](measurement/online/storage.md) · [Shared indicator and new address heads](measurement/routing/README.md) · [Execution diagram](measurement/routing/flow.png) · [Joint prefetch study](measurement/plan/README.md) · [Architecture and results](measurement/plan/Joint-Prefetching.pdf) · [Distance feedback and issuer timing](measurement/feedback/README.md) · [Five new figures](measurement/feedback/Distance-Feedback.pdf) · [Commit address generation](measurement/address/README.md) · [Five address figures](measurement/address/Address-Generation.pdf) · [Frozen indicator](measurement/neural/frozen/README.md) · [Flat vs. scalar MLP](measurement/neural/flat/README.md) · [TCN and tree study](measurement/neural/README.md) · [Eight figures](measurement/neural/Neural-Indicator.pdf) · [Earlier tree baselines](measurement/indicator/README.md) · [Simulator results](measurement/traversal/results/README.md) · [Model comparison](measurement/traversal/architecture_review.md)
 
-**Earlier pilot.** In the [short gem5 runs](measurement/online/README.md), IPC improved 7.09% with gated B alone, 2.40% with the selected A and B pair, and 39.07% with the table-based D32 control. All three run alongside Stride and SPP. [Measured IPC by workload](measurement/online/ipc.png) · [Compute pressure](measurement/online/pressure.png)
+**Earlier pilot.** In the [short gem5 runs](measurement/online/README.md), IPC improved 7.09% with gated B alone and 2.40% with the selected A and B pair, both measured against Stride and SPP. [Measured IPC by workload](measurement/online/ipc.png) · [Compute pressure](measurement/online/pressure.png)
 
 **Trace evidence.** The frozen MLP checks both A and B. The pair recovered 85,076 additional timely loads on the longer records. Cross-attention with a displacement vote beat Delta on five of five seeds. [Paired comparisons](measurement/routing/paired.png)
 

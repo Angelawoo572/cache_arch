@@ -168,7 +168,6 @@ def choices(phase):
     if phase == "control":
         return {
             "fast": {},
-            "conventional": {},
             "original": {},
             "b_only": {"a": "off"},
             "shadow": {"suppress": True},

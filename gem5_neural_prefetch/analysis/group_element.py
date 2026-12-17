@@ -122,8 +122,8 @@ def analyze(data, w, edges):
         },
     )
     results = []
-    for arm in ("conventional", "adaptive", "fixed"):
-        for seed in [0] if arm == "conventional" else SEEDS:
+    for arm in ("adaptive", "fixed"):
+        for seed in SEEDS:
             run = data[arm, str(seed), w]
             y = live(run, ref)
             code = (y[a[both]] == 0).astype("u1") + 2 * (y[b[both]] == 0)

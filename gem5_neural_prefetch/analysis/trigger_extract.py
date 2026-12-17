@@ -1,11 +1,12 @@
-"""Build the two M11 replay streams from M10 Fast, with D32 labels for scoring.
+"""Build the two M11 replay streams from M10 Fast.
 
 Both files are dense ten-word little-endian uint64 rows without headers.
 load.bin (commit order): PC, VA, PA, value, width, issue, commit, service,
 stall, flags. Fill rows: tick, PA, then all eight words of the cache line.
 Times and durations are in gem5 ticks. Addresses are byte addresses.
-Flags 0..3 are M10 Fast feedback, 4 marks D32 residuals in the original
-NoPF cohort, 5 marks that cohort itself. Bits 4 and 5 are labels only.
+Flags 0..3 are M10 Fast feedback. Bit 5 marks the original NoPF cohort.
+Bit 4 preserves the archived traversal annotation for byte-identical replay.
+Neither label enters the predictor.
 """
 
 import argparse
@@ -165,8 +166,6 @@ def extract(job):
         "finish_tick": ledger["finish_tick"],
         "stall_ticks": stall,
         "nopf_miss": int(original.sum()),
-        "d32_gap": int(d32.sum()),
-        "joint_gap": int((d32 & gaps).sum()),
         "invalid_pa": missing_pa,
         "invalid_issue": missing_issue,
         "split": split,

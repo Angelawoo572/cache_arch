@@ -3,12 +3,19 @@
 import unittest
 
 import numpy as np
+from indicator_data import fast_metrics
 from indicator_sweep import choose, compact_profiles, profiles
 from indicator_train import metrics, quantize, scores, tree_data
 from sklearn.tree import DecisionTreeRegressor
 
 
 class GateTests(unittest.TestCase):
+    def test_archived_issuer_fields(self):
+        row = {"gaps": 9, "onset": 2, "valid32": 1}
+        archived = dict(row, d32=4, packed_d32_ticks=37, hit_d32=3)
+        self.assertEqual(fast_metrics(archived), row)
+        self.assertEqual(fast_metrics(row), row)
+
     def test_ties(self):
         y = np.array([0, 1, 1, 0])
         q = np.array([0, 128, 128, 128], dtype=np.uint8)

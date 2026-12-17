@@ -4,7 +4,6 @@ from brain_results import group, means, number
 from list_results import exact, key
 from list_trials import RESULT, ROOT, read
 from online_runs import windows, write
-from warning_extract import FAST, TABLE
 
 
 def measures(packets, demands, units):
@@ -49,7 +48,7 @@ def collect():
     control = read(ROOT / "control.csv")
     active = read(RESULT / "later.csv")
     cases = (
-        [r for r in control if r["arm"] in ("fast", "conventional")]
+        [r for r in control if r["arm"] == "fast"]
         + [r for r in old if r["arm"] in ("joint", "b_only")]
         + [r for r in active if r["arm"] != "legacy"]
     )
@@ -57,11 +56,6 @@ def collect():
     if (RESULT / "ablation_coverage.csv").exists():
         cases.extend(read(RESULT / "ablation.csv"))
         timing.extend(read(RESULT / "ablation_coverage.csv"))
-    for r in read(ROOT.parent / "traversal/results/windows.csv"):
-        w = r["workload"] + "__o" + r["offset"]
-        if r["arm"] == TABLE and w in windows():
-            assert r["reference"] == FAST
-            timing.append({**r, "arm": "conventional", "window": w, "seed": "0"})
     measured = exact(timing)
     out = []
     for (arm, s), runs in group(cases, "arm", "seed").items():

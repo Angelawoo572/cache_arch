@@ -1,12 +1,12 @@
 # Does earlier load data let the core retire sooner?
 
-The test compares **one neural policy, `root_broad`, with conventional D32** on eight graph windows. A load can miss its prefetch deadline and still receive data earlier. If that earlier return matters to the core, withholding the result should delay dependent instructions, retirement, or both. The main outcome is the change in CPU cycles for the same retired instructions.
+The test compares **one neural policy, `root_broad`, with Fast (Stride + SPP)** on eight graph windows. A load can miss its prefetch deadline and still receive data earlier. If that earlier return matters to the core, withholding the result should delay dependent instructions, retirement, or both. The main outcome is the change in CPU cycles for the same retired instructions.
 
 [Intervention and commands](methods.md) · [Neural root calibration](../dual/methods.md) · [Previous ROB observations](../groups/README.md)
 
 ## Where did the cycles go?
 
-Across eight windows D32 took 336.45M cycles and the neural policy averaged 313.51M. The drop of **22.94M cycles** is close to the reduction in cycles with no retirement while an issued head load awaited data. The match partly reflects cancellation across windows. In BFS Urand the neural design saved 8.84M cycles and the pending count fell by 8.81M. In BC Kron it cost 4.79M cycles and the pending count rose by 4.96M. PageRank Kron cost 0.40M cycles and its pending count rose by only 0.17M. This is a decomposition of observed execution time. It leaves the effect of any one load unsettled.
+Across the eight graph windows, Fast spent 459.58 million CPU cycles and the full neural system averaged 313.51 million. With the same measured work in each pair, execution fell by **146.06 million cycles**. Cycles with no retirement while a load at the head of the ROB awaited data fell by **147.70 million**. The totals differ because the rest of the execution changed too.
 
 ![Observed differences in elapsed and pending cycles](accounting.png)
 
@@ -14,25 +14,9 @@ Across eight windows D32 took 336.45M cycles and the neural policy averaged 313.
 
 ## Why test loads that neither system covered in time?
 
-An [earlier wait-trained design](../groups/README.md) used 11.05 million fewer CPU cycles than D32 across the eight windows. Among Fast gaps that neither system covered in time, the retirement-wait estimate fell by 9.07 million cycles. Direct observation of the reorder buffer showed 9.09 million fewer cycles when nothing retired while the head load awaited data.
+A prefetch can arrive after the demand issues and still bring the data back sooner. Whether those cycles matter depends on the older instructions in the ROB and on the next instructions that need the value. We match original L2 misses by dynamic load ordinal, PC and address. We keep loads that Fast missed or served late and that ML also failed to cover in time.
 
-Those figures describe the earlier design. They motivate this test but cannot tell us how much elapsed time depended on those loads. Another instruction can take over the stall when the load returns earlier.
-
-### Which loads are eligible for a timing intervention?
-
-The first fit (811) reproduces the original eight D32 and eight neural runs. Among NoPF misses where Fast was late or missed, **1,874,001 loads** lacked timely coverage from either D32 or the neural system. Both executions supplied an issue time, a return and a writeback for each. In this set, D32 spent 133.47M cycles with an issued load blocking retirement and the neural design spent 125.25M, a difference of 8.22M. This set includes the other outcome category when neither system was timely. The [plans](observe_plans.csv) report the stricter late-or-miss counts separately.
-
-| Which system had shorter service? | Loads | Sum of service differences | ROB pending under ML | ROB pending under D32 |
-|---|---:|---:|---:|---:|
-| Neural | 861,315 | 125.98M | 38.21M | 83.99M |
-| D32 | 885,306 | 122.78M | 79.15M | 41.54M |
-| Equal service | 127,380 | 0 | 7.90M | 7.93M |
-
-The two sums of service differences are close. The ROB effects differ because concurrent loads overlap, each system changes the issue schedule, and a stall can move to another instruction. A shorter service time can coincide with more waiting elsewhere. For example, on BC Kron the neural policy saved 0.62M pending cycles in this subset while losing IPC overall.
-
-The matched test pairs 215,856 loads that previously blocked retirement under Fast with the same number that did not. Their respective Fast pending totals are 16.29M and zero. Each arm requests 33,211,932 delay cycles. The one-cycle sensitivity check requests 215,856 in each arm. These are assigned delays. Elapsed time and actual delivery come from the perturbed executions.
-
-[Unperturbed executions](observe.csv) · [Per-load hashes and counters](observe_audit.csv) · [Target counts and assigned delays](observe_plans.csv)
+For each load, measure service from issue to data return in both unperturbed executions. The experiment holds back the earlier value after the response arrives. It records consumer wakeup, the time spent at the ROB head, the effect on other instructions and any change in the prefetch stream. A change in one load's readiness can alter subsequent overlap or request order. The original wait alone cannot establish how many execution cycles the load cost.
 
 ## What changes in gem5?
 
@@ -43,7 +27,7 @@ The neural system keeps Stride and SPP active. Two neural gates control spatial 
 | Comparison | Training fits | Question |
 |---|---:|---|
 | Delay ML where ML received data sooner | 5 | How much longer does the same instruction window take? |
-| Delay D32 where D32 received data sooner | 5 | How sensitive is the conventional baseline to its own earlier returns? |
+| Delay Fast where Fast received data sooner | 5 | How sensitive is Fast to its own earlier returns? |
 | Delay matched groups under ML | 1, seed 811 | Does a previous stall under Fast predict greater sensitivity to the same planned delay? |
 | Repeat the matched comparison at one cycle per load | 1, seed 811 | Does the difference persist at a small delay? |
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "measurement"
 OUT = ROOT / "brain"
-ARMS = {"m9_fast_d64_h2_w4_b2": "Fast", "m9_all_d32_h2_w4_b2": "D32"}
+FAST = "m9_fast_d64_h2_w4_b2"
 
 
 def rows(file):
@@ -31,11 +31,11 @@ def kind(shift):
 
 
 def later(r):
-    return r["workload"].startswith("gap_") and r["offset"] != "0" and r["arm"] in ARMS
+    return r["workload"].startswith("gap_") and r["offset"] != "0" and r["arm"] == FAST
 
 
 def identity(r):
-    return r["workload"] + "__o" + r["offset"], ARMS[r["arm"]]
+    return r["workload"] + "__o" + r["offset"]
 
 
 def main():
@@ -51,16 +51,13 @@ def main():
         if r["profile"] == "reference" and r["tap"] == "all"
     }
     inputs = []
-    for w, arm in sorted(ref):
-        if arm != "Fast":
-            continue
+    for w in sorted(ref):
         t = taps[w]
         h = times[w]
         inputs.append(
             dict(
                 window=w,
-                ipc_fast=ref[w, arm]["ipc"],
-                ipc_d32=ref[w, "D32"]["ipc"],
+                ipc_fast=ref[w]["ipc"],
                 **{
                     k: int(t[k])
                     for k in (
@@ -95,8 +92,8 @@ def main():
         assert tail >= -0.1
         parts.append(
             dict(
-                window=key[0],
-                arm=key[1],
+                window=key,
+                arm="Fast",
                 stall=total,
                 **{
                     k: values[k]
@@ -107,16 +104,11 @@ def main():
         )
     write("mechanisms", parts)
     summary = []
-    for label in ["Fast", "D32"]:
-        for scope in ("all", "no_pr"):
-            use = [
-                r
-                for r in parts
-                if r["arm"] == label and (scope == "all" or not r["window"].startswith("gap_pr_"))
-            ]
-            totals = {k: math.fsum(r[k] for r in use) for k in list(parts[0])[2:]}
-            totals["scale4_8_pct"] = 100 * (totals["scale4"] + totals["scale8"]) / totals["stall"]
-            summary.append(dict(arm=label, scope=scope, **totals))
+    for scope in ("all", "no_pr"):
+        use = [r for r in parts if scope == "all" or not r["window"].startswith("gap_pr_")]
+        totals = {k: math.fsum(r[k] for r in use) for k in list(parts[0])[2:]}
+        totals["scale4_8_pct"] = 100 * (totals["scale4"] + totals["scale8"]) / totals["stall"]
+        summary.append(dict(arm="Fast", scope=scope, **totals))
     write("mechanism_summary", summary)
 
 

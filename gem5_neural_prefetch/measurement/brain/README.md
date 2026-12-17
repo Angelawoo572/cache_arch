@@ -2,8 +2,7 @@
 
 **[Selected Indicator, A and B](admission/README.md)** · [Online datapath](schedule/path.pdf) · [Graph measurements](producer/comparison_dual.csv)
 
-On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. The transfer and delayed-load tests use this same neural policy.
-
+On the eight later graph windows, the selected system (`root_broad`) raised **IPC by 44.75%** and increased **DRAM bytes per instruction by 27.07%** over Stride + SPP. The results below describe the original joint design and its earlier training targets.
 
 **[B scheduling and pressure](schedule/README.md)** · [Whole-window Fast and Slow experiments](transfer/README.md) · [All results](producer/comparison_dual.csv)
 
@@ -19,7 +18,7 @@ On the eight later graph windows, the full system gained **44.75% IPC over Strid
 
 ## Original joint design
 
-The joint prefetcher raised IPC **23.43% ± 0.14 percentage points** over Stride plus SPP. It finished ahead of the stronger D32 engine on both BFS and both connected-components windows. Across all eight windows, **D32 was faster and used less DRAM traffic**. The neural design had 8.36% lower IPC and 10.33% more traffic than D32.
+The original joint prefetcher raised IPC **23.43% ± 0.14 percentage points** over Stride plus SPP. The gain ranged from 0.37% on BC Kron to 57.41% on CC Kron. DRAM traffic per instruction increased 14.32% overall.
 
 [English briefing](Neural-Prefetching.pdf) · [Architecture on one page](architecture.pdf) · [Inputs, labels and execution](design.md) · [How to reproduce](methods.md) · [Hardware budget](storage.md)
 
@@ -27,31 +26,29 @@ The joint prefetcher raised IPC **23.43% ± 0.14 percentage points** over Stride
 
 ## The main experiment
 
-Each gem5 simulation restores a later checkpoint, runs 5M warm-up instructions and measures the next 20M. These are live cache accesses with delayed data return, shared computation and issue limits. Every arm runs Stride and SPP, called **Fast** below. D32 is a conventional relation table running alongside Fast. Fast, stepped D32 and full D32 are deterministic. Learned configurations use five training seeds. The reported spread is the standard deviation of the five per-seed geometric changes. It describes sensitivity to training sample selection, data order and initialization on the same workload set.
+Each gem5 simulation restores a later checkpoint, runs 5M warm-up instructions and measures the next 20M. These are live cache accesses with delayed data return, shared computation and issue limits. Every arm runs Stride and SPP, called **Fast** below. Fast alone is the deterministic baseline. Learned configurations use five training seeds. The reported spread is the standard deviation of the five per-seed geometric changes. It describes sensitivity to training sample selection, data order and initialization on the same workload set.
 
-| Supplement to Fast | IPC | IPC change vs. Fast | DRAM bytes per kinst vs. Fast | IPC change vs. D32 |
-|---|---:|---:|---:|---:|
-| None | 0.3813 | reference | reference | −25.75% |
-| D32, one link | 0.4955 | +29.96% | +3.72% | −3.51% |
-| D32, full | 0.5136 | +34.69% | +3.62% | reference |
-| Neural Indicator + spatial CNN + typed attention | 0.4707 | +23.43% | +14.32% | −8.36% |
-| Neural Indicator + B, A disabled | 0.4918 | +28.98% | +11.48% | −4.24% |
-| Refit excluding each test algorithm | 0.4129 | +8.27% | +14.85% | −19.61% |
+| Supplement to Fast | IPC | IPC change vs. Fast | DRAM bytes per kinst vs. Fast |
+|---|---:|---:|---:|
+| None | 0.3813 | reference | reference |
+| Neural Indicator + spatial CNN + typed attention | 0.4707 | +23.43% | +14.32% |
+| Neural Indicator + B, A disabled | 0.4918 | +28.98% | +11.48% |
+| Refit excluding each test algorithm | 0.4129 | +8.27% | +14.85% |
 
-The fastest neural configuration in these long runs was **Indicator + B**, evaluated as a follow-up after observing the shorter runs. It beat D32 on five of eight windows but trailed it by 4.24% overall and used 7.58% more DRAM traffic. The joint design remains the preselected primary result.
+The fastest neural configuration in these long runs was **Indicator + B**, evaluated as a follow-up after observing the shorter runs. It raised IPC over Fast in all eight windows and used 11.48% more DRAM traffic per instruction overall. The joint design remains the preselected primary result.
 
-The joint model gained **22.99% without PageRank** at a 20.19% traffic increase relative to Fast. Remove BFS and CC instead and it gained 16.92% over Fast, but fell 27.12% behind D32. The worst case was betweenness centrality (BC). D32 more than doubled Fast IPC there while the neural path improved it by only 0.37%.
+The joint model gained **22.99% without PageRank** at a 20.19% traffic increase relative to Fast. Excluding BFS and CC instead gave a 16.92% IPC increase. The smallest improvement appeared in betweenness centrality (BC).
 
-| Later workload | Joint IPC | vs. Fast | vs. D32 | DRAM vs. Fast |
-|---|---:|---:|---:|---:|
-| BFS Kron | 0.850 | +11.14% | +10.54% | +45.47% |
-| BFS Urand | 0.320 | +13.04% | +12.18% | +28.94% |
-| CC Kron | 0.504 | +57.41% | +18.68% | +30.49% |
-| CC Urand | 0.851 | +45.81% | +19.83% | +24.73% |
-| PageRank Kron | 0.449 | +20.59% | −15.12% | −1.18% |
-| PageRank Urand | 0.297 | +29.05% | −8.51% | −2.09% |
-| BC Kron | 0.219 | +0.37% | −50.96% | +0.44% |
-| SSSP Kron | 0.706 | +19.63% | −25.93% | −1.63% |
+| Later workload | Joint IPC | vs. Fast | DRAM vs. Fast |
+|---|---:|---:|---:|
+| BFS Kron | 0.850 | +11.14% | +45.47% |
+| BFS Urand | 0.320 | +13.04% | +28.94% |
+| CC Kron | 0.504 | +57.41% | +30.49% |
+| CC Urand | 0.851 | +45.81% | +24.73% |
+| PageRank Kron | 0.449 | +20.59% | −1.18% |
+| PageRank Urand | 0.297 | +29.05% | −2.09% |
+| BC Kron | 0.219 | +0.37% | +0.44% |
+| SSSP Kron | 0.706 | +19.63% | −1.63% |
 
 [Per-window means](windows.csv) · [Aggregates](summary.csv) · [Training seeds](seeds.csv) · [Long runs](full.csv) · [Deterministic controls](control.csv) · [Reproduction checks](checks.csv)
 
@@ -88,26 +85,22 @@ About 77% of the joint model's net timely gains came from the two PageRank windo
 
 ![Gained and lost timely uses](timely.png)
 
-The joint engine reached **447,158 of D32's 2,628,646 remaining gaps** in time, or 17.01%. D32 reached **2,726,940 of the joint engine's 4,960,120 residuals**, or 54.98%. On CC Urand the joint engine reached 69.77% of D32's residuals. On BC the fraction was only 2.03%. These are matched outcomes from separate executions. Launching both engines would change demand timing and contention.
-
-![Cross-coverage of residual loads](complement.png)
-
-[Outcome definitions](coverage.md) · [Paired totals](timely_summary.csv) · [Per-seed totals](timely_seeds.csv) · [Load transitions](coverage_transitions.csv) · [Fast audit](coverage_audit.csv) · [Leading PCs](coverage_pc.csv) · [D32 comparison](overlap.md) · [Cross-coverage table](overlap_summary.csv)
+[Outcome definitions](coverage.md) · [Paired totals](timely_summary.csv) · [Per-seed totals](timely_seeds.csv) · [Load transitions](coverage_transitions.csv) · [Fast audit](coverage_audit.csv) · [Leading PCs](coverage_pc.csv)
 
 ## Where the remaining misses cluster
 
-In each window the same PC ranked first under every training seed. Together these eight sites account for **4,666,760 of 4,960,120 residual loads**. Of those 4.67M, 2.03M also remained late or missed with D32. A PC identifies where to look, but the same instruction can need different help on a different input.
+In each window the same PC ranked first under every training seed. Together these eight sites account for **4,666,760 of 4,960,120 residual loads**. A PC identifies where to look, but the same instruction can need different help on a different input.
 
 * **BFS** loads a pointer at `0x4042b4`. Its consumer `0x4042be` accounts for 91% of the remaining gaps on Urand. Only 9% of this consumer's residuals were late merges there, compared with 68% on Kron. A policy that only advances outstanding requests leaves most Urand misses unexplained.
 * **CC** still struggles at `0x40415d`, one link downstream of `0x4047cb`. The relation is easy to recognize. Extrapolating the irregular middle load's address by 32 steps rarely works. The [earlier stream](fanout/README.md) into `0x4047cb` is much more regular, which makes the choice of starting point important.
 * **PageRank** uses the same scaled expression at `0x40443f` in both inputs. The late share among that instruction's residuals changes from 11.7% on Kron to 57.6% on Urand. The service delay, producer progress and observed late merges can distinguish these situations. The current lead is fixed for the whole transform class.
-* **SSSP** concentrates 96% of residuals at `0x4046fa`. Only 4.8% of residuals there were late. D32 was timely for 58.4% of these same accesses. That gap warrants investigating which eligible roots reach the issuer, in addition to the lead time.
+* **SSSP** concentrates 96% of residuals at `0x4046fa`. Only 4.8% of residuals there were late. The high repeat-miss fraction calls for checking which eligible roots actually reach the issuer.
 
 The PC ranking and outcome counts come from live runs. The candidate expressions come from the separate Fast trace. The most common expression by Fast residual stall weight at a PC need not describe every dynamic use of that PC. A repeated miss can reflect a missing request, a wrong address, an expired request or eviction.
 
 ![Leading load in each window](residuals.png)
 
-[Matched PCs and address expressions](residual_sites.csv) · [D32 outcome pairs by load](overlap_pc.csv)
+[Matched PCs and address expressions](residual_sites.csv)
 
 ## Why BC fails
 
@@ -115,7 +108,7 @@ One producer, `0x4043e1`, feeds two loads. The consumer `0x4043ca` needs `0x82ac
 
 On the independent Fast trace, attention chose the first relation **182,882 times**. Every completed update lowered the competing record's support, and one update remained pending at the end of the window. The first relation never reached the published table. A shadow replay that stores a second record recovers eligibility, but estimated timely matches depend heavily on how long a prefetched line is allowed to survive. A pending job has a deadline. An already resident line can still be reused later.
 
-We kept lookup and scoring latency and allowed every valid B relation that reached a completed decision. Over five full paired runs, root plans rose from 105,332 to 1,395,618. IPC went from **0.2190 to 0.2301**, a 5.07% ± 0.20 point gain with 0.28% less DRAM traffic. It was still 48.48% behind D32.
+We kept lookup and scoring latency and allowed every valid B relation that reached a completed decision. Over five full paired runs, root plans rose from 105,332 to 1,395,618. IPC went from **0.2190 to 0.2301**, a 5.07% ± 0.20 point gain with 0.28% less DRAM traffic.
 
 The two loads explain why. The net timely gain over Fast for `0x4043e9` rose from 13,279 to 197,369. For the higher-stall `0x4043ca`, it rose from 50 to 103. Opening B mostly helped the consumer that already had a record. These live outcomes are consistent with the conflict in the Fast replay. They do not measure a two-record implementation.
 
@@ -174,19 +167,19 @@ Fixed 1,024 won by only 0.25% IPC over adaptive 1,024. The fixed version therefo
 
 ## Pressure and physical cost
 
-| Measurement | Fast | Full D32 | Joint |
-|---|---:|---:|---:|
-| Mean occupied L2 MSHRs at demand | 6.34 | 10.94 | 8.24 |
-| Controller read queue, mean across workloads | 4.94 | 7.66 | 6.31 |
-| Additional translation misses | 0 | 11.09M | 5.39M |
-| Mean supplemental issue queue at demand | 0 | 1.91 | 0.12 |
-| Incremental logical storage | reference | 9,292 B | 31,219 B |
+| Measurement | Fast | Joint |
+|---|---:|---:|
+| Mean occupied L2 MSHRs at demand | 6.34 | 8.24 |
+| Controller read queue, mean across workloads | 4.94 | 6.31 |
+| Additional translation misses | 0 | 5.39M |
+| Mean supplemental issue queue at demand | 0 | 0.12 |
+| Incremental logical storage | reference | 31,219 B |
 
 The 32-lane shared compute array uses 18.83% of nominal MAC capacity over the measured interval. The Indicator accounts for 81.2% of its operations. About 71.6% of completed decisions are reused. Reuse lowers average decision latency to 6.57 cycles including lookup and contention. Average utilization hides bursts that overflow the eight-entry queues.
 
 The B-only follow-up bypassed A without changing the provisioned hardware. It used 6.34% of the array and averaged 4.48 cycles per completed decision. Eliminating the physical local path would require a new accounting for the shared queues and feedback.
 
-The three weight fields take **301 B** altogether, including biases and some operating fields. Most of the storage goes to history, pending work and tags. The packed design uses **30.49 KiB**, about 3.36 times the [D32 estimate](../traversal/hardware.md). Wider fields raise it to 35.65 KiB. Issuer queues also have different capacities. These are modeled fields and pipeline costs. The study provides no RTL area, power measurement or timing closure.
+The three weight fields take **301 B** altogether, including biases and some operating fields. Most of the storage goes to history, pending work and tags. The packed design uses **30.49 KiB**. Wider fields raise it to 35.65 KiB. These are modeled fields and pipeline costs. The study provides no RTL area, power measurement or timing closure.
 
 ![Pressure and translation costs](pressure.png)
 

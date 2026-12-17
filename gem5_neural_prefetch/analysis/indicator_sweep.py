@@ -5,7 +5,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from indicator_data import OUT, RAW, STUDY, read, save, windows
+from indicator_data import OUT, RAW, STUDY, fast_metrics, read, save, windows
 from indicator_train import CFG, DEPLOY, kernel, later
 
 POINTS = CFG["cutoffs"]
@@ -150,7 +150,11 @@ def replay(task):
             "eligible": int(meta["eligible"]),
         }
         record.update(
-            {k: int(v) for k, v in r.items() if k not in ("scorefile", "lane_file", "name")}
+            {
+                k: int(v)
+                for k, v in fast_metrics(r).items()
+                if k not in ("scorefile", "lane_file", "name")
+            }
         )
         assert record["events"] == int(meta["events"]) and record["gaps"] == int(row["gaps"])
         assert not record["lane_clipped"] and record["selected"] <= record["eligible"]

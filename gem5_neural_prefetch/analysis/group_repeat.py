@@ -52,7 +52,7 @@ def main():
         write(OUT / "profile_transfer.csv", [r for _, counts in masks for r in counts])
         meta = {r["window"]: r for r, _ in masks}
         tasks = [r for (a, s, w), r in data.items() if int(s) != SEEDS[0] and a != "adaptive"]
-        # The two conventional executions are deterministic and shared.
+        # Each fit uses the same deterministic Fast execution.
         f = partial(analyze, metadata=meta, do_replay=True, partition=DISCOVERY, namespace="repeat")
         result = list(pool.map(f, tasks))
     rows = [r for part, _ in result for r in part]
@@ -62,7 +62,7 @@ def main():
             r["group"] = REST
     summary = combine(rows)
     for r in summary:
-        assert r["seeds"] == (1 if r["arm"] in ("fast", "conventional") else len(SEEDS) - 1)
+        assert r["seeds"] == (1 if r["arm"] == "fast" else len(SEEDS) - 1)
     write(OUT / "repeat_groups.csv", summary)
     write(OUT / "repeat_by_seed.csv", rows)
     write(OUT / "repeat_replay.csv", events)

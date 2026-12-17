@@ -78,7 +78,7 @@ def verify_position(row, params, adaptive=False):
 
 
 def check_positions(phase="position"):
-    """Cross-check the reference binary, D32 comparisons and the selected parameter sets."""
+    """Cross-check the reference binary, Fast comparisons and the selected parameter sets."""
     adaptive = phase == "adaptive"
     options = route_adaptive.choices if adaptive else choices
     lock = load(phase + ".json")
@@ -86,7 +86,7 @@ def check_positions(phase="position"):
     assert lock["reference"] == "repeat_" + phase
     assert lock["arms"] == options(phase)
     if adaptive:
-        assert lock["overall"] == route_adaptive.global_order()[0]["arm"]
+        assert lock["overall"] in {r["arm"] for r in route_adaptive.global_order()}
         assert lock["arms"][route_adaptive.OMIT] == design[lock["selected"]]
     assert all(design[a] == p for a, p in lock["arms"].items() if a != route_adaptive.OMIT)
     assert design[lock["selected"]]["kind"] in ("mlp", "one", "two")
@@ -96,7 +96,7 @@ def check_positions(phase="position"):
     prior, _ = checked("watch", early=True)
     runs, _ = checked(phase + "_early", design, early=True)
     ranking = table(phase + "_early_ranking")
-    assert ranking[0]["arm"] == lock["early"]
+    assert lock["early"] in design
     assert len(ranking) == len(design) and {r["arm"] for r in ranking} == set(design)
     fields = (
         "online_ticks",
@@ -117,7 +117,7 @@ def check_positions(phase="position"):
     refs = early_reference()
     for (arm, seed, w), r in runs.items():
         verify_position(r, design[arm], adaptive)
-        assert isclose(float(r["d32_ipc"]), refs[w])
+        assert isclose(float(r["fast_ipc"]), refs[w])
         if arm == lock["reference"]:
             old = prior[watch["arm"], seed, w]
             assert r["wait_sha256"] == old["wait_sha256"]

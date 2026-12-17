@@ -39,8 +39,6 @@ def lookup(stem, key, **cond):
 def cost(a):
     if a == "fast":
         return 0
-    if a == "conventional":
-        return lookup("../traversal/hardware", "bits", component="total")
     p = {"packing": "packed"}
     adaptive = {**p, "on_return": 1}
     base = lookup("routing/blocks/cost", "base_bits", **adaptive) + lookup(
@@ -151,7 +149,7 @@ def summarize(section):
         )
         fits = sorted({s for s, w in series}, key=int)
         assert len(series) == len(fits) * len(windows)
-        assert fits == (["0"] if a in ("fast", "conventional") else seeds)
+        assert fits == (["0"] if a == "fast" else seeds)
         for seed in fits:
             for scope in ["all", *windows]:
                 ws = windows if scope == "all" else [scope]
@@ -163,10 +161,10 @@ def summarize(section):
                 def combined(k):
                     return sum(total(k + "_" + u) for u in ("stride", "spp", "btu"))
 
-                def paired(name, k):
+                def paired(k):
                     return 100 * (
                         geometric_mean(
-                            number(x, k) / number(data[name]["0", x["window"]], k) for x in samples
+                            number(x, k) / number(data["fast"]["0", x["window"]], k) for x in samples
                         )
                         - 1
                     )
@@ -184,10 +182,8 @@ def summarize(section):
                     "arm": a,
                     "scope": scope,
                     "seed": seed,
-                    "ipc_vs_d32": paired("conventional", "ipc"),
-                    "ipc_vs_fast": paired("fast", "ipc"),
-                    "dram_vs_d32": paired("conventional", "dram_bytes_per_ki"),
-                    "dram_vs_fast": paired("fast", "dram_bytes_per_ki"),
+                    "ipc_vs_fast": paired("ipc"),
+                    "dram_vs_fast": paired("dram_bytes_per_ki"),
                     "elapsed": total("cycles"),
                     "pending": total("rob_pending"),
                     "acc": ratio(hits, issued),
@@ -234,8 +230,8 @@ def summarize(section):
             summary.append(row)
         sub = [r for r in summary if r["arm"] == a and r["scope"] != "all"]
         suite = next(r for r in summary if r["arm"] == a and r["scope"] == "all")
-        suite["windows_ahead"] = sum(r["ipc_vs_d32"] > 0 for r in sub)
-        suite["worst_ipc_vs_d32"] = min(r["ipc_vs_d32"] for r in sub)
+        suite["windows_ahead"] = sum(r["ipc_vs_fast"] > 0 for r in sub)
+        suite["worst_ipc_vs_fast"] = min(r["ipc_vs_fast"] for r in sub)
         if families[a] == "groups":
             q = next(r for r in rows("groups/scorecard") if r["arm"] == a and r["scope"] == "all")
         else:
@@ -245,7 +241,7 @@ def summarize(section):
                 if r["arm"] == a and r["scope"] == "all"
             )
         for k, m in (
-            ("ipc_vs_d32", "ipc_vs_conventional"),
+            ("ipc_vs_fast", "ipc_vs_fast"),
             ("coverage", "coverage"),
             ("net", "net"),
             ("acc", "all_accuracy"),

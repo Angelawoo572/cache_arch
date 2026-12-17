@@ -280,7 +280,7 @@ def paired_wait(record, subset, cov):
         count = sum(int(cov[key(r)][k]) for r in subset)
         t = {
             c: sum(float(cov[key(r)][k + "_" + c + "_cycles"]) for r in subset)
-            for c in ("fast", "d32", "arm")
+            for c in ("fast", "arm")
         }
         yield {
             **record,
@@ -289,7 +289,6 @@ def paired_wait(record, subset, cov):
             **{c + "_cycles": v for c, v in t.items()},
             **{c + "_per_load": ratio(v, count) for c, v in t.items()},
             "vs_fast_cycles": t["arm"] - t["fast"],
-            "vs_d32_cycles": t["arm"] - t["d32"],
         }
 
 
@@ -349,7 +348,7 @@ def summary(phases):
             partition = list(paired_wait(ident, part, cov))
             assert abs(sum(x["arm_cycles"] for x in partition) - row["load_wait_cycles"]) < 1e-5
             times.extend(partition)
-            for b in ("fast", "conventional", "original", "b_only"):
+            for b in ("fast", "original", "b_only"):
                 if s == "0" and b not in CONTROLS:
                     continue
                 matched = [refs[b, "0" if b in CONTROLS else s, r["window"]] for r in part]
@@ -379,7 +378,6 @@ def summary(phases):
                     round(r[k], 4)
                     for k in (
                         "ipc_vs_fast",
-                        "ipc_vs_conventional",
                         "gap_coverage",
                         "mlp",
                         "wait_vs_fast",

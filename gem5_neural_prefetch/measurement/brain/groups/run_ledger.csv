@@ -55,14 +55,6 @@ head,adaptive,gap_cc_urand20__o40000000,12829,20000000,23412956.0,4646978,a55235
 head,adaptive,gap_pr_kron20__o300000000,12829,20000000,38094395.0,7829002,88d8e34f591f328a5c13182372a5292491e1f5734477d7eba0b37fd1a2e83d40,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,48,0
 head,adaptive,gap_pr_urand20__o300000000,12829,20000000,59924845.0,7807285,fc88df2e703236eeccb7bc3987c259a1033498f24cf1ae1aed400c42b7841b8c,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,39,0
 head,adaptive,gap_sssp_kron20__o300000000,12829,20000000,21915086.0,8300523,cf6135f752e10c0676df070b513d32eb16c336eabdb25a45a7d9edda337d9eae,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,50,0
-head,conventional,gap_bc_kron20__o300000000,0,20000000,44783907.0,4940253,ca9256848a80b0ebf93d33eb8d7617c647a028b7f68de91c040dc7a7447fee4b,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,5,0
-head,conventional,gap_bfs_kron20__o30000000,0,20000000,26007151.0,5863143,d72d69d42e95533a2f134f866f900cad2b2fc687e30693f89e9da0961ee55f69,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,2,0
-head,conventional,gap_bfs_urand20__o30000000,0,20000000,70018092.0,5744524,b83fedc18d0783088d86b296a940c2e961942cbf2be7bb049ec852461b6c82be,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,34,0
-head,conventional,gap_cc_kron20__o40000000,0,20000000,47117719.0,4859413,fb53807ad1c62c0c47eb453b4355fa572dee4702f51417c0c7c06c8839117324,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,2,0
-head,conventional,gap_cc_urand20__o40000000,0,20000000,28165537.0,4646978,2ffeebea1acbdcd6c02214747a853c9c158e1ce332513adb7295409cdcfa03c7,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,6,0
-head,conventional,gap_pr_kron20__o300000000,0,20000000,37811715.0,7829002,4cfc913edc0e560465f952e9787235c623a8a4b0a23fb5a3dc821dae2a9f40e5,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,49,0
-head,conventional,gap_pr_urand20__o300000000,0,20000000,61551871.0,7807285,14208d2048334912e9d992993bb0280857d5f289f86be1a2e2b4e0e6dc9655a4,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,44,0
-head,conventional,gap_sssp_kron20__o300000000,0,20000000,20992150.0,8300523,dde42b2bef584f4f716483f05d785f7c1776fb606bb73086d691730eaf2db459,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,44,0
 head,fast,gap_bc_kron20__o300000000,0,20000000,91667332.0,4940253,29551e1820fafcad93681ca920703f63e791a778e832c668f44f6dece52db59a,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,6,0
 head,fast,gap_bfs_kron20__o30000000,0,20000000,26147544.0,5863143,9b1ab309682f0235c00cdc0258a1eb872f2f7f014d39690e75585fb83e30fa3e,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,2,0
 head,fast,gap_bfs_urand20__o30000000,0,20000000,70554812.0,5744524,f9a500c864e08e6ac1ed07c2bf0b7435d34c18d95ba6f9d3547885554d8e8d53,/home/qianruw/cache/.runtime/brain/group_rob.opt,1,34,0

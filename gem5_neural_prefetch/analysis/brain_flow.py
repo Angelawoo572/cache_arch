@@ -96,7 +96,7 @@ def pressure():
     ):
         ax = frame(f, x, 0.22, labels(ws) if j == 0 else [""] * len(ws), title, units, 0.21, 0.43)
         for k, (arm, col, name) in enumerate(
-            [("fast", DIM, "Fast"), ("joint", TEAL, "Joint"), ("conventional", PURPLE, "D32")]
+            [("fast", DIM, "Fast"), ("joint", TEAL, "Joint")]
         ):
             out = []
             for w in ws:
@@ -112,11 +112,11 @@ def pressure():
                         - 1
                     )
                 out.append(y)
-            ax.barh(np.arange(len(ws)) + (k - 1) * 0.24, out, height=0.195, color=col, label=name)
+            ax.barh(np.arange(len(ws)) + (k - 0.5) * 0.32, out, height=0.26, color=col, label=name)
         ax.axvline(0, lw=0.8, color=INK)
         ax.legend(
             loc="lower center",
-            ncol=3,
+            ncol=2,
             bbox_to_anchor=(0.5, 1.0),
             frameon=False,
             fontsize=10.1,
@@ -127,39 +127,6 @@ def pressure():
     save(f, "pressure")
 
 
-def complement():
-    f = sheet(
-        "FULL GEM5    /    COMPLEMENTARITY",
-        "Which late or missed loads did the other design reach?",
-        "A rescue is a timely first use on a load that remained late or missed under the alternative. Each bar uses its own residual denominator.",
-        "Paired by committed load on the fixed no-prefetch L2 miss cohort. These arms ran separately. The overlap does not estimate the speedup of a combined engine.",
-    )
-    table = {r["scope"]: r for r in rows("overlap_summary") if r["cohort"] == "original"}
-    order = sorted(w for w in table if w.startswith("gap_")) + ["all", "no_pr"]
-    for i, (field, title, col) in enumerate(
-        [
-            ("joint_rescue_share", "Joint timely among D32 residuals", TEAL),
-            ("d32_rescue_share", "D32 timely among joint residuals", PURPLE),
-        ]
-    ):
-        names = labels(order[:-2]) + ["All eight", "Without PR"]
-        ax = frame(
-            f,
-            0.17 + i * 0.421,
-            0.35,
-            names if i == 0 else [""] * len(order),
-            title,
-            "Share of residual loads (%)",
-        )
-        v = [100 * float(table[w][field]) for w in order]
-        ax.barh(range(len(v)), v, height=0.57, color=col)
-        ax.axhline(len(v) - 2.5, color=GRID)
-        ax.set_xlim(0, 81)
-        for j, n in enumerate(v):
-            ax.text(n + 1, j, f"{n:.1f}", ha="left", va="center", weight="bold", size=11)
-    save(f, "complement")
-
-
 def residuals():
     data = rows("residual_sites")
     all_loads = sum(float(r["window_residual"]) for r in data)
@@ -168,7 +135,7 @@ def residuals():
         "FULL GEM5    /    RESIDUAL LOADS",
         "Which load still needs help?",
         f"The leading PC in each window accounts for {ratio:.1%} of all joint residuals in aggregate. All five training seeds agree on each leading PC.",
-        "Residuals are late merges or repeat misses in the original no-prefetch L2 miss cohort. D32 uses the same load instances in a separate run.",
+        "Residuals are late merges or repeat misses in the original no-prefetch L2 miss cohort. The leading PC has the largest number of residual loads.",
     )
     left = [
         (0.044, "Window", labels([r["window"] for r in data])),
@@ -182,12 +149,11 @@ def residuals():
         for j, v in enumerate(values):
             f.text(x, y0 - j * dy, v, color=INK, size=11.5, ha=align, va="center")
     for x, title, key, c in [
-        (0.389, "Share of window", "share_of_window", COBALT),
-        (0.588, "Late at this PC", "late_share", AMBER),
-        (0.788, "Timely with D32", "d32_rescue_share", PURPLE),
+        (0.414, "Share of window", "share_of_window", COBALT),
+        (0.709, "Late at this PC", "late_share", AMBER),
     ]:
         f.text(x, 0.696, title, size=11, weight="bold", color=INK)
-        ax = f.add_axes([x, y0 - dy * (len(data) - 0.5), 0.164, dy * len(data)])
+        ax = f.add_axes([x, y0 - dy * (len(data) - 0.5), 0.24, dy * len(data)])
         ax.set_axis_off()
         ax.set_ylim(len(data) - 0.5, -0.5)
         ax.set_xlim(0, 1.57)
@@ -200,7 +166,7 @@ def residuals():
     f.text(
         0.044,
         0.141,
-        "The first fraction uses all residuals in the window. The other two use only those at the listed PC.",
+        "The first fraction uses all residuals in the window. The second uses only those at the listed PC.",
         size=11.3,
         color=DIM,
     )
@@ -267,4 +233,3 @@ if __name__ == "__main__":
     paired()
     activity()
     pressure()
-    complement()

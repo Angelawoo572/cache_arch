@@ -6,7 +6,7 @@
 
 [Eight figures](Neural-Indicator.pdf) · [Methods and commands](methods.md) · [Integer models](models/) · [Five-seed results](comparison.csv) · [Architecture search](stream_search.csv) · [State updates](history.md) · [Hardware](stream_cost.md)
 
-All experiments ran on Sacramento CPUs. We used recorded gem5 traffic with L1D Stride and L2 SPP always on. The replay holds demand timing and conventional handoffs fixed. **These numbers measure prediction quality and scheduling opportunities. They cannot establish IPC, pollution, energy or net traffic.** Only the [previous table engine](../traversal/results/README.md) has closed-loop results.
+All experiments ran on Sacramento CPUs. We used recorded gem5 traffic with L1D Stride and L2 SPP always on. The replay holds demand timing and conventional handoffs fixed. **These numbers measure prediction quality and scheduling opportunities. They cannot establish IPC, pollution, energy or net traffic.** The [later online study](../online/README.md) measures IPC and traffic in closed-loop execution.
 
 ![Indicator from commit feedback to the common issuer](architecture.png)
 

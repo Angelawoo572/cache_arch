@@ -1,10 +1,9 @@
-"""Is a D32-only gap in the address range of any earlier local query?"""
+"""Is a Fast gap in the address range of any earlier local query?"""
 
 import subprocess
 
 import numpy as np
 from brain_coverage import DATA, source
-from brain_overlap import live
 from brain_results import group, means
 from list_results import exact
 from route_trials import OUT, ROOT, SEEDS, STUDY, WORK, load, read, windows, write
@@ -59,9 +58,8 @@ def main():
     sites = read(OUT / "control_sites.csv")
     events = []
     for w in windows():
-        base = data["conventional", "0", w]
+        base = data["fast", "0", w]
         ref = source(w, int(base["load_commits"]))
-        d = live(base, ref)
         period = int(base["period"])
         horizon = lifetime * period
         path = DATA / (w + ".u8")
@@ -95,32 +93,23 @@ def main():
         where = {pc: np.flatnonzero(ref[ids, 0] == int(pc, 16)) for pc in pcs}
         for seed in SEEDS:
             key = arm, str(seed), w
-            ml = live(data[key], ref)[ids] == 0
-            conventional = d[ids] == 0
-            for name, mask in (
-                ("gaps", np.ones(len(ids), bool)),
-                ("d32_only", conventional & ~ml),
-                ("arm_only", ml & ~conventional),
-                ("neither", ~ml & ~conventional),
-            ):
-                check = "reference_residual" if name == "gaps" else name
-                assert mask.sum() == int(checked[key][check])
+            assert len(ids) == int(checked[key]["reference_residual"])
 
-                def add(pc, m, ix):
-                    events.append(
-                        dict(
-                            scope=w,
-                            cohort=name,
-                            pc=pc,
-                            seed=seed,
-                            loads=int(m.sum()),
-                            **{k: int((m & v[ix]).sum()) for k, v in tests.items()},
-                        )
+            def add(pc, ix):
+                events.append(
+                    dict(
+                        scope=w,
+                        cohort="gaps",
+                        pc=pc,
+                        seed=seed,
+                        loads=len(ids[ix]),
+                        **{k: int(v[ix].sum()) for k, v in tests.items()},
                     )
+                )
 
-                add("all", mask, slice(None))
-                for pc, ix in where.items():
-                    add(pc, mask[ix], ix)
+            add("all", slice(None))
+            for pc, ix in where.items():
+                add(pc, ix)
         print(w, len(ids), span, lifetime, local, flush=True)
     fields = list(events[0])[4:]
     for (cohort, seed), rows in group(

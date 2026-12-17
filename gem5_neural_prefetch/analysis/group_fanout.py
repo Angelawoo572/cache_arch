@@ -143,8 +143,8 @@ def window(data, pairs, w):
         "p90_abs_cycles": float(np.percentile(abs(sep), 90)) if len(sep) else "",
     }
     joint = []
-    for arm in ("conventional", "fixed", "adaptive"):
-        for s in [0] if arm == "conventional" else SEEDS:
+    for arm in ("fixed", "adaptive"):
+        for s in SEEDS:
             row = data[arm, str(s), w]
             status = live(row, ref)
             r = np.memmap(STUDY / row["run"] / "m5out/rob_head.bin", dtype="<u4", mode="r").reshape(

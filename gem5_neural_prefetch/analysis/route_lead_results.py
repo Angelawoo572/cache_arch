@@ -13,7 +13,7 @@ from route_lead import baseline, choices, name
 from route_results import scopes, summarize
 from route_trials import BASE, CONTROLS, OUT, SEEDS, load, read, windows, write
 
-REFERENCES = ("fast", "conventional", "original", "pooled_root")
+REFERENCES = ("fast", "original", "pooled_root")
 
 
 def table(stem):
@@ -89,7 +89,7 @@ def check_screen(phase):
             if old["executable"] == r["executable"]:
                 assert old["counters"] == r["counters"]
     for (arm,), rows in group(runs.values(), "arm").items():
-        ratios = [float(r["ipc"]) / float(r["d32_ipc"]) for r in rows]
+        ratios = [float(r["ipc"]) / float(r["fast_ipc"]) for r in rows]
         assert isclose(geometric_mean(ratios), float(ranking[arm]["ipc_ratio"]))
         assert sum(x > 1 for x in ratios) == int(ranking[arm]["wins"])
     assert all(design[a] == p for a, p in lock["arms"].items())
@@ -208,7 +208,7 @@ def lead(book=None):
         "13   /   PRODUCER LEAD",
         "How far ahead should B read a scaled producer?",
         "Lead counts producer occurrences. Spacing sets the minimum cycles between learned launches before translation.",
-        "IPC changes are relative to D32. The mean combines windows geometrically within each seed. Wins count faster runs across matched windows and seeds.",
+        "IPC changes are relative to Fast. The mean combines windows geometrically within each seed. Wins count faster runs across matched windows and seeds.",
     )
     f.texts[0].set_text("GEM5    /    NEURAL PREFETCHING")
     f.text(0.055, 0.708, "Early sweep", size=15, weight="bold")
@@ -271,9 +271,9 @@ def lead(book=None):
             panel.axhline(i, color=INK, lw=1)
         for j, a in enumerate(arms):
             row = summary[a] if tag else data[a, w]
-            value = float(row["ipc_vs_conventional"])
+            value = float(row["ipc_vs_fast"])
             if w == "wins":
-                text = f"{row['paired_wins_vs_conventional']} / {row['pairs']}"
+                text = f"{row['paired_wins_vs_fast']} / {row['pairs']}"
                 color = INK
             else:
                 text = f"{value:+.2f}%"

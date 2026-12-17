@@ -143,7 +143,7 @@ struct Tally {
     U sent[3]{},proposed[3]{},gated[3]{},wait[3]{},late[3]{},dup=0;
     U cacheHit=0,merged=0,full=0,joined=0,peak=0,staged=0;
     U hit=0,base=0,gain=0,loss=0,onlyA=0,onlyB=0,both=0,legacy=0,split=0;
-    int64_t ticks=0,onset=0,d32=0;
+    int64_t ticks=0,onset=0;
     std::vector<Byte> seen;
     explicit Tally(size_t n):seen(n){}
     void add(I id,I lane){seen.at(id/2)|=1u<<(2*lane+(id&1));}
@@ -155,7 +155,7 @@ struct Tally {
             bool prev=covers(input.reference.base[g]),now=covers(pfMask|a|b);
             base+=prev;hit+=now;gain+=now&&!prev;loss+=prev&&!now;
             int sign=int(now)-int(prev);
-            ticks+=sign*int64_t(v.ticks);onset+=sign*v.onset;d32+=sign*v.d32;
+            ticks+=sign*int64_t(v.ticks);onset+=sign*v.onset;
             if(!now||prev)continue;
             if(covers(pfMask)){++legacy;continue;}
             bool viaA=covers(pfMask|a),viaB=covers(pfMask|b);

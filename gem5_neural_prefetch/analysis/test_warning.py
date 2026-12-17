@@ -61,7 +61,6 @@ class TriggerTests(unittest.TestCase):
         d = {
             "steps": np.array([2, 1, 1, 1, 1]),
             "gap": np.ones(5, bool),
-            "table_gap": np.zeros(5, bool),
             "target_id": np.array([1, 1, 2, 3, 4]),
             "lead": np.array([144, 143, 0, -1, 1]),
             "stall": np.array([9, 9, 11, 7, 1]),

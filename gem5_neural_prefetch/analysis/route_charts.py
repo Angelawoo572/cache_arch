@@ -236,7 +236,6 @@ def metrics(book):
     )
     d = records("all")
     pairs = [
-        ("conventional", "D32"),
         ("original", "Prior neural"),
         ("b_only", "Prior B only"),
         ("new_b", "New B only"),
@@ -255,7 +254,7 @@ def metrics(book):
         points(
             ax,
             [value(d[a], k) for a, _ in pairs],
-            [INK, DIM, DIM, PURPLE, COBALT, TEAL, AMBER, PURPLE][: len(pairs)],
+            [DIM, DIM, PURPLE, COBALT, TEAL, AMBER, PURPLE][: len(pairs)],
             fmt=".1f",
             suffix="%",
         )
@@ -267,17 +266,17 @@ def performance(book):
         "04   /   FIXED WORK",
         "Where does the selected prefetcher gain IPC?",
         "The early winner compares need across consumers, keeps every granted edge and uses the spatial CNN. Whiskers show one seed standard deviation.",
-        "Five training seeds per neural arm. D32 and Fast are deterministic. The all-window row uses a geometric mean within each seed.",
+        "Five training seeds per neural arm. Fast is deterministic. The all-window row uses a geometric mean within each seed.",
     )
     ws = ["all"] + list(dict.fromkeys(x["scope"] for x in table("windows")))
     d = [records(w)["pooled_root"] for w in ws]
     axes = panes(
         f,
-        ["Compared with Fast", "Compared with D32", "Compared with prior ML"],
+        ["Compared with Fast", "Compared with prior B only", "Compared with prior ML"],
         ["IPC change (%)"] * 3,
         [label(w) for w in ws],
     )
-    for ax, k in zip(axes, ("ipc_vs_fast", "ipc_vs_conventional", "ipc_vs_original"), strict=True):
+    for ax, k in zip(axes, ("ipc_vs_fast", "ipc_vs_b_only", "ipc_vs_original"), strict=True):
         points(
             ax,
             [value(r, k) for r in d],
@@ -294,29 +293,29 @@ def overlap(book, arm="pooled_root"):
         "05   /   OUT-OF-ORDER EXECUTION",
         "How much waiting moved when these same loads ran again?",
         caption
-        + " and D32. Split Fast gaps by which execution supplied a timely private first use. Follow those loads in all three runs.",
+        + " and Fast. Group the original Fast gaps by whether the neural design supplied a timely private first use.",
         "Head wait uses the previous retirement as a proxy. Each group can change the schedule for other loads. The fixed-work cycle count captures the whole program.",
     )
     row = {r["cohort"]: r for r in table("wait") if r["scope"] == "all" and r["arm"] == arm}
-    groups = ["arm_only", "d32_only", "both", "neither"]
-    labels = ["Only neural", "Only D32", "Both", "Neither"]
+    groups = ["recovered", "unresolved"]
+    labels = ["ML timely", "Still untimely"]
     a = pane(f, 0.146, 0.25, "How many loads?", "Fast gaps (millions)", labels)
-    points(a, [value(row[k], "loads") / 1e6 for k in groups], [COBALT, AMBER, PURPLE, DIM])
+    points(a, [value(row[k], "loads") / 1e6 for k in groups], [COBALT, AMBER])
     b = pane(
         f, 0.47, 0.47, "Wait per load in each execution", "Mean cycles per load", [""] * len(groups)
     )
     high = 0
     for j, (k, c, name) in enumerate(
-        [("fast", DIM, "Fast"), ("d32", AMBER, "D32"), ("arm", COBALT, caption)]
+        [("fast", DIM, "Fast"), ("arm", COBALT, caption)]
     ):
         vs = [value(row[g], k + "_per_load") for g in groups]
-        y = np.arange(len(groups)) + (j - 1) * 0.215
+        y = np.arange(len(groups)) + (j - 0.5) * 0.215
         b.barh(y, vs, color=c, label=name, height=0.18)
         high = max(high, max(vs))
         for i, v in enumerate(vs):
             b.text(v + 1, y[i], f"{v:.1f}", va="center", fontsize=10.4, color=c)
     b.set_xlim(0, high * 1.15)
-    b.legend(ncol=3, loc="lower right", bbox_to_anchor=(1, 1.02), frameon=False, fontsize=10)
+    b.legend(ncol=2, loc="lower right", bbox_to_anchor=(1, 1.02), frameon=False, fontsize=10)
     save(f, book, "prior_wait" if arm == "original" else "wait")
 
 
@@ -324,7 +323,7 @@ def parallel(book):
     f = sheet(
         "06   /   MEMORY-LEVEL PARALLELISM",
         "Overlap changes the relationship between coverage and CPU time",
-        "How many demand L2 misses overlap under Fast? How much wait and total time change when the neural design replaces D32?",
+        "How many demand L2 misses overlap under Fast? How much wait and total time change when ML supplements Fast?",
         "Negative cycle deltas favor ML. Miss concurrency includes only retiring loads with a measured L2 miss, averaged while at least one is outstanding.",
     )
     ws = list(dict.fromkeys(r["scope"] for r in table("windows")))
@@ -333,12 +332,12 @@ def parallel(book):
         panes(
             f,
             ["Concurrent misses", "Change in load wait", "Change in CPU time"],
-            ["Fast, while busy", "Million cycles vs. D32", "Million cycles vs. D32"],
+            ["Fast, while busy", "Million cycles vs. Fast", "Million cycles vs. Fast"],
             [label(w) for w in ws],
         )
     )
     points(axes[0], [value(r["fast"], "mlp") for r in d], [COBALT] * len(ws))
-    for ax, k in zip(axes[1:], ("wait_vs_conventional", "cycles_vs_conventional"), strict=True):
+    for ax, k in zip(axes[1:], ("wait_vs_fast", "cycles_vs_fast"), strict=True):
         vs = [value(r["pooled_root"], k) / 1e6 for r in d]
         points(ax, vs, [TEAL if v < 0 else AMBER for v in vs], fmt="+.1f")
     save(f, book, "parallel")
@@ -508,84 +507,22 @@ def live_attention(book):
     save(f, book, "online_attention")
 
 
-def residual_wait(book):
-    f = sheet(
-        "11   /   WAIT ACCOUNTING",
-        "What changes even when neither prefetcher is timely?",
-        "Positive numbers mean more load wait with the selected ML design. Each entry compares the same committed loads across the two executions.",
-        "Late means a demand met a prefetch in flight. Other includes unmarked hits. Differences can reflect earlier partial service or changes elsewhere in the execution.",
-    )
-    rows = {
-        r["cohort"]: r for r in table("wait") if r["arm"] == "pooled_root" and r["scope"] == "all"
-    }
-    names = ["arm_only", "d32_only", "both", "neither", "outside"]
-    labels = [
-        "Only ML timely",
-        "Only D32 timely",
-        "Both timely",
-        "Neither timely",
-        "Outside Fast gaps",
-        "All loads",
-    ]
-    ax = pane(f, 0.151, 0.347, "Wait change by cohort", "Million cycles vs. D32", labels)
-    vs = [value(rows[k], "vs_d32_cycles") / 1e6 for k in names]
-    points(ax, vs + [sum(vs)], [TEAL if v < 0 else AMBER for v in vs] + [INK], fmt="+.2f")
-    heat = {
-        (r["d32"], r["ml"]): value(r, "difference") / 1e6
-        for r in table("wait_outcomes")
-        if r["scope"] == "all"
-    }
-    cols = ["late", "miss", "other"]
-    mat = np.array([[heat[x, y] for y in cols] for x in cols])
-    assert abs(mat.sum() - vs[3]) < 1e-5
-    a = f.add_axes([0.62, 0.222, 0.33, 0.465])
-    a.set_title("Inside the neither-timely group", loc="left", size=14, weight="bold", pad=18)
-    a.set(xlim=(0, 3), ylim=(3, 0))
-    a.set_xticks(np.arange(3) + 0.5, [k.title() for k in cols])
-    a.set_yticks(np.arange(3) + 0.5, [k.title() for k in cols])
-    a.tick_params(length=0, pad=8)
-    a.set_xlabel("ML outcome", labelpad=9)
-    a.set_ylabel("D32 outcome", labelpad=12)
-    for (i, j), v in np.ndenumerate(mat):
-        c = AMBER if v > 0 else TEAL
-        a.add_patch(
-            plt.Rectangle(
-                (j + 0.01, i + 0.01),
-                0.98,
-                0.98,
-                facecolor=c,
-                alpha=0.05 + 0.42 * abs(v) / np.max(abs(mat)),
-            )
-        )
-        a.text(
-            j + 0.5,
-            i + 0.5,
-            f"{v:+.2f} M",
-            ha="center",
-            va="center",
-            weight="bold",
-            size=13,
-            color=INK,
-        )
-    save(f, book, "untimely")
-
-
 def reach(book):
     f = sheet(
         "12   /   LOCAL ADDRESS RANGE",
-        "Could a perfect local ranker reach the gaps only D32 covers?",
+        "How many Fast gaps fall within the local address range?",
         "Try every committed load in the 1,024 cycles before demand on the Fast timeline. Allow any of the next 32 lines, even across PCs.",
         "The last column allows 24 cycles for dispatch and the target’s Fast service time. This diagnostic ignores eligibility, ranking and contention.",
     )
     d = [
         r
         for r in table("span")
-        if r["cohort"] == "d32_only" and r["pc"] == "all" and r["scope"] != "all"
+        if r["cohort"] == "gaps" and r["pc"] == "all" and r["scope"] != "all"
     ]
     d.sort(key=lambda r: r["scope"])
     axes = panes(
         f,
-        ["Only D32 timely", "In range before issue", "With time to arrive"],
+        ["Fast gaps", "In range before issue", "With time to arrive"],
         ["Thousands of loads", "% of valid targets", "% of valid targets"],
         [label(r["scope"]) for r in d],
     )
@@ -611,8 +548,6 @@ def main():
         root_case(book)
         if "attention" in records("all"):
             live_attention(book)
-        if (OUT / "wait_outcomes.csv").exists():
-            residual_wait(book)
         if (OUT / "span.csv").exists():
             reach(book)
         if (OUT / "lead_summary.csv").exists():

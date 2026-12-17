@@ -75,7 +75,7 @@ struct Audit {
             }
             std::cout<<service<<','<<(ideal?"packed":"preset")<<','<<timely<<','<<positive
                      <<','<<other.n<<','<<other.ticks;
-            total.write(std::cout);
+            std::cout<<','<<total.n<<','<<total.ticks<<','<<total.onset<<','<<total.onsetTicks;
             for (auto tap:{Commit,Producer,Fill}) std::cout<<','<<hits[tap];
             std::cout<<'\n';
         }
@@ -151,7 +151,7 @@ int main(int argc,char **argv) {
     address::save(out+"edges.bin",y.edges);
     address::save(out+"gaps.bin",y.gaps);
     std::cout<<"service,choice,timely_edges,positive_commits,pf_hit,pf_ticks,hit,hit_ticks,"
-                "hit_d32,hit_d32_ticks,hit_onset,hit_onset_ticks,fragments_C,fragments_P,fragments_F\n";
+                "hit_onset,hit_onset_ticks,fragments_C,fragments_P,fragments_F\n";
     y.obs.report(d,-1);
     y.sim.report(d,128);
 }

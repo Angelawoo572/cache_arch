@@ -1,30 +1,29 @@
 """Pair each load across fixed-work executions and account for wait redistribution."""
 
 import argparse
-import hashlib
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
 import numpy as np
-from brain_coverage import DATA, metrics, source
-from brain_overlap import STORE, live, verify_mask
+from brain_coverage import DATA, metrics, references, source
+from brain_overlap import live
 from list_results import exact, key
 from route_trials import OUT, ROOT, STUDY, read, windows, write
 from trace_io import read_trace
 
-COHORTS = ("neither", "arm_only", "d32_only", "both", "outside")
+COHORTS = ("unresolved", "recovered", "outside")
 
 
-def partition(gap, d32, arm, fast_ticks, d32_ticks, arm_ticks, period):
+def partition(gap, arm, fast_ticks, arm_ticks, period):
     # Keep the complement, since reducing stalls on one set can expose
     # stalls on an entirely different set of loads in an out-of-order CPU.
-    code = np.where(gap, (d32 == 0).astype("u1") * 2 + (arm == 0), 4)
-    counts = np.bincount(code, minlength=5)
+    code = np.where(gap, (arm == 0).astype("u1"), 2)
+    counts = np.bincount(code, minlength=len(COHORTS))
     out = {}
     for i, k in enumerate(COHORTS):
         out[k] = int(counts[i])
-    for name, t in zip(("fast", "d32", "arm"), (fast_ticks, d32_ticks, arm_ticks), strict=True):
-        values = np.bincount(code, weights=t, minlength=5)
+    for name, t in (("fast", fast_ticks), ("arm", arm_ticks)):
+        values = np.bincount(code, weights=t, minlength=len(COHORTS))
         assert values.sum() == t.sum()
         for i, k in enumerate(COHORTS):
             out[k + "_" + name + "_cycles"] = int(values[i]) / period
@@ -56,36 +55,14 @@ def breakdown(fast, y, original):
 
 
 def score(index, phase, w):
-    c = read(ROOT / "overlap_audit.csv")
-    (audit,) = [r for r in c if r["window"] == w]
-    ref = source(w, int(audit["loads"]))
+    ref = source(w, int(references()[w]["loads"]))
     fastrow = index["fast", "0", w]
-    drow = index["conventional", "0", w]
     period = int(fastrow["period"])
-    f, d = live(fastrow, ref), live(drow, ref)
+    f = live(fastrow, ref)
     archive = np.fromfile(DATA / (w + ".u8"), "u1")
-    original = verify_mask(ref[:, 9], d)
+    original = (ref[:, 9] & 32) != 0
     assert np.array_equal(f, archive & 3) and np.array_equal(original, (archive & 32) != 0)
-    d_archive = np.fromfile(STORE / (w + ".u8"), "u1")
-    assert hashlib.sha256(d_archive).hexdigest() == audit["sha256"]
-    # Outside the fixed NoPF cohort a warmup-boundary demand can be
-    # unmarked in one logger. Record differences and require exact cohort
-    # and first-use agreement. Use the live stream for every execution.
-    changed_d32 = np.flatnonzero(d != d_archive)
-    assert not original[changed_d32].any()
-    assert np.array_equal(d == 0, d_archive == 0)
-    for i in changed_d32:
-        print(
-            "Outside cohort",
-            w,
-            i,
-            hex(int(ref[i, 0])),
-            hex(int(ref[i, 1])),
-            d_archive[i],
-            d[i],
-            flush=True,
-        )
-    ft, dt = timing(fastrow, ref), timing(drow, ref)
+    ft = timing(fastrow, ref)
     gap = original & ((f == 1) | (f == 2))
     prior = ref[:, 8]
     changed = np.count_nonzero(prior != ft)
@@ -101,7 +78,7 @@ def score(index, phase, w):
     site_rows = {k: np.flatnonzero((ref[:, 0] == k) & original) for k in sorted(sites)}
     del ids
     coverage, pcs = [], []
-    fixed = {"fast": (f, ft), "conventional": (d, dt)}
+    fixed = {"fast": (f, ft)}
     cache = {}
     for row in sorted(
         (r for r in index.values() if r["window"] == w and r["phase"] == phase),
@@ -118,12 +95,11 @@ def score(index, phase, w):
             **names,
             loads=len(ref),
             fast_wait_differences=changed,
-            d32_outside_differences=len(changed_d32),
             prior_gap_cycles=int(prior[gap].sum()) / period,
             **breakdown(f, y, original),
-            **partition(gap, d, y, ft, dt, ticks, period),
+            **partition(gap, y, ft, ticks, period),
         )
-        assert result["arm_only"] + result["both"] == result["gained_from_residual"]
+        assert result["recovered"] == result["gained_from_residual"]
         if s != "0":
             baselines = (
                 ("new_b", "new_shadow", "original")

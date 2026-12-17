@@ -8,7 +8,7 @@ from trigger_replay import RAW, REPORT, read
 
 TAPS = {"C": 3, "P": 12, "F": 48, "CP": 15, "CF": 51, "PF": 60, "all": 63}
 A, B = 21, 42
-METRICS = ("count", "stall_ticks", "d32", "d32_ticks", "late", "onset", "onset_ticks", "original")
+METRICS = ("count", "stall_ticks", "late", "onset", "onset_ticks", "original")
 
 
 def covers(row, mask):
@@ -88,7 +88,8 @@ def main():
         for entry in load_rows(d, "masks"):
             groups[entry["profile"]].append(entry)
             if entry["profile"] == "reference":
-                masks.append(dict(window=w, **entry))
+                keys = ("profile", "mask", "other_mask", "split", *METRICS)
+                masks.append(dict(window=w, **{k: entry[k] for k in keys}))
         assert set(options) == set(groups)
         for e in load_rows(d, "taps"):
             taps.append(dict(window=w, **e))
@@ -122,7 +123,6 @@ def main():
                 item = summarize(data, TAPS[scope])
                 perwin.append(dict(window=w, profile=name, tap=scope, **item))
             assert item["gaps"] == int(r["gaps"]) and item["stall_ticks"] == int(r["stall_ticks"])
-            assert item["total_d32"] == int(r["joint_gap"])
             counts[name] = item["hit_count"]
             if int(options[name]["schedule"]):
                 e = ops[name]
@@ -165,7 +165,6 @@ def main():
                 s["b"],
                 s["both"],
                 s["mixed"],
-                s["hit_d32"],
                 f"{s['reach']:.2%}",
                 f"{s['weight']:.2%}",
             )

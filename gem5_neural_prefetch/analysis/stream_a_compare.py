@@ -53,7 +53,6 @@ def compare():
                     "pf_gain",
                     "pf_loss",
                     "onset_net",
-                    "d32_net",
                 )
             }
             ok = (

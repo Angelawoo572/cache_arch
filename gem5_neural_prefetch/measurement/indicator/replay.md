@@ -28,7 +28,7 @@ Only after reservation does the evaluator assign eligible fragments by earliest 
 
 **Fixed-rule reach** uses exactly the same admissions and slot times as packed reach. At C, M11's step rule can use the first slot only if its predicted next distinct line lies within the signed 64-line vocabulary. At P and F, the detector enumerates distinct legal projections in slot and field order. A match in position j must use reservation j, even if an earlier reservation was empty. No future issue time affects that choice. Only the evaluator checks its deadline. Every reservation still incurs the full capacity charge.
 
-All three measurements credit each demand once and require every missing fragment. A split load can draw fragments from different taps. The denominator includes every Fast gap. The D32 flag identifies same-ordinal residuals in the M9 cohort. Onset requires a preceding healthy committed load at the same PC. The first observed load at a PC cannot qualify as an onset.
+All three measurements credit each demand once and require every missing fragment. A split load can draw fragments from different taps. The denominator includes every Fast gap. Onset requires a preceding healthy committed load at the same PC. The first observed load at a PC cannot qualify as an onset.
 
 ## Reading the counters
 

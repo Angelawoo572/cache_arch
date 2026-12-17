@@ -13,7 +13,7 @@ from group_trials import OUT, PHASES, REFERENCE, SEEDS, read, windows, write
 from list_results import exact
 from route_results import quality
 
-CONTROL = ("fast", "conventional", "fixed")
+CONTROL = (*REFERENCE, "fixed")
 # Positive changes always mean the named arm is faster than its comparator.
 COMPARE = [
     ("fixed", a)
@@ -152,7 +152,7 @@ def contrast(index, phases):
     fields = list(dict.fromkeys(k for r in data for k in list(r)[3:]))
     summary = list(means(data, ["arm", "scope"], fields))
     for r in summary:
-        for k in ("fast", "conventional", "fixed"):
+        for k in CONTROL:
             if "wins_vs_" + k in r:
                 r["win_pairs_vs_" + k] = round(r["wins_vs_" + k] * r["seeds"])
     write(OUT / "controls_seeds.csv", data)

@@ -25,7 +25,7 @@ In the [tables](fast_levels.csv), `L2_rel` isolates these relations. `L3` adds i
 At each eligible event, choose a stream we already know about, starting with this PC or a consumer linked to the current producer. Keep two questions separate.
 
 1. **When will Conventional leave a gap?** Label the first future demand in that stream with a joint gap. Record its distance in dynamic loads and its issue time relative to this event. Distinguish no gap within a fully observed horizon, a demand that has already issued, and a demand still ahead. Exclude truncated tails. Retain whether the stream was healthy or already in a burst.
-2. **Can we contribute before then?** Given only the state visible now, can a direct line or a bounded plan reach that demand before issue? Charge inference, queueing, translation, service and each dependent read. A positive answer must name a legal action. Give credit once per demand and keep a separate count for demands that the M9 table already serves.
+2. **Can we contribute before then?** Given only the state visible now, can a direct line or a bounded plan reach that demand before issue? Charge inference, queueing, translation, service and each dependent read. A positive answer must name a legal action. Give credit once per demand.
 
 I would start with a small distribution over time ranges, including an already-issued outcome. Compare it with a simple estimate from past intervals and service times. Choose ranges on training data and sweep their number. The 144-cycle screen in M10 is one accounting example. A direct line and a two-hop plan have different deadlines.
 
@@ -36,9 +36,8 @@ Keep the scratch state small. The replay stores 32 full timestamps and 32 servic
 | Earlier result | Consequence for the next comparison |
 |---|---|
 | [M10 timing](fast_timing.csv) shows opposite signs of lead for BFS and PageRank at the same distance range. | Test an earlier producer event or an arriving line when consumer commit comes too late. Measure the change in reachable demands before changing the encoder. |
-| [M9 distance sweep](../traversal/results/persistence_summary.csv) found another timely distance for 48.91% of D32 residual stall weight. Persistent misses and late merges carried another 47.79%. | Score earlier delivery of a known address separately from finding a missing address or producer. |
 | [M9 output study](../traversal/slots.md) found four slots could express 75.04% of the extra reach of unbounded field selection on conventional fills. PageRank dominated that gain. | **A** generates a small set of lines directly. **B** selects a root, relation, distance and fields for bounded traversal. Compare A, B and A + B with equal delivery budgets. Allow an empty set. |
-| [M9 performance](../traversal/results/README.md) favored D32 over D64 even with fewer net timely uses. One wide CC setting raised traffic to 2.835 times Fast and lost IPC. | Keep conventional requests moving independently. Share the issuer, deduplicate physical lines and measure displaced timely uses, traffic, pressure and fixed-work IPC. |
+| One wide CC setting in [M9](../traversal/results/README.md) raised traffic to 2.835 times Fast and lost IPC. | Keep conventional requests moving independently. Share the issuer, deduplicate physical lines and measure displaced timely uses, traffic, pressure and fixed-work IPC. |
 
 The [earlier ChampSim and gem5 measurements](../../README.md) also make a small lookup or timing rule a meaningful control. For A, test whether a causal temporal convolution learns more from local history. For B, compare a tagged lookup, sparse cross-attention over observed producers and a delta update to associative memory. Hold state, latency and throughput budgets comparable. Keep exact values and address arithmetic in integer hardware. No workload names, specific PC pairs, winner distances or fixed 90/10 routing rule belong in the predictor.
 

@@ -37,14 +37,14 @@ def checked(folder, stem, arm):
 
 
 def differences():
-    d32 = checked(GROUPS, "head", "conventional")
+    fast = checked(GROUPS, "head", "fast")
     ml = checked(GROUPS.parent / "dual", "later", ARM)
-    assert len(d32) == len(windows()) and len(ml) == len(SEEDS) * len(windows())
+    assert len(fast) == len(windows()) and len(ml) == len(SEEDS) * len(windows())
     detail = []
     for s in SEEDS:
         rows = []
         for w in windows():
-            a, b = d32[0, w], ml[s, w]
+            a, b = fast[0, w], ml[s, w]
             assert a[:2] == b[:2]
             diff = {k: a[2][k] - b[2][k] for k in CATEGORIES}
             assert diff["cycles"] == sum(diff[k] for k in CATEGORIES[1:])
@@ -83,7 +83,7 @@ def chart(data):
     fig.text(
         0.042,
         0.852,
-        "D32 cycles minus neural cycles, in millions    /    Positive values favor the neural design",
+        "Fast cycles minus neural cycles, in millions    /    Positive values favor the neural design",
         fontsize=12.3,
         color=muted,
     )
@@ -119,7 +119,7 @@ def chart(data):
     fig.text(
         0.042,
         0.04,
-        "The cycle breakdown describes where time changed. The delayed-writeback experiment tests sensitivity to earlier data.",
+        "Each cycle belongs to one retirement category. A change in pending cycles measures one part of the total elapsed change.",
         size=10.3,
         color=muted,
     )

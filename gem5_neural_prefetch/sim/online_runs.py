@@ -1,7 +1,7 @@
 """Fixed-work gem5 runs. Source sim/env.sh on Sacramento first.
 
     python sim/online_runs.py --tag short --jobs 12
-    python sim/online_runs.py --arms fast,step,conventional,neural --windows gap_cc_kron20
+    python sim/online_runs.py --arms fast,neural --windows gap_cc_kron20
 
 IPC uses exactly the M9 commit ROI. gem5 traffic statistics include the
 post-ROI drain in configs/run.py and carry their own instruction denominator.
@@ -29,8 +29,6 @@ CONFIGS = REPORT / "configs"
 REGISTRY = json.loads((SIM / "workloads.json").read_text())
 CONTROLS = {
     "fast": "m9_fast_d32_h1_w1_b2",
-    "conventional": "m9_all_d32_h2_w4_b2",
-    "step": "m9_step_d32_h1_w4_b2",
 }
 
 

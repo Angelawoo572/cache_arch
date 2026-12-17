@@ -2,7 +2,7 @@
 
 [Final comparison](README.md) · [Methods](methods.md) · [Future index prediction](positions.md) · [Figures](Routing-and-Wait.pdf)
 
-This page follows the experiments in order. **Pooled root** means the policy chosen in the first live routing screen, with a fixed 32-step lead on scaled relations. It provides the reference for the later producer experiments. Fast runs Stride and SPP throughout. Conventional D32 adds table-based dependency traversal to Fast. Both learned and conventional additions share a limit of two packet handoffs per aligned 16 cycles. We keep the [previously selected L2 destination](../lists/README.md#where-should-ml-prefetch).
+This page follows the experiments in order. **Pooled root** means the policy chosen in the first live routing screen, with a fixed 32-step lead on scaled relations. It provides the reference for the later producer experiments. Fast runs Stride and SPP throughout. The learned paths share a limit of two packet handoffs per aligned 16 cycles. We keep the [previously selected L2 destination](../lists/README.md#where-should-ml-prefetch).
 
 ## What the three networks do
 
@@ -16,7 +16,7 @@ This page follows the experiments in order. **Pooled root** means the policy cho
 
 ## A shared read can have two different payoffs
 
-In BC, the index returned by `0x4043e1` feeds two arrays. With the new local gate, using only the leading consumer's recent need granted 442,757 list reads per seed. Feeding the largest need among eligible consumers into the same network granted 1,437,945. Child packets rose from 685,619 to 2,143,104. IPC moved from 43.91% below D32 to 15.78% below it. A issued just 14 local packets in that window.
+In BC, the index returned by `0x4043e1` feeds two arrays. With the new local gate, using only the leading consumer's recent need granted 442,757 list reads per seed. Feeding the largest need among eligible consumers into the same network granted 1,437,945. Child packets rose from 685,619 to 2,143,104. A issued just 14 local packets in that window.
 
 ![Effect of showing the root gate both consumers](bc.png)
 
@@ -80,40 +80,26 @@ Among [72 early gem5 runs](attention_early_ranking.csv), learned age weights won
 
 ## Why fewer timely loads can coincide with faster execution
 
-We paired the same retired load ordinals, PCs and virtual addresses across Fast, D32 and each learned execution. These figures describe the original pooled root before the lead sweep. In the Fast gaps, only ML brought 505,597 loads in on time. Their mean wait under Fast was 88.06 cycles. Only D32 reached 2,383,702 loads, averaging 27.25 cycles under Fast.
+We paired the same retired load ordinals, PCs and virtual addresses across Fast and each learned execution. Each [paired wait table](wait.csv) groups Fast gaps by whether ML supplied a timely private first use. It also includes loads outside those gaps. A prefetch can overlap part of a miss even when the demand arrives before the line. A faster load can also expose a different delay elsewhere in the program.
 
-| Same loads across runs | ML minus D32 wait, million cycles |
-|---|---:|
-| Only ML timely | −39.03 |
-| Only D32 timely | +52.15 |
-| Both timely | −0.005 |
-| Neither timely | −19.27 |
-| Outside Fast gaps | +0.43 |
-| **All loads** | **−5.725** |
+![Wait on matched Fast gaps](wait.png)
 
-The first two groups together favor D32. The sign changes in the 2.18M gaps **neither side covered in time**. For 340,756 D32 misses the ML execution met a prefetch in flight. Their aggregate wait fell 20.13M cycles. The reverse transition involved 531,417 loads and added 11.53M. Even where both missed outright, wait fell 9.36M cycles. Execution order and contention can change these intervals throughout the program.
-
-![Wait shifts even when both executions were late](untimely.png)
-
-The wait proxy starts at the previous micro-op's retirement and ends at data return, floored at zero. It can include time before the load issues. The actual measured change was **5.547M fewer CPU cycles** across 160M instructions per seed. A change in one load's wait cannot establish its contribution to the critical path. Total cycles and a geometric mean of IPC ratios also weight windows differently.
-
-Fast averaged about 1.1 concurrent retiring-load L2 misses while busy in BFS and CC. PageRank reached 7.55 and 10.15. Greater overlap gives the core more opportunity to hide individual delays. [Paired waits](wait.csv) · [Transitions](wait_outcomes.csv) · [Concurrency](parallel.png) · [Definitions](methods.md#what-we-counted)
+Fast averaged about 1.1 concurrent retiring-load L2 misses while busy in BFS and CC. PageRank reached 7.55 and 10.15. Greater overlap gives the core more opportunity to hide individual delays. [Concurrency](parallel.png) · [Definitions](methods.md#what-we-counted)
 
 ## Where could a different address source help?
 
-Give A any load committed within 1,024 cycles before issue on Fast's timeline. Allow every virtual line 1–32 ahead, ignoring the gate, bins, duplicates and queue. Reserve the observed target service and 24 cycles for an idle local path. Only **32,051 of 2.365M valid D32-only targets (1.36%)** were reachable. Including the same span backward raises this to 48,914 (2.07%). A further 18,704 D32-only targets had no usable single-line timing record. Live predictions can move this timeline.
+Give A a choice of any load committed within 1,024 cycles before issue on Fast's timeline and any of the next 32 lines. Ignore the gate, bins, duplicates and queue. Reserve the observed target service time and 24 cycles for an idle local path. Of 6,775,714 Fast gaps, 6,409,588 had valid single-line timing records. Of those valid gaps **289,673 (4.52%)** were in range with enough time to arrive. Allowing 32 lines in either direction raised the count to 340,177 (5.31%). Live predictions can change this timeline.
 
-![Optimistic spatial reach](reach.png)
+![Reachable local addresses across Fast gaps](reach.png)
 
-* In PageRank at `0x40443f`, only 0.32% and 1.13% of valid D32-only targets were reachable in Kron and Urand. A [prior dataflow study](../../traversal/ML_DISCUSSION.md#what-remains-after-d32) identified the index relation from `0x404438`. B already passed 99.68% and 99.98% of completed root decisions. The next experiment varied when to read the index and which field to follow.
-* In BC at `0x4043ca`, only 25 of 50,652 D32-only targets were reachable in time. Fast gaps at that PC waited 5.67M cycles longer with the pooled policy than D32. BC contributed about 100,702 of 103,117 issuer-full events across the windows.
-* In BFS Urand at `0x4042be`, D32 made 2,980 Fast gaps timely and the learned system made 58,335 timely. Across the window, 110,868 of the 119,908 gaps neither system reached in time were within optimistic local reach. That window contributed 79% of the 139,605 such reachable loads across the suite.
-* In CC Kron the load at `0x40415d` accounted for 7.86M fewer wait cycles on Fast gaps. At `0x4047cb` ML covered fewer gaps than D32.
+* In PageRank at `0x40443f`, only 0.46% and 1.35% of valid Fast gaps were reachable in Kron and Urand. B already passed 99.68% and 99.98% of completed root decisions. The next experiment varied when to read the index and which field to follow.
+* In BC at `0x4043ca`, only 115 of 255,649 Fast gaps were reachable in time. BC contributed about 100,702 of 103,117 issuer-full events across the windows.
+* BFS Urand had 173,029 reachable targets out of 188,297 valid Fast gaps. That gives the local path a much wider choice of useful lines in this window.
 
-[Address-range results](span.csv) · [Per-seed counts](span_by_seed.csv) · [Fast and D32 by PC](control_sites.csv) · [Learned outcomes by PC](held_sites.csv)
+[Address-range results](span.csv) · [Per-seed counts](span_by_seed.csv) · [Fast by PC](control_sites.csv) · [Learned outcomes by PC](held_sites.csv)
 
 ## What these controls establish
 
-The [gate transfer test](transfer_fit.csv) omitted an algorithm at a time from fitting and calibration of the two new gates. The separate-gate system achieved **+35.53% versus Fast and +0.62% ± 0.61 points versus D32**. Its IPC fell 1.43% ± 0.64 points relative to fitting on all five algorithms. BC moved from 20.64% to 30.08% below D32. The address networks, original root model, price and architecture search still used the original data. Transfer of the whole design remains open.
+The [gate transfer test](transfer_fit.csv) omitted an algorithm at a time from fitting and calibration of the two new gates. The separate-gate system achieved **+35.53% versus Fast**. Its IPC fell 1.43% ± 0.64 points relative to fitting on all five algorithms. The address networks, original root model, price and architecture search still used the original data. Transfer of the whole design remains open.
 
 The first screen's [full metrics](summary.csv), [paired effects](effects.csv) and [window breakdown](windows.csv) support two practical choices. Give the root evidence about all consumers behind it. Let a rejected local prediction leave an observation so that future evidence can accumulate. A claim that every neural component is necessary would require further controls.

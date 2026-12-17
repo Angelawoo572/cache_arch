@@ -4,26 +4,26 @@
 
 ## Establish a common baseline
 
-We compare `root_broad` and conventional D32 on the same eight later graph windows in x86 O3 gem5. Each run restores the original checkpoint, warms up for 5 million instructions and measures the next 20 million. We retain the original input, retired instruction stream, prefetchers and predictor settings.
+We compare `root_broad` and Fast (Stride + SPP) on the same eight later graph windows in x86 O3 gem5. Each run restores the original checkpoint, warms up for 5 million instructions and measures the next 20 million. We retain the original input, retired instruction stream, prefetchers and predictor settings.
 
 The neural policy uses a local gate for A and a pooled root gate for B. It keeps the spatial CNN, single-head producer attention, completion trigger, 32-stride lead for scaled relations and L2 destination. Only the root cutoff differs from the earlier fixed parent. It comes from the lowest admission price in the [early calibration sweep](../dual/root_screen.csv). The intervention uses no new training or parameter selection.
 
 * For each neural fit and window, the driver retrieves the original descriptor from the [neural run](../dual/later.csv) and checks its manifest against the [audit](../dual/later_audit.csv). It verifies model and configuration hashes, arguments, input and checkpoint stamps before using the simulator with the delay hook.
-* D32 uses one deterministic, undelayed observation per window, indexed by seed 0. The driver reuses an existing observation when its manifest matches. The [original conventional executions](../groups/head.csv) and [audit](../groups/head_audit.csv) provide the reference. Fast supplies the independent stall observation for the matched comparison.
+* Fast uses one deterministic, undelayed observation per window, indexed by seed 0. The driver reuses an existing observation when its manifest matches. The [original Fast executions](../groups/head.csv) and [audit](../groups/head_audit.csv) provide the reference. Fast supplies the independent stall observation for the matched comparison.
 * Before generating delay plans, the audit requires the same measured work, execution ticks, load counts, DRAM bytes, supplemental issues and uses, and ROB stall counts. It compares SHA-256 hashes for all five streams of per-load waits, outcomes, ROB records, demand addresses and issue times, and prefetch fills.
 
 ## Select loads and assign delays
 
-Match each retired load across executions by ordinal, PC and virtual byte address. Start with loads that missed in L2 without prefetching and were late or missed under Fast. Keep cases where neither `root_broad` nor D32 records a timely outcome. This includes unmarked outcomes. Each plan also reports how many targets were explicitly late or missed on both sides.
+Match each retired load across executions by ordinal, PC and virtual byte address. Start with loads that missed in L2 without prefetching and were late or missed under Fast. Retain these loads when `root_broad` also lacks a timely outcome. This includes unmarked outcomes. Each plan also reports how many targets were explicitly late or missed on both sides.
 
-Require a valid first issue, data callback and executed writeback in both undelayed runs. Measure service from first issue to data return in CPU cycles, rounding partial cycles up. For each load let `d = service_D32 − service_ML`.
+Require a valid first issue, data callback and executed writeback in both undelayed runs. Measure service from first issue to data return in CPU cycles, rounding partial cycles up. For each load let `d = service_Fast − service_ML`.
 
 | Case | Execution to delay | Target and requested delay |
 |---|---|---|
 | `restore` | ML | For `d > 0`, delay by `d` cycles |
-| `reverse` | D32 | For `d < 0`, delay by `−d` cycles |
+| `reverse` | Fast | For `d < 0`, delay by `−d` cycles |
 
-We repeat both cases for fits 811, 1627, 3203, 6419 and 12829. Each fit determines its own target sets and timing differences, including those applied to D32. Compare each intervention with its own undelayed execution. The two directions target different loads and can inject very different total delays. Their difference measures asymmetric sensitivity and cannot decompose the IPC gap.
+We repeat both cases for fits 811, 1627, 3203, 6419 and 12829. Each fit determines its own target sets and timing differences, including those applied to Fast. Compare each intervention with its own undelayed execution. The two directions target different loads and can inject very different total delays. Their difference measures asymmetric sensitivity and cannot decompose the IPC gap.
 
 ### Matched comparisons for seed 811 only
 
@@ -53,11 +53,13 @@ The [audit](../../../analysis/hold_design.py) checks each plan against the corre
 
 **Dependents.** The [ROB observer](../../../sim/np_ext/brain_rob.hh) follows the nearest retired load along a chain of uniquely latest register writers. Keep the original links and exclude children on the delay plan. Compare each child's issue time relative to its parent's return. Also report the subset that retains the same latest parent. These intervals can overlap.
 
+**Feedback during a rerun.** A delay can change which instructions execute together. Track the change in later packet counts, first uses, merges, full-queue events and DRAM bytes. In a neural run, reconcile the change in supplemental issues with the sum of changes in local, root and child issues. At the ROB, split changes in cycles with no retirement into stalls on target loads and all other stalls. A decrease elsewhere can outweigh a stall increase on the targets. The one-cycle diagnostic measures this sensitivity with a small intervention. It cannot assign the elapsed-cycle change uniquely to the delayed loads.
+
 **Execution.** Subtract the undelayed cycle count from the rerun for each window. Positive values mean slower execution. Reconcile the change with zero-retirement, active-retirement and remaining cycles. Sum across windows within each fit, then report the mean and sample standard deviation across fits. The pooled IPC change uses those summed cycles. The main performance comparison uses geometric means of window IPC ratios. The five fits measure training variation on the same inputs.
 
 ## Reproduce on Sacramento
 
-Run from `gem5_neural_prefetch` with the original checkpoints, archived descriptors, runs and Fast ROB streams available. Use the saved intervention executable to preserve the D32 observation manifests. The [ordinary build](../../../sim/np_ext/brain_hold_off.cc) rejects a delay plan.
+Run from `gem5_neural_prefetch` with the original checkpoints, archived descriptors, runs and Fast ROB streams available. Use the saved intervention executable to preserve the Fast observation manifests. The [ordinary build](../../../sim/np_ext/brain_hold_off.cc) rejects a delay plan.
 
 ```bash
 source sim/env.sh
@@ -79,4 +81,4 @@ python -Bu analysis/hold_results.py confirm --jobs 2
 python -B analysis/hold_charts.py
 ```
 
-The first block observes eight D32 and eight neural executions, then runs six interventions on each window. The second block observes the other four neural fits and runs both primary interventions for each. Finish the pair analysis before the confirmation analysis, which combines both phases. The [figure generator](../../../analysis/hold_charts.py) plots elapsed and zero-retirement cycle changes alongside the two matched comparisons.
+The first block observes eight Fast and eight neural executions, then runs six interventions on each window. The second block observes the other four neural fits and runs both primary interventions for each. Finish the pair analysis before the confirmation analysis, which combines both phases. The [figure generator](../../../analysis/hold_charts.py) plots elapsed and zero-retirement cycle changes alongside the two matched comparisons.

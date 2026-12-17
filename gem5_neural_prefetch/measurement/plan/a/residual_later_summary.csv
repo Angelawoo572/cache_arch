@@ -1,3 +1,3 @@
-split,model,n,net,gained,lost,net_ticks,onset_net,d32_net,proposals,issued,c_matches,pf_gain,pf_loss,candidates,compute_wait,compute_drops,work_cycles,queue_drops,ii_drops,updates,update_drops,elapsed,late,peak_writes,net_sd,cycles_to_issue
-all,residual,5,27015.8,36802.6,9786.8,1443892633.2,15023.8,20367.4,832315.6,809510.2,31633.4,6202.6,9725.6,4055672,82172366,22811,40328610,118596.6,0,4029273,3588,35312260.8,7240.4,8,2023.51,43.622
-no_pr,residual,5,30217,30415.2,198.2,1451253281.8,16674.8,21538,717870.2,696594,31432,15.8,143,2337735,55462739,22746,23149890,98939.4,0,2311449,3540,28704541.6,7203.4,8,1536.05,41.207
+split,model,n,net,gained,lost,net_ticks,onset_net,proposals,issued,c_matches,pf_gain,pf_loss,candidates,compute_wait,compute_drops,work_cycles,queue_drops,ii_drops,updates,update_drops,elapsed,late,peak_writes,net_sd,cycles_to_issue
+all,residual,5,27015.8,36802.6,9786.8,1443892633.2,15023.8,832315.6,809510.2,31633.4,6202.6,9725.6,4055672,82172366,22811,40328610,118596.6,0,4029273,3588,35312260.8,7240.4,8,2023.51,43.622
+no_pr,residual,5,30217,30415.2,198.2,1451253281.8,16674.8,717870.2,696594,31432,15.8,143,2337735,55462739,22746,23149890,98939.4,0,2311449,3540,28704541.6,7203.4,8,1536.05,41.207
