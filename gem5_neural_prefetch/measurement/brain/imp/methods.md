@@ -28,6 +28,8 @@ The [run driver](../../../sim/imp_trials.py) tests maximum leads of 4, 8, 16 and
 
 Each finalist uses all 15 [evaluation windows](../transfer/methods.md). IMP is deterministic. The neural systems use the same five previously trained fits. The analysis pairs each fit with the same Fast and IMP executions. It checks manifests, input stamps, retired work, PC and virtual address alignment, per-load outcomes, ROB records and issue counters. It also compares timely gains and losses against IMP directly and identifies loads on which Fast recorded no timely use. We pool packet counts for accuracy and timeliness, pool original NoPF L2 misses for coverage and use geometric means of per-window IPC ratios. Timings, effects on DRAM, queue occupancy and translation counts accompany the performance numbers.
 
+The [load-site analysis](../../../analysis/imp_sites.py) groups all retired loads by PC within each window. For each fit it compares Fast + B and full ML with Fast + IMP at the selected lead of 16. A gain is an original NoPF L2 miss served on time only by the tested system in that pair. A loss reverses the roles. The stall difference sums IMP minus test cycles with no retirement while that load awaited data at the ROB head. We count all loads for stalls, including loads outside the original miss set, and report gains and losses separately. The sums must reproduce each window's totals. These comparisons locate changes in stalls. The [separate delay experiment](../critical/README.md) tests sensitivity to data availability against Fast.
+
 ### Results of early selection
 
 [All 40 executions](early_runs.csv) · [Per-load audits](early_audit.csv) · [Ranking](early.csv)
@@ -48,7 +50,7 @@ At 16, the early BC Kron run proposed 331,541 two-way plans. CC Urand delivered 
 
 The first CSR measurement dropped 38,903 training updates out of 568,056 committed loads. We therefore repeat the paper's default lead on all 15 windows with a deeper training FIFO. The sensitivity check uses one slot per entry in the processor's 96-entry load queue. It leaves the eight-entry packet queue, the update throughput, launch spacing, lead and detector unchanged. The result never participates in early selection. A larger FIFO can delay publication as well as reduce drops. We track unobserved demand tags separately from update drops.
 
-The [check](../../../analysis/imp_buffer.py) verifies the machine inputs, all arguments other than the descriptor, retired work and per-load records. The wider FIFO adds 88 entries of 212 bits plus 11 extra bits for head, tail and occupancy. Total packed capacity rises by 2,334 bytes after rounding. The two configurations run from separate executable snapshots. The same source supports both descriptors.
+The [check](../../../analysis/imp_buffer.py) verifies the machine inputs, all arguments other than the descriptor, retired work and per-load records. The wider FIFO adds 88 entries of 212 bits plus 11 extra bits for head, tail and occupancy. Total packed capacity rises by 2,334 bytes after rounding. The two configurations run from separate executable snapshots. The current source supports both descriptors. The `wide_` tables report the same measures for this sensitivity test. The figure checks its IPC differences against an independent calculation from the buffer check.
 
 ## Storage and timing
 
@@ -67,7 +69,7 @@ This gives **1,561 bytes** for the two tables and **10,550 bytes** including the
 
 ## Reproduce on Sacramento
 
-Run in the study directory with the [transfer observations](../transfer/methods.md) available. Use a new binary path for a new build so prior run manifests remain valid.
+Run in the study directory with the [transfer observations](../transfer/methods.md) available. Use new binary paths for a new build so prior run manifests remain valid. The archived primary snapshot predates the optional training FIFO size. Use the buffer snapshot for that check. A fresh build supports both sizes.
 
 ```bash
 set -e
@@ -83,15 +85,20 @@ python -Bu -m unittest test_imp_results
 unset NP_HOLD_BUILD
 bash sim/build_gem5.sh 4
 image="$CACHE_ROOT/.runtime/brain/imp_live.opt"
+buffer_image="$CACHE_ROOT/.runtime/brain/imp_buffer.opt"
 if [ ! -e "$image" ]; then cp "$GEM5_BIN" "$image"; fi
+if [ ! -e "$buffer_image" ]; then cp "$GEM5_BIN" "$buffer_image"; fi
 export GEM5_BIN="$image"
 python -Bu sim/imp_trials.py pilot --jobs 1
 python -Bu sim/imp_trials.py early --jobs 8
 python -Bu sim/imp_trials.py audit --jobs 2
 python -Bu sim/imp_trials.py later --jobs 8
-python -Bu sim/imp_trials.py buffer --jobs 5
+GEM5_BIN="$buffer_image" python -Bu sim/imp_trials.py buffer --jobs 5
 python -Bu analysis/imp_storage.py
 python -Bu analysis/imp_results.py --jobs 2
-python -Bu analysis/imp_chart.py
 python -Bu analysis/imp_buffer.py
+python -Bu analysis/imp_results.py --wide --jobs 2
+python -Bu analysis/imp_sites.py
+python -Bu analysis/imp_sites.py --wide
+python -Bu analysis/imp_chart.py
 ```

@@ -6,9 +6,11 @@ On the eight later graph windows, the full system gained **44.75% IPC over Strid
 
 **[IPC by workload and Fast baseline](measurement/brain/groups/baselines.csv)** · [Accuracy, coverage, timeliness and costs](measurement/brain/producer/comparison_dual.csv)
 
-**[Fast + IMP comparison protocol](measurement/brain/imp/methods.md)** · [Detector](sim/np_ext/imp_detector.hh) · [Shared issuer](sim/np_ext/imp_path.hh)
+**[Fast + IMP comparison](measurement/brain/imp/README.md)** · [Figures](measurement/brain/imp/IMP.pdf) · [Methods](measurement/brain/imp/methods.md) · [Detector](sim/np_ext/imp_detector.hh) · [Shared issuer](sim/np_ext/imp_path.hh)
 
-**[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md)
+Against our full-line Fast + IMP implementation with 96 training slots, full ML raised graph IPC by **23.04%** and DRAM bytes per instruction by **18.81%**. On seven other kernels the IPC gain was **1.94%**. With eight training slots the corresponding IPC gains were 30.23% and 3.51%. Both configurations have eight output slots.
+
+**[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md) · [Figures](measurement/brain/transfer/Whole-Windows.pdf)
 
 **[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)
 

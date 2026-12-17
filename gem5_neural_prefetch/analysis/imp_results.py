@@ -16,7 +16,7 @@ from brain_overlap import live
 from brain_results import group, number
 from group_audit import verify
 from group_trials import SEEDS, read, write
-from imp_trials import OUT, finalists
+from imp_trials import DEFAULT, OUT, finalists
 from list_results import exact
 from np_streams import Capture
 from route_audit import digest
@@ -72,7 +72,10 @@ def check_descriptor(row):
     args = manifest["args"]
     path = Path(args[args.index("--neural-config") + 1])
     assert str(path) in manifest["sha256"]
-    assert path.read_text().split() == ["imp1", row["arm"].removeprefix("imp")]
+    descriptor = ["imp1", row["arm"].removeprefix("imp")]
+    if int(row["imp_update_capacity"]) != 8:
+        descriptor.append(row["imp_update_capacity"])
+    assert path.read_text().split() == descriptor
     assert args[args.index("--arm") + 1] == row["mode"]
     return manifest["sha256"][str(path)]
 
@@ -224,7 +227,7 @@ def average(rows, columns):
         yield rollup
 
 
-def summarize(fits, baselines):
+def summarize(fits, baselines, prefix):
     exact(fits)
     suites = []
     for (arm, seed), batch in group(fits, "arm", "seed").items():
@@ -232,18 +235,21 @@ def summarize(fits, baselines):
         for name, ws in (("graph", GRAPH), ("non_graph", TARGETS), ("all", WINDOWS)):
             subset = [r for r in batch if r["window"] in ws]
             suites.append(dict(suite=name, arm=arm, seed=seed, **aggregate(subset, baselines)))
-    write(OUT / "windows_by_seed.csv", fits)
-    write(OUT / "windows.csv", list(average(fits, ("suite", "window", "arm"))))
-    write(OUT / "suites_by_seed.csv", suites)
-    write(OUT / "suites.csv", list(average(suites, ("suite", "arm"))))
+    write(OUT / (prefix + "windows_by_seed.csv"), fits)
+    write(OUT / (prefix + "windows.csv"), list(average(fits, ("suite", "window", "arm"))))
+    write(OUT / (prefix + "suites_by_seed.csv"), suites)
+    write(OUT / (prefix + "suites.csv"), list(average(suites, ("suite", "arm"))))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--wide", action="store_true", help="Score the deeper training queue")
     opts = parser.parse_args()
-    arms = finalists()
-    trials = exact(read(OUT / "runs.csv"))
+    arms = (DEFAULT,) if opts.wide else finalists()
+    prefix = "wide_" if opts.wide else ""
+    trials = exact(read(OUT / ("buffer_runs.csv" if opts.wide else "runs.csv")))
+    assert all((int(r["imp_update_capacity"]) > 8) == opts.wide for r in trials.values())
     assert set(trials) == {(a, "0", w) for a in arms for w in WINDOWS}
     db = data()
     tasks = [
@@ -262,8 +268,8 @@ def main():
             fits.extend(batch)
     assert len({s["manifest"] for s in stamps}) == len(stamps)
     assert len({s["executable"] for s in stamps}) == 1
-    write(OUT / "runs_audit.csv", stamps)
-    summarize(fits, arms)
+    write(OUT / (prefix + "runs_audit.csv"), stamps)
+    summarize(fits, arms, prefix)
 
 
 if __name__ == "__main__":
