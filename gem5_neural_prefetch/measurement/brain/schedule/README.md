@@ -48,6 +48,20 @@ Adding the pressure signals raised IPC by 0.24% in BC Kron and 0.20% in PageRank
 
 [Run checks](context_audit.csv) · [Aggregate changes](context_rank.csv)
 
+## Do an earlier start or a different order help?
+
+![Change in IPC for seven controls on the same eight early windows](diagnostics.png)
+
+The [32 timing runs](timing_runs.csv) changed one setting at a time under the original neural cutoff. Moving the maximum scaled lead from 32 to 64 helped PageRank Kron (+5.02%) and PageRank Urand (+3.11%). It hurt SSSP Kron (−5.61%) and BC Kron (−1.65%). Across eight windows IPC rose 0.14% and DRAM bytes per instruction rose 0.73%.
+
+Letting launches start every cycle helped BFS Kron (+6.04%) but hurt PageRank Urand (−5.92%). The final handoff cap stayed fixed. Full-queue events across the suite rose from 24,108 to 271,959. The issuer delivered 96,083 fewer child packets.
+
+In BC Kron, shorter-separation priority reversed 31,179 decisions and longer-wait priority reversed 58,139. They reduced full-queue events from 13,943 to 12,855 and 12,054, respectively. Neither delivered more child packets or raised IPC. With the same parent, opening the root cutoff let 464,066 additional child packets reach the cache interface in BC. Changing permission had the largest effect on this window.
+
+The common design keeps the 32-stride lead, four-cycle launch spacing and original child order. The timing results give no estimate of how these changes interact with a different cutoff.
+
+[Window results and counts](diagnostics.csv) · [Checks](timing_audit.csv) · [Aggregate ranking](timing_rank.csv)
+
 ## What each comparison measures
 
 | Diagnostic | Change from the parent | Question |
