@@ -28,6 +28,22 @@ The [run driver](../../../sim/imp_trials.py) tests maximum leads of 4, 8, 16 and
 
 Each finalist uses all 15 [evaluation windows](../transfer/methods.md). IMP is deterministic. The neural systems use the same five previously trained fits. The analysis pairs each fit with the same Fast and IMP executions. It checks manifests, input stamps, retired work, PC and virtual address alignment, per-load outcomes, ROB records and issue counters. It also compares timely gains and losses against IMP directly and identifies loads on which Fast recorded no timely use. We pool packet counts for accuracy and timeliness, pool original NoPF L2 misses for coverage and use geometric means of per-window IPC ratios. Timings, effects on DRAM, queue occupancy and translation counts accompany the performance numbers.
 
+### Results of early selection
+
+[All 40 executions](early_runs.csv) · [Per-load audits](early_audit.csv) · [Ranking](early.csv)
+
+| Maximum element lead | Geometric IPC vs 16 | DRAM bytes per instruction vs 16 | Best IPC in early windows |
+|---:|---:|---:|---:|
+| 4 | −4.78% | −1.75% | 0/8 |
+| 8 | −1.80% | −1.19% | 1/8 |
+| 16 | Reference | Reference | 2/8 |
+| 32 | −2.12% | +2.47% | 2/8 |
+| 64 | −2.08% | +3.17% | 3/8 |
+
+The paper's maximum lead of 16 also gave the highest geometric mean IPC. That leaves one primary IMP measurement per evaluation window. A lead of 64 won more individual windows but reduced BFS Urand IPC from 0.532 to 0.422. A single early choice prevents using a later program's outcome to set its own lead.
+
+At 16, the early BC Kron run proposed 331,541 two-way plans. CC Urand delivered 12,244 second-level packets. Proposal counts refer to the detector output, before cache checks, translation and admission. These counters establish that both secondary modes were active.
+
 ### Does the training queue matter?
 
 The first CSR measurement dropped 38,903 training updates out of 568,056 committed loads. We therefore repeat the paper's default lead on all 15 windows with a deeper training FIFO. The sensitivity check uses one slot per entry in the processor's 96-entry load queue. It leaves the eight-entry packet queue, the update throughput, launch spacing, lead and detector unchanged. The result never participates in early selection. A larger FIFO can delay publication as well as reduce drops. We track unobserved demand tags separately from update drops.
