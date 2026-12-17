@@ -59,3 +59,22 @@ The neural system keeps Stride and SPP active. Two neural gates control spatial 
 | Repeat the matched comparison at one cycle per load | 1, seed 811 | Does the difference persist at a small delay? |
 
 Compare each rerun with its own undelayed execution. Check the delay actually delivered before interpreting differences between groups. These interventions measure sensitivity to result availability. They cannot assign a share of the original IPC gain to an individual prefetch.
+
+## Does a prior stall predict sensitivity to a delay?
+
+![Effects of matched delays under the neural policy](matched.png)
+
+In the [48 reruns for fit 811](pair.csv), the [delivery checks](pair_audit.csv) confirmed every requested delay on the intended retired loads. The two matched groups have equal counts, equal total dose and the same distribution across window, PC and service bins. Exposed loads had stalled retirement in Fast. Hidden loads had not.
+
+| Delay per target | Extra CPU cycles for exposed loads | Extra CPU cycles for hidden loads | Difference | Windows with larger exposed cost |
+|---|---:|---:|---:|---:|
+| Matched service difference | +19,006,762 | +15,535,358 | +3,471,404 | 7 of 8 |
+| One cycle | +940,020 | −681,180 | +1,621,200 | 4 of 8 |
+
+The larger matched delays were costlier on previously exposed loads. The two PageRank windows account for 3.08 million of the 3.47 million cycle difference. We matched measured service and service advantage in logarithmic bins. Execution order, other outstanding misses and the identities of dependent instructions can still differ.
+
+**One extra cycle can change later scheduling.** For the exposed group, holding each result for one cycle increased zero-retirement cycles on the targets by 304,553 and elsewhere by 660,000. The same execution issued 75,197 fewer supplemental packets. The total change can exceed the injected delay because later requests, traffic and overlap change. The one-cycle experiment split evenly across windows. This limits how reliably a prior stall can identify the next critical load.
+
+![Target stalls, other stalls and changes in supplemental packet count](feedback.png)
+
+[Per-window execution changes](pair_changes.csv) · [Matched differences](paired_by_seed.csv) · [Dependency and delay definitions](methods.md#follow-the-effect)
