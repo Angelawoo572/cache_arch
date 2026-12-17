@@ -34,6 +34,20 @@ Across [five offline fits](pressure_selected.csv) the full model reached 0.569 a
 
 [Validation windows](pressure_windows.csv) · [Features, labels and timing](methods.md#root-permission-and-pressure) · [Selected training settings](pressure.json)
 
+### Does queue pressure change the live result?
+
+The [16 gem5 runs](context_runs.csv) keep the periodic network's cost constant. Each version received 41,802 update opportunities. With queue and traffic inputs, 35,601 of 38,594 completed updates relaxed B's cutoff. With those four inputs masked, 33,470 of 38,572 did. The remaining opportunities found the update path busy. A relaxation lets an otherwise rejected request proceed to later checks. It does not guarantee a packet.
+
+| Early windows, fit 811 | IPC vs parent | DRAM bytes per instruction vs parent |
+|---|---:|---:|
+| Open B cutoff | +7.099% | +0.722% |
+| Periodic MLP with pressure | +7.090% | +0.297% |
+| Periodic MLP with pressure masked | +7.090% | +0.365% |
+
+Adding the pressure signals raised IPC by 0.24% in BC Kron and 0.20% in PageRank Kron but reduced it by 0.56% in BFS Kron. Across eight windows the geometric mean changed by less than 0.001%. Both periodic models let B issue more often than the original gate. These results give little reason to add a third network to the deployed design. They leave open how the same inputs would behave under heavier bandwidth contention.
+
+[Run checks](context_audit.csv) · [Aggregate changes](context_rank.csv)
+
 ## What each comparison measures
 
 | Diagnostic | Change from the parent | Question |
