@@ -1,0 +1,11 @@
+component,entries,entry_bits,control_bits,bits
+jobs,96,360,0,34560
+job_links,192,135,0,25920
+packets,8,206,0,1648
+ports_and_meter,1,740,0,740
+sibling_next,96,7,0,672
+packet_terminal,8,1,2,10
+prefetch_table,16,489,0,7824
+pattern_detector,4,1166,0,4664
+demand_tags,256,26,0,6656
+delayed_updates,8,212,10,1706

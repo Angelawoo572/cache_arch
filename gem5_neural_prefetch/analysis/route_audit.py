@@ -75,7 +75,8 @@ def validate(row, warmup=5_000_000, measure=20_000_000):
     def val(k):
         return int(row.get(k) or 0)
 
-    if row["arm"] in CONTROLS:
+    imp = row["arm"].startswith("imp") and row["arm"][3:].isdigit()
+    if imp or row["arm"] in CONTROLS:
         assert val("warmup") == warmup and val("roi_insts") == measure
         assert val("online_ticks") == val("period") * float(row["cycles"])
         assert math.isclose(float(row["ipc"]) * float(row["cycles"]), val("roi_insts"))
@@ -95,7 +96,10 @@ def validate(row, warmup=5_000_000, measure=20_000_000):
         )
     )
     assert val("load_wait_roi_ticks") <= val("online_ticks")
-    if row["arm"] not in CONTROLS:
+    if imp:
+        assert val("seed") == 0 and val("learned_macs") == val("learned_local_sent") == 0
+        assert val("issued_btu") == val("learned_roots_sent") + val("learned_children_sent")
+    elif row["arm"] not in CONTROLS:
         assert val("learned_loads") == val("load_commits")
         assert val("learned_queue_same") + val("learned_queue_cross") <= val("duplicates")
         assert val("learned_cross_path") <= sum(

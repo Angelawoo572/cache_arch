@@ -1,4 +1,5 @@
 #include "np_ext/brain_path.hh"
+#include "np_ext/imp_path.hh"
 #include "np_ext/brain_hold.hh"
 #include "np_ext/brain_outcomes.hh"
 #include "np_ext/np_m9.hh"
@@ -206,7 +207,9 @@ NpM9::NpM9(const NpM9Params &p)
         std::ifstream model(p.neural_config);
         std::string kind;
         model>>kind;
-        if (kind=="joint1")
+        if (kind=="imp1")
+            learned=std::make_shared<::imp::Path>(model,engine);
+        else if (kind=="joint1")
             learned=std::make_shared<::brain::Path>(p.neural_config,engine);
         else
             learned=std::make_shared<::online::Path>(p.neural_config,engine);
@@ -643,6 +646,10 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     const bool demand=!prefetchPacket(pkt) && !pkt->cmd.isSWPrefetch() &&
                       !pkt->isEviction() && !pkt->isUpgrade() &&
                       !pkt->req->isCacheMaintenance();
+    if (!done && learned && level==1 && demand && pkt->isRead() && !pkt->isWrite()
+        && pkt->req->hasPC() && pkt->req->hasVaddr())
+        learned->demand(cycle(),sequence(pkt),pkt->req->getPC(),pkt->req->getVaddr(),
+                        pkt->req->getSize(),stage==2);
     if (!done && level==2 && stage==2 && demand && pkt->isRead() && !pkt->isWrite())
         timing.miss(sequence(pkt),curTick());
     if (learned) {

@@ -6,6 +6,8 @@ On the eight later graph windows, the full system gained **44.75% IPC over Strid
 
 **[IPC by workload and Fast baseline](measurement/brain/groups/baselines.csv)** · [Accuracy, coverage, timeliness and costs](measurement/brain/producer/comparison_dual.csv)
 
+**[Fast + IMP comparison protocol](measurement/brain/imp/methods.md)** · [Detector](sim/np_ext/imp_detector.hh) · [Shared issuer](sim/np_ext/imp_path.hh)
+
 **[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md)
 
 **[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)

@@ -1,0 +1,73 @@
+# Comparing neural prefetching with IMP in gem5
+
+[Detector](../../../sim/np_ext/imp_detector.hh) · [Cache interface](../../../sim/np_ext/imp_path.hh) · [Experiment](../../../sim/imp_trials.py) · [Counter checks](../../../analysis/imp_results.py) · [Packed state](storage.csv)
+
+## Which part of IMP does this test?
+
+Consider a sparse matrix multiply. A load reads a column number from a stream. A second load uses that number to read an element of a vector. Stride can recognize the column stream. The challenge is to fetch the vector element early enough to matter.
+
+The [Indirect Memory Prefetcher by Yu et al., MICRO 2015](https://people.csail.mit.edu/devadas/pubs/imp.pdf) learns an address transform by comparing index values with subsequent miss addresses. Section 3.3.2 also describes two uses of one index and a second level of indirection. Those behaviors are common ground between IMP and B.
+
+We compare four systems. Fast runs Stride and SPP throughout. Fast + IMP adds a detector based on sections 3.2–3.3 of the paper. Fast + B uses the neural producer path with A disabled. Full ML runs both Indicator decisions, spatial A and relation B. All four use the [same processor, hierarchy](../../../sim/configs/np_machine.py) and two-packet budget per aligned 16 cycles. Each supplemental path has eight output slots, at most one launch per four cycles, real cache data, the same translation model and L2 placement.
+
+This is a full-cache-line adaptation to our machine. The original paper uses its own stream hardware, memory system and processor model. We keep Fast for stream prefetching, omit the optional partial-line mechanism from section 4 and use a common issuer. A standalone stock gem5 [IMP attempt](../../../sim/README.md) stopped when an index access lacked data. In that implementation the prefetch loop also uses the current index repeatedly. This comparison uses a separate implementation that reads a future element.
+
+## How the detector works
+
+1. At a demand read in L1, look up a stream by the index PC and element width. The query uses the request's virtual address. It has no access to the current load's eventual value. A trained entry projects a future address using its observed byte stride and a confidence-dependent lead. The prefetch table lookup takes two cycles. We assume lookup bandwidth for each notified L1 load. Translation, execution and launch still contend for shared resources.
+2. Train in commit order with the actual returned value and the L1 miss bit retained from the demand probe. A tagged 256-slot array merges fragments. A tag mismatch skips training. An eight-entry queue publishes one update per cycle after a minimum four-cycle delay. A full queue drops the update. Speculative demand lookups can initiate traffic, while only retired loads update the patterns.
+3. After two matching nonzero byte steps, allocate a trial using the observed index. Try four shifts, 2, 3, 4 and −3. Store a candidate base for each shift and up to four following demand misses. The second index must explain another miss at the same base and shift. A repeated scaled index supplies no new evidence. A third index without a match closes the trial. Retry delays double from one to 128 observations. A single stream jump retains the previously learned stride.
+4. Matches on later demand addresses raise a three-bit saturating counter. An unmatched index overwrite reduces confidence. Underflow releases the transform. An entry can issue when confidence exceeds two. This follows the stock simulator's counter width and cutoff. We use the maximum confidence of the qualified ways to compute the shared lead in elements as `max(1, floor(max_distance × confidence / 7))`. The paper describes confidence growth without fixing all implementation choices.
+5. The 16 fully associative prefetch table entries include secondary entries. The four pattern detectors and the prefetch table use LRU replacement, protecting ancestors during child installation. A stream can have two ways with two levels per way. A single future index read supplies both ways. The second level must wait for the first dependent field to return. Cache conflicts, translation failures, timeouts and queue limits can prevent an address from reaching memory.
+
+The [detector tests](../../../analysis/test_imp_detector.cc) cover the paper's Figure 4, confidence, aliasing, two ways, two levels and eviction. The [issuer test](../../../sim/tests/test_imp_path.cc) changes the returned payload while holding the demand address constant. It checks the exact future field, the resulting dependent address, ordering after the return and suppression after translation failure.
+
+## How we select and score
+
+The [run driver](../../../sim/imp_trials.py) tests maximum leads of 4, 8, 16 and 32 from Figure 16 and adds 64 for the longer-lead hypothesis. All five settings run on all eight early graph windows. Rank by geometric mean IPC relative to the paper's default maximum of 16. Ties favor lower DRAM bytes per instruction and then a shorter lead. Retain the default and the global winner if different. No selection uses a later window or a non-graph program. The CSR smoke test checks operation only, reuses the paper setting and never participates in ranking.
+
+Each finalist uses all 15 [evaluation windows](../transfer/methods.md). IMP is deterministic. The neural systems use the same five previously trained fits. The analysis pairs each fit with the same Fast and IMP executions. It checks manifests, input stamps, retired work, PC and virtual address alignment, per-load outcomes, ROB records and issue counters. It also compares timely gains and losses against IMP directly and identifies loads on which Fast recorded no timely use. We pool packet counts for accuracy and timeliness, pool original NoPF L2 misses for coverage and use geometric means of per-window IPC ratios. Timings, effects on DRAM, queue occupancy and translation counts accompany the performance numbers.
+
+## Storage and timing
+
+The [capacity calculation](../../../analysis/imp_storage.py) retains the same link slots, translation jobs, packets and meter as the [two-way L2 issuer](../lists/storage_detail.csv). Both systems use the packed address and clock assumptions in the [storage study](../storage.md). Operand, PC and modular-base fields in the IMP detector remain 64 bits. Recency ranks encode LRU order. Configuration constants and simulator-only counters are excluded.
+
+| State above Fast | Bits |
+|---|---:|
+| 16 prefetch table entries | 7,824 |
+| 4 pattern detectors | 4,664 |
+| 256 demand tags with validity and miss flags | 6,656 |
+| 8 pending training writes and FIFO control | 1,706 |
+| Shared traversal, translation and issuer | 63,550 |
+| **Fast + IMP increment** | **84,400** |
+
+This gives **1,561 bytes** for the two tables and **10,550 bytes** including the adapter and issuer. The [full neural system](../producer/footprint_dual.csv) uses 33,163 bytes above Fast. The packet budget matches, but the storage budgets differ. The paper's smaller estimate assumes an existing stream table and narrower fields. Our numbers describe logical capacity. They exclude wiring, comparator area, port replication and energy. The simulator's common feedback instrumentation has no input to the IMP algorithm.
+
+## Reproduce on Sacramento
+
+Run in the study directory with the [transfer observations](../transfer/methods.md) available. Use a new binary path for a new build so prior run manifests remain valid.
+
+```bash
+set -e
+source sim/env.sh
+export PYTHONPATH="$CACHE_ROOT/.runtime/m10/deps:$PWD/analysis:$PWD/sim"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export MPLCONFIGDIR="$CACHE_ROOT/.runtime/mpl"
+g++ -std=c++17 -O2 -Wall -Wextra -Werror analysis/test_imp_detector.cc -o "$CACHE_ROOT/.runtime/brain/test_imp_detector"
+"$CACHE_ROOT/.runtime/brain/test_imp_detector"
+g++ -std=c++17 -O2 sim/tests/test_imp_path.cc -o "$CACHE_ROOT/.runtime/brain/test_imp_path"
+"$CACHE_ROOT/.runtime/brain/test_imp_path"
+python -Bu -m unittest test_imp_results
+unset NP_HOLD_BUILD
+bash sim/build_gem5.sh 4
+image="$CACHE_ROOT/.runtime/brain/imp_live.opt"
+if [ ! -e "$image" ]; then cp "$GEM5_BIN" "$image"; fi
+export GEM5_BIN="$image"
+python -Bu sim/imp_trials.py pilot --jobs 1
+python -Bu sim/imp_trials.py early --jobs 8
+python -Bu sim/imp_trials.py audit --jobs 2
+python -Bu sim/imp_trials.py later --jobs 8
+python -Bu analysis/imp_storage.py
+python -Bu analysis/imp_results.py --jobs 2
+python -Bu analysis/imp_chart.py
+```

@@ -40,6 +40,7 @@ struct Interface {
     virtual ~Interface()=default;
     virtual void tick(U)=0;
     virtual void reset()=0;
+    virtual void demand(U,U,U,U,unsigned,bool) {}
     virtual void complete(U,U)=0;
     virtual void returned(U,U,U,U,unsigned) {}
     virtual void retired(U) {}

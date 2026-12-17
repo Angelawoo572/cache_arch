@@ -53,7 +53,7 @@ The core keeps gem5's O3 defaults except a 256-entry reorder buffer, 96 load-que
 
 Prefetchers keep gem5's default parameters. The indirect-memory arm also sets `prefetch_on_access=True` and `prefetch_on_pf_hit=False`, because that prefetcher reads index values from hits.
 
-**The `imp` arm does not run in gem5 26.0.** It stops with `PrefetchInfo::get called with a request with no data` at the first index value it tries to read, because the notification for a read hit no longer carries the data. Read by inspection, its prefetch loop also requests the address of the current index several times instead of looking ahead. The arm stays defined for a later gem5 or a repaired prefetcher. No result for it exists.
+**The `imp` arm does not run in gem5 26.0.** It stops with `PrefetchInfo::get called with a request with no data` at the first index value it tries to read, because the notification for a read hit no longer carries the data. Read by inspection, its prefetch loop also requests the address of the current index several times instead of looking ahead. The arm stays defined for a later gem5 or a repaired prefetcher. There is no performance result for the stock implementation. The [full-line IMP study](../measurement/brain/imp/methods.md) uses an independent detector, the real data returned by future index reads and the common L2 issuer.
 
 ## Checkpoint, then run
 
