@@ -28,6 +28,12 @@ The [run driver](../../../sim/imp_trials.py) tests maximum leads of 4, 8, 16 and
 
 Each finalist uses all 15 [evaluation windows](../transfer/methods.md). IMP is deterministic. The neural systems use the same five previously trained fits. The analysis pairs each fit with the same Fast and IMP executions. It checks manifests, input stamps, retired work, PC and virtual address alignment, per-load outcomes, ROB records and issue counters. It also compares timely gains and losses against IMP directly and identifies loads on which Fast recorded no timely use. We pool packet counts for accuracy and timeliness, pool original NoPF L2 misses for coverage and use geometric means of per-window IPC ratios. Timings, effects on DRAM, queue occupancy and translation counts accompany the performance numbers.
 
+### Does the training queue matter?
+
+The first CSR measurement dropped 38,903 training updates out of 568,056 committed loads. We therefore repeat the paper's default lead on all 15 windows with a deeper training FIFO. The sensitivity check uses one slot per entry in the processor's 96-entry load queue. It leaves the eight-entry packet queue, the update throughput, launch spacing, lead and detector unchanged. The result never participates in early selection. A larger FIFO can delay publication as well as reduce drops. We track unobserved demand tags separately from update drops.
+
+The [check](../../../analysis/imp_buffer.py) verifies the machine inputs, all arguments other than the descriptor, retired work and per-load records. The wider FIFO adds 88 entries of 212 bits plus 11 extra bits for head, tail and occupancy. Total packed capacity rises by 2,334 bytes after rounding. The two configurations run from separate executable snapshots. The same source supports both descriptors.
+
 ## Storage and timing
 
 The [capacity calculation](../../../analysis/imp_storage.py) retains the same link slots, translation jobs, packets and meter as the [two-way L2 issuer](../lists/storage_detail.csv). Both systems use the packed address and clock assumptions in the [storage study](../storage.md). Operand, PC and modular-base fields in the IMP detector remain 64 bits. Recency ranks encode LRU order. Configuration constants and simulator-only counters are excluded.
@@ -67,7 +73,9 @@ python -Bu sim/imp_trials.py pilot --jobs 1
 python -Bu sim/imp_trials.py early --jobs 8
 python -Bu sim/imp_trials.py audit --jobs 2
 python -Bu sim/imp_trials.py later --jobs 8
+python -Bu sim/imp_trials.py buffer --jobs 5
 python -Bu analysis/imp_storage.py
 python -Bu analysis/imp_results.py --jobs 2
 python -Bu analysis/imp_chart.py
+python -Bu analysis/imp_buffer.py
 ```

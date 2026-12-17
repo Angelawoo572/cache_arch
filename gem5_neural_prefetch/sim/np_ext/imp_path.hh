@@ -25,7 +25,7 @@ class Path final : public online::Interface {
         U pairs = 0, chains = 0, roots = 0, children = 0, grandchildren = 0;
     } counts;
     static constexpr unsigned Entries = 256; // Same number of tags as ROB entries.
-    static constexpr unsigned UpdateCapacity = 8;
+    unsigned updateCapacity = 8;
     static constexpr unsigned LaunchSpacing = 4, OutputCapacity = 8;
     std::array<Load, Entries> loads{};
     std::deque<Update> pending;
@@ -35,8 +35,7 @@ class Path final : public online::Interface {
 
     static unsigned readDistance(std::istream &in) {
         unsigned n = 0;
-        std::string extra;
-        if (!(in >> n) || !n || n > 128 || (in >> extra))
+        if (!(in >> n) || !n || n > 128)
             throw std::runtime_error("Expected imp1 and a maximum index distance");
         return n;
     }
@@ -44,6 +43,12 @@ class Path final : public online::Interface {
   public:
     Path(std::istream &in, m9::Engine &port)
         : distance(readDistance(in)), detector(distance), issuer(port) {
+        in >> std::ws;
+        if (!in.eof()) {
+            std::string extra;
+            if (!(in >> updateCapacity) || !updateCapacity || (in >> extra))
+                throw std::runtime_error("Expected the number of pending IMP updates");
+        }
         // Same launch spacing and output capacity as the installed neural path.
         issuer.learnedLimits(LaunchSpacing, OutputCapacity, 0);
     }
@@ -78,7 +83,7 @@ class Path final : public online::Interface {
         const bool miss = slot.miss;
         slot = {};
         counts.misses += miss;
-        if (pending.size() == UpdateCapacity) {
+        if (pending.size() == updateCapacity) {
             ++counts.dropped;
             return;
         }
@@ -119,7 +124,7 @@ class Path final : public online::Interface {
         f["imp_distance"] = distance;
         f["imp_output_capacity"] = OutputCapacity;
         f["imp_launch_spacing"] = LaunchSpacing;
-        f["imp_update_capacity"] = UpdateCapacity;
+        f["imp_update_capacity"] = updateCapacity;
         f["imp_reads"] = counts.reads;
         f["imp_l1_misses"] = counts.misses;
         f["imp_unobserved"] = counts.missing;

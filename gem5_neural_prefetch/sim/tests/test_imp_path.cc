@@ -33,10 +33,10 @@ struct Memory : Port {
     void seen(const Relation &) override { assert(false); }
 };
 
-void trial(unsigned lead, Word payload, bool fault) {
+void trial(unsigned lead, Word payload, bool fault, unsigned capacity=8) {
     Memory m;
     Engine issuer({0,32,1,1,2},m);
-    std::istringstream config(std::to_string(lead));
+    std::istringstream config(std::to_string(lead) + (capacity==8?"":" "+std::to_string(capacity)));
     imp::Path policy(config,issuer);
     Word seq=0;
     auto advance=[&](unsigned n){
@@ -60,6 +60,10 @@ void trial(unsigned lead, Word payload, bool fault) {
     advance(128);
     assert(!issuer.pendingJobs());
     policy.reset();
+    std::map<std::string,Word> counters;
+    policy.report(counters);
+    assert(counters["imp_update_capacity"]==capacity);
+    assert(counters["imp_output_capacity"]==8 && counters["imp_launch_spacing"]==4);
     m.fault=fault;
     m.future=Index+4*(24+lead);
     m.payload=payload;
@@ -81,7 +85,7 @@ void trial(unsigned lead, Word payload, bool fault) {
 
 int main() {
     trial(16,571,false);
-    trial(16,401,false);
+    trial(16,401,false,96);
     trial(32,201,false);
     trial(8,65,true);
 }

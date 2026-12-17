@@ -5,13 +5,15 @@ default maximum lead even when a different setting wins the early sweep.
 """
 
 import argparse
+import json
 import os
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from statistics import geometric_mean
 
 from batch_slots import paced
 from dual_data import EARLY
-from group_trials import publish, read
+from group_trials import OUT as GROUPS
+from group_trials import STUDY, publish, read
 from online_runs import request, run, write
 from transfer_inputs import OUT as TRANSFER
 from transfer_inputs import length
@@ -54,24 +56,30 @@ def finalists():
     return tuple(dict.fromkeys((DEFAULT, best)))
 
 
-def one(w, arm, summary):
+def one(w, arm, summary, buffered=False):
     desc = OUT / "models"
+    if buffered:
+        desc = desc / "buffer"
     job = request(w, arm, *length(w), desc)
     job["args"] += ["--ml-dest", "L2"]
     job.update(outcomes="head_wait_and_private", rob_and_fills=True, log_codec="zstd")
-    r = run(job, "imp", summary)
+    r = run(job, "imp_buffer" if buffered else "imp", summary)
     r.update(seed=0, placement="L2")
     assert r["imp_distance"] == int(arm[3:]) and r["learned_loads"] == r["load_commits"]
     assert r["learned_roots_sent"] + r["learned_children_sent"] == r["issued_btu"]
     assert r["imp_admitted"] <= r["imp_offers"] <= r["imp_reads"]
     assert r["imp_second_level_sent"] <= r["learned_children_sent"]
+    if buffered:
+        info = json.loads((STUDY / r["run"] / "m5out/run_info.json").read_text())
+        assert r["imp_update_capacity"] == info["o3_sizes"]["LQEntries"]
+    assert r["imp_output_capacity"] == 8 and r["imp_launch_spacing"] == 4
     assert not r["issued_btu_l3"] and not r["learned_local_sent"]
     return r
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("phase", choices=("pilot", "early", "later", "audit"))
+    ap.add_argument("phase", choices=("pilot", "early", "later", "audit", "buffer"))
     ap.add_argument("--summary-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=4)
     args = ap.parse_args()
@@ -93,6 +101,14 @@ def main():
     if args.phase == "pilot":
         # This full-window smoke test is reused in the final measurements.
         jobs = [("micro_csr__o0", DEFAULT, args.summary_only)]
+    elif args.phase == "buffer":
+        # Keep the published maximum lead. Only widen pending training writes.
+        prior = read(GROUPS / "head.csv")[0]
+        machine = json.loads((STUDY / prior["run"] / "m5out/run_info.json").read_text())
+        capacity = int(machine["o3_sizes"]["LQEntries"])
+        (desc / "buffer").mkdir(exist_ok=True)
+        publish(desc / "buffer" / (DEFAULT + ".txt"), f"imp1 {DEFAULT[3:]} {capacity}\n")
+        jobs = [(w, DEFAULT, args.summary_only, True) for w in TARGETS + GRAPH]
     elif args.phase == "early":
         jobs = [(w, a, args.summary_only) for w in EARLY for a in ARMS]
     else:
@@ -115,6 +131,8 @@ def main():
         table = rank(rows)
         write(OUT / "early.csv", table)
         print("Maximum leads for final evaluation", finalists())
+    elif args.phase == "buffer":
+        write(OUT / "buffer_runs.csv", rows)
     else:
         write(OUT / "runs.csv", rows)
 
