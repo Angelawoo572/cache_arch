@@ -12,11 +12,38 @@ Across the eight graph windows, Fast spent 459.58 million CPU cycles and the ful
 
 [Cycle breakdown](accounting.csv) · [Per fit](accounting_by_seed.csv) · [Recalculate](../../../analysis/retirement_accounting.py)
 
+## Which loads account for the change in ROB stalls?
+
+![Newly timely loads account for most of the reduction in pending cycles. PageRank Urand also adds stalls on loads that both systems missed or served late.](cohorts.png)
+
+The first three groups below comprise all original NoPF L2 demand misses that Fast missed or served late. The last two groups complete the accounting for all 49,991,121 retired loads in the eight windows. Positive values mean fewer cycles waiting at the ROB head with ML. We sum each fit across windows before averaging.
+
+| Same dynamic loads | Mean loads per fit | Fast minus ML pending cycles, millions |
+|---|---:|---:|
+| Fast late or miss, ML timely | 3,766,840 | +140.45 |
+| Both late or miss | 2,876,100 | −9.72 |
+| Fast late or miss, ML other | 132,773 | +11.97 |
+| Fast timely, ML lost that outcome on an original miss | 70,123 | −2.27 |
+| Outside these groups | 43,145,284 | +7.27 |
+| All loads | 49,991,121 | **+147.70** |
+
+**Timing changed most on the loads that became timely.** They account for 95.1% of the net reduction in pending cycles. This is a decomposition of observed stalls. It does not assign 95.1% of the IPC gain to individual prefetches. The newly timely count here includes only Fast gaps. The [broader gain count](../admission/README.md) also includes original misses that Fast classified as other.
+
+**The distinction between a miss and an unmarked hit matters.** The [observer](../../../sim/np_ext/brain_outcomes.hh) assigns *other* when it records no marked first use, late merge or L2 miss. Combining this group with the strict late-or-miss group gives a 2.25 million cycle reduction. Restricting the comparison to both systems recording a late use or miss gives a 9.72 million cycle increase. PageRank Urand alone adds 17.63 million cycles in that strict group. In the same window, newly timely loads save 46.78 million pending cycles.
+
+[Five-fit means](cohorts.csv) · [All fits](cohorts_by_seed.csv) · [Reproduce the split](../../../analysis/retirement_cohorts.py)
+
 ## Why test loads that neither system covered in time?
 
 A prefetch can arrive after the demand issues and still bring the data back sooner. Whether those cycles matter depends on the older instructions in the ROB and on the next instructions that need the value. We match original L2 misses by dynamic load ordinal, PC and address. We keep loads that Fast missed or served late and that ML also failed to cover in time.
 
 For each load, measure service from issue to data return in both unperturbed executions. The experiment holds back the earlier value after the response arrives. It records consumer wakeup, the time spent at the ROB head, the effect on other instructions and any change in the prefetch stream. A change in one load's readiness can alter subsequent overlap or request order. The original wait alone cannot establish how many execution cycles the load cost.
+
+### Matched loads for the first fit
+
+The [16 unperturbed runs](observe.csv) reproduced the [original per-load records](observe_audit.csv). For fit 811 the delay experiment covers 3,008,992 Fast gaps without a timely ML outcome, including the *other* category above. ML service was shorter on 2,070,069 loads, longer on 776,878, and unchanged on 162,045. The two directions account for 48.08 million fewer and 45.80 million more pending cycles respectively. Loads with equal service account for the remaining 0.36 million increase. A load can reach the ROB head at different times even with the same service.
+
+The [delay plans](observe_plans.csv) match 458,462 loads that blocked retirement under Fast with the same number that did not. Each group receives 108,116,490 planned delay cycles in one test and 458,462 in the one-cycle test. Planned delays can overlap. Only measured execution time shows how much delay reaches the CPU.
 
 ## What changes in gem5?
 

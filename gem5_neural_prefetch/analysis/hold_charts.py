@@ -203,6 +203,57 @@ def feedback(pdf, t, ws):
     draw(f, "feedback", pdf)
 
 
+def cohorts(pdf):
+    with (OUT / "cohorts.csv").open() as fp:
+        data = {
+            (r["window"], r["cohort"]): float(r["fewer_pending"]) / 1e6
+            for r in csv.DictReader(fp)
+        }
+    groups = [
+        ("Newly timely", ["recovered"], TEAL),
+        ("Both late/miss", ["both_late_or_miss"], AMBER),
+        ("ML other", ["other_unresolved"], COBALT),
+        ("Rest", ["lost", "outside"], PURPLE),
+    ]
+    ws = sorted({w for w, _ in data if w != "all"}) + ["all"]
+    values = np.array([[sum(data[w, k] for k in keys) for _, keys, _ in groups] for w in ws])
+    assert np.allclose(values[:-1].sum(axis=0), values[-1])
+    f = sheet(
+        "05    /    ROB STALLS",
+        "Which loads account for the change in ROB stalls?",
+        "Millions of cycles with no retirement while an issued head load awaited data. Positive values mean less waiting under ML.",
+        "Five-fit means. The first three columns split Fast gaps. ML other means no marked first use, late merge or L2 miss. Rest includes all remaining loads.",
+    )
+    y = np.arange(len(ws) - 1)
+    a = f.add_axes([0.145, 0.252, 0.33, 0.442])
+    a.set_yticks(y, [label(w).replace("PR ", "PageRank ") for w in ws[:-1]])
+    a.set_ylim(len(y) - 0.5, -0.5)
+    a.set_axisbelow(True)
+    a.grid(axis="x", color=GRID)
+    a.axvline(0, color=DIM, lw=1)
+    a.tick_params(length=0, labelsize=11)
+    a.xaxis.set_major_locator(MaxNLocator(6))
+    for i, (_, _, c) in enumerate(groups):
+        a.barh(y + 0.2 * (i - 1.5), values[:-1, i], height=0.18, color=c)
+    a.set_title("Fast minus ML, million cycles", loc="left", size=12, pad=14, weight="bold")
+    b = f.add_axes([0.49, 0.252, 0.48, 0.442])
+    b.set(xlim=(-0.5, len(groups) + 0.5), ylim=a.get_ylim())
+    b.axis("off")
+    for i, (name, _, c) in enumerate(groups + [("Net", [], INK)]):
+        b.text(i, -0.99, name, color=c, weight="bold", fontsize=10.8, ha="center")
+        for j, row in enumerate(values):
+            total = j == len(y)
+            v = row[i] if i < len(groups) else row.sum()
+            b.text(
+                i, j + 0.44 * total, f"{v:+.2f}" if abs(v) >= 0.005 else "0.00",
+                ha="center", va="center", color=c,
+                weight="bold" if total or i == len(groups) else "normal", fontsize=12.5,
+            )
+    b.axhline(len(y) - 0.5, color=GRID, lw=1.4)
+    f.text(0.42, 0.20, "All eight", ha="center", va="center", weight="bold", size=12)
+    draw(f, "cohorts", pdf)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--method-only", action="store_true")
@@ -216,6 +267,7 @@ def main():
         asymmetric(pdf, changes, ws)
         pairs(pdf, table("paired"), ws)
         feedback(pdf, changes, ws)
+        cohorts(pdf)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,22 @@ The neural policy uses a local gate for A and a pooled root gate for B. It keeps
 * Fast uses one deterministic, undelayed observation per window, indexed by seed 0. The driver reuses an existing observation when its manifest matches. The [original Fast executions](../groups/head.csv) and [audit](../groups/head_audit.csv) provide the reference. Fast supplies the independent stall observation for the matched comparison.
 * Before generating delay plans, the audit requires the same measured work, execution ticks, load counts, DRAM bytes, supplemental issues and uses, and ROB stall counts. It compares SHA-256 hashes for all five streams of per-load waits, outcomes, ROB records, demand addresses and issue times, and prefetch fills.
 
+## Reconcile stalls with load outcomes
+
+The [cohort analysis](../../../analysis/retirement_cohorts.py) reads the eight Fast executions and all 40 original ML executions. It verifies the per-load outcome and ROB stream digests, then checks each retired load's ordinal, PC and virtual address against the common reference. It counts cycles with no retirement while this load was pending at the head of the ROB. Each observed cycle belongs to one head load.
+
+The first three rows below partition the original NoPF L2 demand misses that Fast missed or served late.
+
+| Group | Definition |
+|---|---|
+| Recovered | ML provided timely data. |
+| Both late or miss | ML also reported a late use or a miss. |
+| Other unresolved | ML reported a different outcome without a recorded timely use. |
+| Lost | A NoPF L2 demand miss was timely under Fast and lost that timely outcome under ML. |
+| Outside | All remaining loads, including those timely under both systems. |
+
+The analysis reconciles all five groups with the pending-cycle counter in every window and fit. For each group it also reports the subset that had a later retired load linked through Fast's recorded register dependencies. A producer contributes once even if several consumers use its value. The group labels come from observed outcomes and never enter the predictor. The totals describe where stalls appeared. Delaying data in a new execution tests whether the core depends on those earlier returns.
+
 ## Select loads and assign delays
 
 Match each retired load across executions by ordinal, PC and virtual byte address. Start with loads that missed in L2 without prefetching and were late or missed under Fast. Retain these loads when `root_broad` also lacks a timely outcome. This includes unmarked outcomes. Each plan also reports how many targets were explicitly late or missed on both sides.
@@ -71,6 +87,7 @@ export MPLCONFIGDIR="$CACHE_ROOT/.runtime/mpl"
 python -Bu analysis/retirement_accounting.py
 python -Bu sim/hold_trials.py observe --jobs 4
 python -Bu analysis/hold_design.py observe --jobs 2
+python -Bu analysis/retirement_cohorts.py
 python -Bu sim/hold_trials.py pair --jobs 4
 python -Bu analysis/hold_results.py pair --jobs 2
 

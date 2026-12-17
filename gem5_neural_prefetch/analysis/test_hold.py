@@ -8,9 +8,24 @@ from hold_design import matched
 from hold_results import request_changes, summarize
 from hold_trials import PRIMARY, keys
 from producer_trials import keys as producer_keys
+from retirement_cohorts import CATEGORIES, count, partition
 
 
 class Readiness(unittest.TestCase):
+    def test_pending_partition(self):
+        original = np.array([1, 1, 1, 1, 1, 1, 0, 1], bool)
+        fast = np.array([1, 2, 1, 0, 3, 0, 2, 2])
+        ml = np.array([0, 1, 3, 1, 0, 0, 0, 2])
+        ids = partition(original, fast, ml)
+        self.assertEqual(
+            [CATEGORIES[i] for i in ids],
+            ["recovered", "both_late_or_miss", "other_unresolved", "lost",
+             "outside", "outside", "outside", "both_late_or_miss"],
+        )
+        changes = np.array([8, 2, -1, -9, 0, 0, 1, -5])
+        np.testing.assert_array_equal(count(ids, changes), [8, -3, -1, -9, 1])
+        self.assertEqual(count(ids).sum(), len(original))
+
     def test_matching(self):
         pc = np.array([10, 10, 10, 10, 10, 11, 11, 11, 11, 20])
         service = np.array([2, 2, 3, 4, 3, 4, 5, 5, 7, 9])
