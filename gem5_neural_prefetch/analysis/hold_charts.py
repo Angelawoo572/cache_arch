@@ -259,6 +259,49 @@ def cohorts(pdf):
     draw(f, "cohorts", pdf)
 
 
+def propagation(pdf, t, ws):
+    f = sheet(
+        "06    /    DEPENDENT LOADS",
+        "What changes when the core has to wait for an earlier ML result?",
+        "Delay ML after the data arrives. Follow dependent loads that keep the same producer, then count stalls and total execution time.",
+        "Later issue is relative to the producer’s data return. Elapsed time includes cycles with retirement. Changes in stalled cycles can offset each other.",
+    )
+    ax = f.add_axes([0.043, 0.16, 0.914, 0.585])
+    ax.set(xlim=(0, 1), ylim=(len(ws) + 0.52, -1.82))
+    ax.axis("off")
+    for left, right, name, c in [
+        (0.155, 0.399, "Dependent loads", COBALT),
+        (0.419, 0.716, "Stalled cycles (M)", AMBER),
+        (0.736, 1.0, "CPU cycles (M)", TEAL),
+    ]:
+        ax.text((left + right) / 2, -1.32, name, ha="center", size=14, color=c, weight="bold")
+        ax.hlines(-1.08, left, right, color=c, lw=1.3)
+
+    cols = (0.253, 0.39, 0.544, 0.693, 0.856, 0.98)
+    ax.text(0.002, -0.45, "Window", weight="bold", size=12)
+    for x, s in zip(cols, ("Linked", "Issue later", "On targets", "Elsewhere", "Elapsed", "SD")):
+        ax.text(x, -0.45, s, ha="right", weight="bold", size=12, color=DIM)
+    for i, w in enumerate(ws):
+        row = t["restore", w]
+        n = float(row["same_parent"])
+        pct = 100 * float(row["stable_later"]) / n if n else None
+        bold = w == "all"
+        if bold or i % 2 == 0:
+            ax.axhspan(i - 0.24, i + 0.7, color=TEAL if bold else DIM, alpha=0.10 if bold else 0.048)
+        weight = "bold" if bold else "normal"
+        ax.text(0.002, i + 0.36, label(w), weight=weight, size=13)
+        sd = float(row["elapsed_sd"]) / 1e6
+        cells = [f"{n:,.0f}", f"{pct:.1f}%" if n else "—"]
+        cells += [f"{float(row[k]) / 1e6:+.2f}" for k in ("target_zero", "other_zero", "elapsed")]
+        cells += [f"{sd:.2f}" if int(row["seeds"]) > 1 else "—"]
+        for x, s, c in zip(cols, cells, (INK, COBALT, INK, INK, TEAL, DIM)):
+            ax.text(x, i + 0.36, s, ha="right", color=c, weight=weight, size=13)
+    fits = int(t["restore", "all"]["seeds"])
+    note = "Mean counts across five fits. The later-issue share pools links across fits." if fits > 1 else "Fit 811 only."
+    f.text(0.043, 0.137, note + " M = millions of cycles.", color=DIM, size=10.7)
+    draw(f, "dependents", pdf)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--method-only", action="store_true")
@@ -273,6 +316,7 @@ def main():
         pairs(pdf, table("paired"), ws)
         feedback(pdf, changes, ws)
         cohorts(pdf)
+        propagation(pdf, changes, ws)
 
 
 if __name__ == "__main__":

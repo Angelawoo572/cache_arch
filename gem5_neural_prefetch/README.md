@@ -14,7 +14,9 @@ Against our full-line Fast + IMP implementation with 96 training slots, full ML 
 
 **[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)
 
-[Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md) · [Tacoma replication](measurement/brain/critical/replica/README.md)
+[Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md) · [Tacoma replication](measurement/brain/critical/replica/README.md) · [Delay and dependency figures](measurement/brain/critical/replica/Load-Readiness.pdf)
+
+A second gem5 build reproduced the gain over Stride + SPP at **44.70%**. For loads without timely coverage, delaying results that arrived sooner under ML slowed all 40 window and fit pairs. In the [matched test](measurement/brain/critical/replica/README.md#does-a-previous-stall-help-identify-a-critical-load), delays on loads that had blocked retirement under Fast cost more CPU cycles in seven of eight windows.
 
 ## Which experiments shaped the current design?
 

@@ -4,6 +4,10 @@ The test compares **one neural policy, `root_broad`, with Fast (Stride + SPP)** 
 
 [Independent replication on Tacoma](replica/README.md) · [Intervention and commands](methods.md) · [Neural root calibration](../dual/methods.md) · [Previous ROB observations](../groups/README.md)
 
+**[Five-fit delay results on Tacoma](replica/README.md#does-earlier-data-still-help-without-timely-coverage)** · [Figures](replica/Load-Readiness.pdf)
+
+Delaying earlier ML results on loads without timely coverage increased execution time in all 40 window and fit pairs. The eight-window cost averaged 61.32 million cycles. With the same total delay applied to matched groups in the first fit, loads that blocked retirement under Fast cost 3.41 million cycles more than loads that did not. The replication uses fresh timing references on Tacoma. The measurements below use the original Sacramento runs.
+
 ## Where did the cycles go?
 
 Across the eight graph windows, Fast spent 459.58 million CPU cycles and the full neural system averaged 313.51 million. With the same measured work in each pair, execution fell by **146.06 million cycles**. Cycles with no retirement while a load at the head of the ROB awaited data fell by **147.70 million**. The totals differ because the rest of the execution changed too.
