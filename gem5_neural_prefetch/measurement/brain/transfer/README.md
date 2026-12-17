@@ -4,6 +4,42 @@
 
 A predictable sequence of addresses can still leave the CPU waiting. A dependent load can have a perfectly predictable address as soon as its producer returns, yet leave almost no time to bring the line in. This study asks where **Fast** helps on its own and where a learned path can start useful work earlier.
 
+## What transfers beyond the original graphs?
+
+[All figures](Whole-Windows.pdf) · [Measured IPC and counters](windows.csv) · [Individual fits](windows_by_seed.csv) · [192 executions](runs.csv) · [Checks](runs_audit.csv)
+
+![Performance on intact windows relative to NoPF and Fast](performance.png)
+
+Fast + B and full ML both beat Fast on all 40 graph pairs. On seven other programs full ML won 15 of 35 pairs, tied five and lost 15. Each row compares the same checkpoint and instruction count. The graph inputs were studied during development. We reserved the other programs for transfer measurement.
+
+| Program | Fast IPC vs NoPF | Full ML IPC vs Fast | DRAM bytes per instruction vs Fast | Timely coverage, Fast → full |
+|---|---:|---:|---:|---:|
+| CSR gather | +34.28% | +39.32% | −0.23% | 5.79% → 47.28% |
+| SpMV | +38.77% | +24.84% | −0.39% | 12.05% → 47.83% |
+| Search tree | +0.21% | +2.00% | +20.65% | 0.28% → 7.52% |
+| Shuffled list | −0.003% | −0.006% | +0.35% | 0.00% → 0.003% |
+| Chained hash | −0.02% | −0.01% | +0.64% | 0.00% → 0.003% |
+| Fixed stride | +0.001% | 0.00% | 0.00% | 0.00% → 0.00% |
+| Jacobi stencil | +231.38% | −0.29% | −0.002% | 13.09% → 47.56% |
+
+**The strongest transfer comes from reading a future index.** CSR and SpMV expose a regular stream of column numbers. In the [returned-value replay](links.md), a streaming source explained 93.15% and 83.33% of their original misses, respectively. Waiting for the actual index left almost no lead. In the shuffled list, the preceding value explained 499,999 of 500,000 misses but a streaming source explained none. B could start useful work on the numerical kernels much earlier than on the list.
+
+**Higher coverage can coexist with lower IPC.** On the stencil, A added about 82,185 packets per fit, and B issued none. Timely coverage, accuracy and timeliness all rose. IPC declined in every fit. The [regular stream below](#a-regular-stream-with-a-measurable-fast-benefit) gives a second example at four rounds of work per load.
+
+![Traffic, quality and computation for the full design](quality.png)
+
+## What does A add once B is present?
+
+![Paired effects of enabling each path under the same Fast baseline](paths_cnn.png)
+
+Across eight graph windows, geometric IPC gains over Fast averaged **44.62% with B** and **44.75% with both**. Measured directly against Fast + B, adding A raised geometric IPC 0.0875% on average across fits. A helped in 16 of 40 pairs and hurt in 24. Adding B to Fast + A helped in 40 of 40 pairs. On the seven other programs the corresponding gains over Fast were 8.57% for Fast + B and 8.49% for both.
+
+BFS Urand is the clearest example of complementary paths. A alone gained 6.90%, B alone gained 12.01% and both gained 15.32% over Fast. The improvement from adding A to B ranged from 2.42% to 3.52% across fits. In BFS Kron and SSSP Kron, adding A instead reduced IPC by 1.13% and 0.92% on average. B can compete with A for compute and issue slots. The marginal effect includes that contention.
+
+The winner names describe the fastest observed configuration, with exact ties resolved in favor of simpler paths. They do not imply that a component is necessary. For example, a Fast label on a shuffled list says little about whether Fast improves over NoPF.
+
+[Winners by program](routing.csv) · [Five fits](routing_by_seed.csv) · [Groups from the first fit and validation on the others](grouped.csv)
+
 ## A regular stream with a measurable Fast benefit
 
 ![Fixed-stride performance at four amounts of work between loads](regular.png)
