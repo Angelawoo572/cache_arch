@@ -2,7 +2,7 @@
 
 The test compares **one neural policy, `root_broad`, with Fast (Stride + SPP)** on eight graph windows. A load can miss its prefetch deadline and still receive data earlier. If that earlier return matters to the core, withholding the result should delay dependent instructions, retirement, or both. The main outcome is the change in CPU cycles for the same retired instructions.
 
-[Intervention and commands](methods.md) · [Neural root calibration](../dual/methods.md) · [Previous ROB observations](../groups/README.md)
+[Independent replication on Tacoma](replica/README.md) · [Intervention and commands](methods.md) · [Neural root calibration](../dual/methods.md) · [Previous ROB observations](../groups/README.md)
 
 ## Where did the cycles go?
 

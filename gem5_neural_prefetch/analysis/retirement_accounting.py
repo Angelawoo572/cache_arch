@@ -1,6 +1,6 @@
 """Account for elapsed cycles before intervening on individual loads."""
 
-from statistics import mean, stdev
+from statistics import geometric_mean, mean, stdev
 
 import matplotlib
 
@@ -34,6 +34,39 @@ def checked(folder, stem, arm):
         assert counts["other"] >= 0
         selected[int(s), w] = (r["roi_insts"], r["load_commits"], counts)
     return selected
+
+
+def compare_hosts():
+    """Compare IPC ratios within a host. Only the retired work crosses hosts."""
+    rows = []
+    for name, folder in (("Sacramento", OUT.parent), ("Tacoma", OUT)):
+        fast = checked(folder, "observe", "fast")
+        ml = checked(folder, "observe", ARM) | checked(folder, "repeat", ARM)
+        for window in [*windows(), "all"]:
+            ws = windows() if window == "all" else [window]
+            ratios, savings, waits = [], [], []
+            wins = 0
+            for seed in SEEDS:
+                speeds = []
+                elapsed = pending = 0
+                for w in ws:
+                    a, b = fast[0, w], ml[seed, w]
+                    assert a[:2] == b[:2]
+                    speeds.append(a[2]["cycles"] / b[2]["cycles"])
+                    wins += int(speeds[-1] > 1)
+                    elapsed += a[2]["cycles"] - b[2]["cycles"]
+                    pending += a[2]["pending"] - b[2]["pending"]
+                ratios.append(geometric_mean(speeds))
+                savings.append(elapsed)
+                waits.append(pending)
+            rows.append(dict(
+                host=name, window=window, pairs=len(ws) * len(SEEDS), wins=wins,
+                ipc_gain_pct=100 * (geometric_mean(ratios) - 1),
+                ipc_gain_sd_pp=100 * stdev(ratios),
+                fewer_cycles=mean(savings), fewer_cycles_sd=stdev(savings),
+                fewer_pending=mean(waits), fewer_pending_sd=stdev(waits),
+            ))
+    write(OUT / "hosts.csv", rows)
 
 
 def differences():
@@ -133,3 +166,5 @@ def chart(data):
 
 if __name__ == "__main__":
     chart(differences())
+    if REPLICA:
+        compare_hosts()

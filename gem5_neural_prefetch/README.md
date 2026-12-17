@@ -14,7 +14,7 @@ Against our full-line Fast + IMP implementation with 96 training slots, full ML 
 
 **[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)
 
-[Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md)
+[Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md) · [Tacoma replication](measurement/brain/critical/replica/README.md)
 
 ## Which experiments shaped the current design?
 
