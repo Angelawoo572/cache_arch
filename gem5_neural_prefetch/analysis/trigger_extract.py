@@ -19,10 +19,11 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from traversal_score import Snapshot, residual
 from traversal_slots import sources
-from warning_extract import FAST, OLD, OUT, ROOT, STUDY, TABLE, write_rows
+from warning_extract import FAST, OLD, OUT, ROOT, STUDY, write_rows
 from warning_fast import feedback
 from np_streams import Capture
 
+TABLE = "m9_all_d32_h2_w4_b2"  # Archived bit 4 in the hashed load stream.
 RAW = STUDY / "raw/m11"
 REPORT = STUDY / "measurement/triggers"
 UNSET = np.uint64(0xFFFFFFFFFFFFFFFF)

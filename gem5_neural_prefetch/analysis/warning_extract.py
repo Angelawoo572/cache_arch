@@ -17,7 +17,6 @@ OUT = STUDY / "measurement/warnings"
 ROOT = STUDY / "raw/m10"
 OLD = STUDY / "raw/m9/pcid_v1/runs"
 FAST = "m9_fast_d64_h2_w4_b2"
-TABLE = "m9_all_d32_h2_w4_b2"
 # Read only earlier retired state. A PC edge is a proxy, not a
 # complete backwards slice. Low value bits are useful for boundaries.
 GROUPS = {
@@ -145,7 +144,7 @@ def program_order(load, selected, predicted_step, native_last, timing):
     return preserved, same_prev, same_pc
 
 
-def native_rows(raw, timing, load, base, fast, table):
+def native_rows(raw, timing, load, base, fast):
     """A query is a correct high-confidence native read step, seen at notify.
 
     No future information is used to decide whether a query can fire. The next
@@ -198,7 +197,6 @@ def native_rows(raw, timing, load, base, fast, table):
     lead = (timing[target_load, 4].astype(np.int64) - tick[p]) / period
     is_resid = base.original & residual(fast.outcome)
     gap = reached & is_resid[target_load]
-    again = gap & residual(table.outcome)[target_load]
     # A future label can identify the dynamic owner. A feature cannot.
     line = addr >> 6
     interval = np.where(shift(np.ones_like(match), 1, key), (tick - shift(tick, 1, key)) / period, -1)
@@ -227,7 +225,6 @@ def native_rows(raw, timing, load, base, fast, table):
         "service": np.where(reached, fast.latency[target_load], 0),
         "issue": np.where(reached, timing[target_load, 4], 0),
         "gap": gap,
-        "table_gap": again,
         "outcome": np.where(reached, fast.outcome[target_load], -1),
     }
     one = labels["steps"] == 1
@@ -291,7 +288,7 @@ def prefix_index(timing, tick):
     return np.searchsorted(timing[:, 7], tick, side="left") - 1
 
 
-def control(run, load, timing, base, fast, table, cap, sample=16):
+def control(run, load, timing, base, fast, cap, sample=16):
     """Control: a committed load forecasts its own PC, even on non-stride PCs.
 
     Sample query positions, never outcomes. Each distance maps to distinct
@@ -353,7 +350,6 @@ def control(run, load, timing, base, fast, table, cap, sample=16):
                 f"lead{h}": lead,
                 f"gap{h}": fastgap[j],
                 f"stall{h}": np.where(fastgap[j], fast.stall[j], 0),
-                f"table{h}": fastgap[j] & residual(table.outcome[j]),
             }
         )
     np.savez(run / "control.npz", X=np.stack([x[k] for k in FEATURES], axis=1).astype("f4"), **labels)
@@ -364,17 +360,14 @@ def extract(win):
     cap = Capture(run / "capture")
     base = Snapshot(STUDY / "raw/runs" / f"{win}__nopf", "nopf")
     fast = Snapshot(run, FAST)
-    ref = "m9_all_d64_h2_w4_b2" if win.startswith("micro_") else TABLE
-    table = Snapshot(OLD / f"{win}__{ref}", ref)
     fast.verify(base)
-    table.verify(base)
     load = cap.stream("load").read()
     timing = cap.stream("load_time").read()
     assert np.all(timing[1:, 0] > timing[:-1, 0]) and np.all(timing[1:, 7] >= timing[:-1, 7])
     assert len(load) == len(timing) == fast.n
     with gzip.open(run / "m5out/stride.u64le.gz") as f:
         raw = np.frombuffer(f.read(), dtype="<i8").reshape(-1, 13)
-    features, labels, counts = native_rows(raw, timing, load, base, fast, table)
+    features, labels, counts = native_rows(raw, timing, load, base, fast)
     del raw
     anchors = prefix_index(timing, labels["tick"])
     # The tag input and the recent-PC match use 16 bits.
@@ -385,7 +378,7 @@ def extract(win):
         run / "native.npz", X=np.stack([features[k] for k in FEATURES], axis=1).astype("f4"), **labels
     )
     if win.startswith("gap_"):
-        control(run, load, timing, base, fast, table, cap)
+        control(run, load, timing, base, fast, cap)
     (run / "native_summary.json").write_text(json.dumps(counts, indent=2) + "\n")
     print(win, counts, flush=True)
     return dict(window=win, **counts)

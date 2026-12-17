@@ -40,7 +40,8 @@ class TriggerTests(unittest.TestCase):
         )
         base = NS(original=np.ones(5, bool))
         arm = NS(period=1, outcome=np.full(5, 2), stall=np.ones(5), latency=np.ones(5))
-        x, d, stats = native_rows(raw, timing, load, base, arm, arm)
+        x, d, stats = native_rows(raw, timing, load, base, arm)
+        self.assertNotIn("table_gap", d)
         self.assertEqual(stats["native_breaks"], 1)
         self.assertEqual(stats["repeated"], 1)
         np.testing.assert_array_equal(d["steps"], [2, 1, 0])
@@ -52,7 +53,7 @@ class TriggerTests(unittest.TestCase):
         # Changing a future address changes the label but not the two inputs.
         raw[3, 3:6] = 192, 128, 64
         raw[3, 11] = 256
-        x2, _, stats = native_rows(raw, timing, load, base, arm, arm)
+        x2, _, stats = native_rows(raw, timing, load, base, arm)
         self.assertEqual(stats["native_breaks"], 0)
         for k in x:
             np.testing.assert_array_equal(x[k][:2], x2[k][:2])
