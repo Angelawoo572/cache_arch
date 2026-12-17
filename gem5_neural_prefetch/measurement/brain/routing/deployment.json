@@ -13,12 +13,6 @@
       "local": "high",
       "child": "low"
     },
-    "history": {
-      "pool": true,
-      "local": "high",
-      "child": "middle",
-      "mask": 1
-    },
     "charged": {
       "pool": true,
       "local": "high",

@@ -45,10 +45,9 @@ def opening():
         "D32, full table",
         "Joint neural",
         "B only",
-        "Geometric B",
         "Held-out fit",
     ]
-    keys = ["fast", "step", "conventional", "joint", "b_only", "closest", "transfer"]
+    keys = ["fast", "step", "conventional", "joint", "b_only", "transfer"]
     for x, t in zip(
         [0.043, 0.333, 0.507, 0.71, 0.949],
         ["Design", "IPC", "IPC vs. Fast", "DRAM vs. Fast", "IPC vs. D32"],
@@ -56,7 +55,7 @@ def opening():
     ):
         f.text(x, 0.505, t, size=12, color=DIM, weight="bold", ha="left" if x == 0.043 else "right")
     for i, (label, key) in enumerate(zip(names, keys, strict=True)):
-        y = 0.454 - i * 0.048
+        y = 0.454 - i * 0.057
         r = data[key]
         is_bold = key == "joint"
         parts = [

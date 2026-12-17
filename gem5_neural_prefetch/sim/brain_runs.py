@@ -11,8 +11,6 @@ from online_runs import CONTROLS, STUDY, request, run, windows, write
 
 ROOT = STUDY / "measurement/brain"
 SEEDS = (811, 1627, 3203, 6419, 12829)
-GEOMETRIC = 1
-COUNTS = (1 << 32) - 1
 
 
 def grid():
@@ -117,13 +115,8 @@ def variants():
         "shared_leads": dict(base, omit=True, shared=True),
         "a_only": dict(base, b=False),
         "b_only": dict(base, a=False),
-        "closest": dict(base, mode=GEOMETRIC),
-        "matched": dict(base, mode=3),
         "pointers": dict(base, mode=2),
         "narrow": dict(base, narrow=True),
-        "counts": dict(base, degree=COUNTS),
-        "counts4": dict(base, rule=True),
-        "gate_only": dict(base, rule=True, mode=GEOMETRIC),
         "degree": dict(base, degree=1 if base["degree"] != 1 else 0),
         "depth": dict(base, depth=3 - base["depth"]),
         "reuse": dict(
@@ -149,28 +142,6 @@ def model(arm, seed, window, params, phase):
         file = ROOT / part / "models" / f"{stem}_{seed}.txt"
         if not file.is_file():
             raise FileNotFoundError(file)
-        if part == "a" and params.get("rule"):
-            # The top feasible net credit among the early count-only sweeps.
-            with (ROOT / "a/rule_calibration.csv").open() as table:
-                (best,) = [
-                    r
-                    for r in csv.DictReader(table)
-                    if r["tag"].startswith("rule_") and r["best_net"] == "1"
-                ]
-            cut = best["tag"].rsplit("_", 1)[1]
-            fields = file.read_text().splitlines()[0].split()
-            assert fields[0] == "A1" and len(fields) == 14
-            degree = int(fields[9])
-            # An identity tap reads each already normalized bin. One extra
-            # comparator round per additional line, no neural MACs.
-            text = (
-                " ".join(fields[:8] + ["1", str(degree), "0", "0", str(1 + degree), cut])
-                + "\n1\n0 0 0\n"
-            )
-            file = ROOT / "configs" / "rule" / f"{stem}_{seed}.txt"
-            file.parent.mkdir(exist_ok=True, parents=True)
-            if not file.exists() or file.read_text() != text:
-                file.write_text(text)
         if part == "b" and params.get("shared"):
             # Diagnostic only. Restore full-model lead distances without touching
             # fold-specific weights, rejection thresholds or support counts.

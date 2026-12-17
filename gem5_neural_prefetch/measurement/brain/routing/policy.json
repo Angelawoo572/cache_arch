@@ -16,13 +16,6 @@
       "observe": 3,
       "child": "low"
     },
-    "history": {
-      "pool": true,
-      "local": "low",
-      "observe": 3,
-      "child": "middle",
-      "mask": 1
-    },
     "charged": {
       "pool": true,
       "local": "low",

@@ -36,10 +36,7 @@ def ledger(name, p, baseline, heads, wide):
         # Each sibling holds a first-hop mask and ready time in its own job.
         # Continuations inherit the decision. No second mask is applied there.
         bits["edge_masks"] = (65 if wide else 33) * hw.JOBS
-        if p.get("mask") == 1:
-            bits["rule"] = 8
-        else:
-            bits["child_model"] = heads["child"]["model_bytes"] * 8
+        bits["child_model"] = heads["child"]["model_bytes"] * 8
     if p.get("pool"):
         bits["pool"] = 6  # temporary max of the normalized need count
     # Split, suppress, pool, two child mode bits, local head, A2 and two observation policy bits.
@@ -97,13 +94,10 @@ def schedule(name, p, heads, t, read_cycles):
                 # Path::route reserves fresh local compute before child scoring.
                 after_local = grant + fresh_local * local["ii"]
                 local_done = grant + fresh_local * local["latency"]
-                masks = n if n > 1 and p.get("child") else 0
-                rank = masks if p.get("mask") != 1 else 0
+                rank = n if n > 1 and p.get("child") else 0
                 mask_done = 0
                 if rank:
                     mask_done = after_local + (rank - 1) * child["ii"] + child["latency"]
-                elif masks:
-                    mask_done = grant + 1
                 cnn_start = max(local_done, after_local + rank * child["ii"])
                 # A2 adds one cycle even on the zero-slope refits.
                 a_done = cnn_start + p.get("a_latency", t["alat"] + (a != "original")) + 1

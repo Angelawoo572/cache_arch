@@ -1,4 +1,4 @@
-// Rank the same causal offer with each frozen B and with minimum displacement.
+// Each frozen B ranks the same producer candidates from committed history.
 // Future data is confined to scoring. Nothing learned from a match is published.
 #include "typed_b.hh"
 
@@ -43,45 +43,30 @@ Evidence verify(const std::vector<Load> &loads,I index,U period,const Offer &off
 }
 
 struct Score {
-    U frames=0,anyTrial=0,positive=0,abstain=0,skipPositive=0,skipGeo=0;
-    U changed=0,both=0,attentionOnly=0,geometryOnly=0;
-    U paired=0,pairedA=0,pairedG=0;
-    U split=0,answeredSplit=0,splitA=0,splitG=0;
-    void add(I valid,I tried,I hit,int pick,int geo){
+    U frames=0,anyTrial=0,positive=0,abstain=0,skipPositive=0,hits=0;
+    U split=0,answeredSplit=0,splitHits=0;
+    void add(I valid,I tried,I hit,int pick){
         ++frames;
         anyTrial+=tried!=0;
         positive+=hit!=0;
-        // Every key had a future trial and exactly a proper subset matched.
+        // Every key had a trial, and only some matched a future address.
         bool distinguishable=tried==valid && hit && hit!=valid;
         split+=distinguishable;
-        I g=1u<<geo;
         if(pick<0){
             ++abstain;
             skipPositive+=hit!=0;
-            skipGeo+=bool(hit & g);
             return;
         }
-        I a=1u<<pick;
-        bool x=hit & a, y=hit & g;
-        changed+=a!=g;
-        both+=x && y;
-        attentionOnly+=x && !y;
-        geometryOnly+=y && !x;
-        if((tried & a) && (tried & g)){
-            ++paired;
-            pairedA+=x;
-            pairedG+=y;
-        }
+        bool matched=hit & (1u<<pick);
+        hits+=matched;
         if(distinguishable){
             ++answeredSplit;
-            splitA+=x;
-            splitG+=y;
+            splitHits+=matched;
         }
     }
     void emit() const {
-        for(auto n:{frames,anyTrial,positive,abstain,skipPositive,skipGeo,
-                    changed,both,attentionOnly,geometryOnly,paired,pairedA,pairedG,
-                    split,answeredSplit,splitA,splitG})std::cout<<','<<n;
+        for(auto n:{frames,anyTrial,positive,abstain,skipPositive,
+                    split,answeredSplit,splitHits,frames-abstain,hits})std::cout<<','<<n;
         std::cout<<'\n';
     }
 };
@@ -143,7 +128,6 @@ int main(int argc,char **argv){
         for(I j=1;j<f.n;j++)distinct|=f.keys[j].producer!=f.keys[0].producer;
         site.cross+=distinct;
         site.crossMiss+=distinct && x.miss;
-        const int geo=f.geometric();
         for(size_t s=0;s<models.size();s++){
             int margin;
             picks[s]=models[s].net.rank(f,margin);
@@ -151,8 +135,8 @@ int main(int argc,char **argv){
         const auto e=verify(loads,i,period,f);
         for(size_t s=0;s<models.size();s++){
             auto &scores=site.scores[s][distinct];
-            scores[0].add((1u<<f.n)-1,e.tried,e.exact,picks[s],geo);
-            scores[1].add((1u<<f.n)-1,e.tried,e.miss,picks[s],geo);
+            scores[0].add((1u<<f.n)-1,e.tried,e.exact,picks[s]);
+            scores[1].add((1u<<f.n)-1,e.tried,e.miss,picks[s]);
         }
     }
     for(const auto &[pc,site]:sites)site.emit(pc);

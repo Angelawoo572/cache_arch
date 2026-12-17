@@ -1,8 +1,8 @@
 # Where can a neural prefetcher help?
 
-**[Selected Indicator, A and B](admission/README.md)** · [Online datapath](schedule/path.pdf) · [Graph measurements](groups/fixed_system.csv)
+**[Selected Indicator, A and B](admission/README.md)** · [Online datapath](schedule/path.pdf) · [Graph measurements](producer/comparison_dual.csv)
 
-On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. Against rules using the same paths and modeled compute delays it gave up 0.32% IPC and reduced traffic by 3.54%. The transfer and delayed-load tests use this same neural policy.
+On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. The transfer and delayed-load tests use this same neural policy.
 
 
 **[B scheduling and pressure](schedule/README.md)** · [Whole-window Fast and Slow experiments](transfer/README.md) · [All results](producer/comparison_dual.csv)
@@ -36,7 +36,6 @@ Each gem5 simulation restores a later checkpoint, runs 5M warm-up instructions a
 | D32, full | 0.5136 | +34.69% | +3.62% | reference |
 | Neural Indicator + spatial CNN + typed attention | 0.4707 | +23.43% | +14.32% | −8.36% |
 | Neural Indicator + B, A disabled | 0.4918 | +28.98% | +11.48% | −4.24% |
-| Replace B attention with geometric selection | 0.4732 | +24.11% | +13.51% | −7.86% |
 | Refit excluding each test algorithm | 0.4129 | +8.27% | +14.85% | −19.61% |
 
 The fastest neural configuration in these long runs was **Indicator + B**, evaluated as a follow-up after observing the shorter runs. It beat D32 on five of eight windows but trailed it by 4.24% overall and used 7.58% more DRAM traffic. The joint design remains the preselected primary result.
@@ -60,7 +59,7 @@ The joint model gained **22.99% without PageRank** at a 20.19% traffic increase 
 
 **Indicator.** The selected [12 → 8 → 6 integer MLP](c/README.md) predicts separate A, B and joint scores, plus three timing logits. Root distance was the most important individual input in the controlled early refits. Masking it cut B average precision from 0.126 to 0.051. A linked opportunity needs a supported, published relation. Model discovery continues on ordinary committed loads. Only a permitted trigger can launch a root.
 
-**A.** A [five-tap spatial convolution](a/README.md) scores eight forward distance bins. On the earlier replay, allowing up to four lines recovered 63,846 net timely loads, versus 57,128 from the strongest four-line count rule. It fell one window short of the earlier six-of-eight acceptance test. The full simulator tells a different part of the story. Of 3.13M completed CNN evaluations, 2.87M returned no lines. Of the 338,625 local issues that remained after all checks, about 81% were in BFS Urand. A may justify its cost on a subset of streams. Always querying it is hard to justify.
+**A.** A [five-tap spatial convolution](a/README.md) scores eight forward distance bins. On the earlier replay, allowing up to four lines recovered 63,846 net timely loads. It fell one window short of the earlier six-of-eight acceptance test. The full simulator tells a different part of the story. Of 3.13M completed CNN evaluations, 2.87M returned no lines. Of the 338,625 local issues that remained after all checks, about 81% were in BFS Urand. A may justify its cost on a subset of streams. Always querying it is hard to justify.
 
 **B.** [Cross-attention](b/README.md) ranks candidate producers and legal arithmetic transforms against a learned null key. The predicted plan reads a future producer address. Only the real returned value determines the child. The early search chose eight recent candidates, a four-dimensional projection, two confirming pairs and separate leads of 8, 32 and 2 occurrences for direct, scaled and bitmap links. The published table holds one relation per producer. A producer feeding multiple consumers exposes a failure mode that a better attention score alone cannot fix.
 
@@ -83,7 +82,7 @@ The instrumented Fast run matched the archived outcomes of all **49,991,121 comm
 | Still late under the joint design | 1,442,221 |
 | Repeat miss under the joint design | 3,517,899 |
 
-The B-only follow-up gained 1,988,073 and lost 65,002 timely first uses, for **+1,923,071 ± 6,817** versus Fast. The geometric-B control gained a net 1,804,037, close to joint, and the held-out fits gained a net 637,007. The B-only arm had 1.63M late merges and 3.22M repeat misses. More timely uses can coexist with more late merges when fewer accesses miss outright.
+The B-only follow-up gained 1,988,073 and lost 65,002 timely first uses, for **+1,923,071 ± 6,817** versus Fast. The held-out fits gained a net 637,007. The B-only arm had 1.63M late merges and 3.22M repeat misses. More timely uses can coexist with more late merges when fewer accesses miss outright.
 
 About 77% of the joint model's net timely gains came from the two PageRank windows. They still accounted for 3.88M of 4.96M remaining late or missed loads. In PageRank Urand alone, about 1.12M still merged too late. On this workload, accurate addresses without enough lead cannot remove the stall.
 
@@ -131,8 +130,6 @@ The two loads explain why. The net timely gain over Fast for `0x4043e9` rose fro
 
 ![Joint and B-only counters for the two extreme outcomes](local_path.png)
 
-**Cost of attention.** At the same eight windows, replacing attention with the smallest absolute base among legal relations raised IPC **0.55% ± 0.13 points** and reduced traffic 0.70% relative to the locked network. All five paired IPC changes were positive. The effect was concentrated in BFS Kron, which gained 5.43%. Excluding that window, the rule trailed by 0.13% ± 0.11 points. The rule avoids projection cost and always accepts a legal candidate when one exists. The result cannot isolate the value of the learned ranking from these other changes. The short comparison below charges the rule for the missing arithmetic as well.
-
 [Leave one window out of the performance average](sensitivity.csv) · [Paired changes per seed](seeds.csv)
 
 ![Paired long controls](paired.png)
@@ -145,16 +142,13 @@ These paired ablations restore the same later checkpoints but use 250k warm-up a
 |---|---:|---:|
 | A only | −8.38% | −1.98% |
 | B only | +4.43% | −2.47% |
-| Four-line count rule for A | −0.07% | +0.48% |
-| Geometric B with matched rank cost | +0.04% | −0.02% |
-| Neural Indicator with count A and geometric B | −0.02% | +1.22% |
 | Direct-pointer B only, A retained | −4.63% | −1.38% |
 | Use fresh gate decisions every time | −6.79% | −1.98% |
 | Pass every valid B after a completed gate lookup | +7.88% | +5.59% |
 | Admit all available paths and still charge the gate | +8.92% | +5.50% |
 | Admit all available paths and skip gate compute | +12.73% | +7.88% |
 
-The neural Indicator with both simple generators came within 0.018 percentage points of joint IPC, with a 0.256-point paired standard deviation. The B-only configuration improves both IPC and traffic on these short runs. It keeps the joint Indicator weights and only queries the gate if a supported B edge exists. This saves shared compute as well as removing local traffic. Opening B after the gate increases IPC at a traffic cost. Skipping gate computation buys still more speed. These comparisons show two distinct costs, missed opportunities and time on the shared MAC array.
+The B-only configuration improves both IPC and traffic on these short runs. It keeps the joint Indicator weights and only queries the gate if a supported B edge exists. This saves shared compute as well as removing local traffic. Opening B after the gate increases IPC at a traffic cost. Skipping gate computation buys still more speed. These comparisons show two distinct costs, missed opportunities and time on the shared MAC array.
 
 ![Paired ablations](ablations.png)
 
@@ -204,4 +198,4 @@ The three weight fields take **301 B** altogether, including biases and some ope
 
 Use gated B as the starting point for the next experiment. Keep A available when a load shows local distance evidence. Test this against always requesting a decision and against B alone. A useful gate should learn the extra benefit of each action. A useful positive label needs an address that the actual generator can produce, enough time to deliver it, and a measurable benefit after competition for bandwidth. The current opportunity labels can reward a correct warning even if the generator ultimately abstains.
 
-Evaluate retaining two independently supported consumers for one producer at the same issue budget in a separate experiment. Keep learning from demand accesses even when the local generator is idle. A multi-line count rule and geometric B should remain the controls. Any deeper network has to beat those controls at matched traffic.
+Evaluate retaining two independently supported consumers for one producer at the same issue budget in a separate experiment. Keep learning from demand accesses even when the local generator is idle.

@@ -201,6 +201,8 @@ def read_run(job, path):
     d = path / "m5out"
     info = json.loads((d / "run_info.json").read_text())
     m9 = json.loads((d / "m9.json").read_text())
+    # Archived simulator images emit one obsolete diagnostic.
+    m9.pop("learned_rank_changed", None)
     measured = job["measure"]
     if (
         info["arm"] != job["mode"]

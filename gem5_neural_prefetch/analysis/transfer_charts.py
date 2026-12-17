@@ -296,23 +296,23 @@ def key_choices(pdf):
     assert len(counts) == len(NAMES)
     target = max(counts, key=lambda r: int(r["distinct_pc"]))
     name = label(target["window"])
-    fits = sorted(
-        [
-            r
-            for r in table("key_choices")
-            if r["window"] == target["window"]
+    choices = defaultdict(dict)
+    for r in table("key_choices"):
+        if (
+            r["window"] == target["window"]
             and r["scope"] == "distinct_pc"
             and r["consumer"] == "all"
-            and r["label"] == "exact"
-        ],
-        key=lambda r: int(r["seed"]),
-    )
-    assert len(fits) == 5 and all(int(r["answered"]) for r in fits)
+        ):
+            choices[int(r["seed"])][r["label"]] = r
+    seeds = sorted(choices)
+    assert len(seeds) == 5
+    for pair in choices.values():
+        assert pair["exact"]["answered"] == pair["exact_miss"]["answered"]
     fig = sheet(
         "PRODUCER SELECTION",
         "When do two producers compete for the same load?",
         "Each query uses recent retired values from NoPF. A key represents one candidate producer and address transform.",
-        "Both selectors use the same answered queries. An exact match on a later value leaves timing and IPC untested.",
+        "B can abstain. Both rates use answered queries. The second also requires a later L2 miss. These checks measure address agreement only.",
     )
     row(fig, 0.043, 0.724, "Which inputs offer a choice?", bold=True, size=12.1)
     columns = [
@@ -338,28 +338,37 @@ def key_choices(pdf):
                 "right",
                 10.6,
             )
-    row(fig, 0.52, 0.724, f"{name}   /   exact future matches", bold=True, size=12.1)
+    row(fig, 0.52, 0.724, f"{name}   /   neural match rate by training seed", bold=True, size=12.1)
     row(
         fig,
         0.52,
         0.657,
-        f"{int(target['distinct_pc']):,} offers with at least two producer PCs",
+        f"{int(target['distinct_pc']):,} offers with 2+ producer PCs. Parentheses show answers.",
         DIM,
         size=10.7,
     )
-    ax = fig.add_axes([0.584, 0.254, 0.354, 0.318])
-    y = np.arange(len(fits))
-    ax.barh(
-        y + 0.16,
-        [float(r["geometry_pct"]) for r in fits],
-        0.30,
-        color=COBALT,
-        label="Min. displacement",
-    )
-    ax.barh(
-        y - 0.16, [float(r["attention_pct"]) for r in fits], 0.30, color=AMBER, label="Attention"
-    )
-    ax.set_yticks(y, [r["seed"] for r in fits])
+    ax = fig.add_axes([0.626, 0.254, 0.312, 0.349])
+    y = np.arange(len(seeds))
+    for key, offset, color, title in (
+        ("exact", -0.17, COBALT, "Exact address"),
+        ("exact_miss", 0.17, TEAL, "Exact address + L2 miss"),
+    ):
+        values = [choices[s][key]["attention_pct"] for s in seeds]
+        ax.barh(y + offset, [float(v or 0) for v in values], 0.31, color=color, label=title)
+        for i, value in enumerate(values):
+            pct = float(value or 0)
+            inside = pct > 50
+            ax.text(
+                pct - 2 if inside else pct + 2,
+                i + offset,
+                f"{pct:.2f}%" if value else "–",
+                ha="right" if inside else "left",
+                va="center",
+                color="white" if inside else color,
+                size=8.8,
+                weight="bold",
+            )
+    ax.set_yticks(y, [f"{s}  ({int(choices[s]['exact']['answered']):,})" for s in seeds])
     ax.set_xticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
     ax.set_xlim(0, 100)
     ax.invert_yaxis()

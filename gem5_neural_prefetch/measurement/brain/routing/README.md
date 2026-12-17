@@ -39,7 +39,7 @@ The [scorecard](scorecard.csv) covers eight later checkpoint windows of five gra
 | BC Kron | 0.4466 | 0.3557 | −20.35% | −13.91% |
 | SSSP Kron | 0.9527 | 0.8966 | −5.89% | +3.68% |
 
-[All later comparisons](adaptive_summary.csv) · [By window](adaptive_windows.csv) · [By seed](adaptive_seeds.csv) · [2,120 audited gem5 runs](run_ledger.csv)
+[All later comparisons](adaptive_summary.csv) · [By window](adaptive_windows.csv) · [By seed](adaptive_seeds.csv) · [2,064 audited gem5 runs](run_ledger.csv)
 
 ## Which change paid off?
 

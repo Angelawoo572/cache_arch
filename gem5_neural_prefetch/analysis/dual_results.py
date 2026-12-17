@@ -37,16 +37,16 @@ def audit(row):
     def value(k):
         return int(row.get("learned_dual_" + k) or 0)
 
-    rule = {**variants("early"), **variants("later")}[row["arm"]]
+    spec = {**variants("early"), **variants("later")}[row["arm"]]
     assert value("queries") == sum(
         value(k) for k in ("pair", "single", "reused", "pending", "busy")
     )
     assert value("pair") >= value("disagree")
     assert value("second") <= value("split") <= value("queries")
-    if not rule.get("split"):
+    if not spec.get("split"):
         assert value("split") == 0
-    if "decoder" in rule:
-        r = rule["decoder"]
+    if "decoder" in spec:
+        r = spec["decoder"]
         assert not r["pairs_only"] or not value("single")
         assert value("macs") == sum(
             cost(r["heads"], r["width"], i)["macs"] * value(k)
@@ -54,12 +54,6 @@ def audit(row):
         )
     else:
         assert not value("queries")
-    if row["arm"] == "rules":
-        assert int(row.get("learned_null") or 0) == 0
-        assert int(row.get("learned_linked_scored") or 0) == int(row.get("learned_pass_b") or 0)
-        assert int(row.get("learned_local_queries") or 0) == sum(
-            int(row.get("learned_" + k) or 0) for k in ("pass_a", "local_gate_busy")
-        )
     stamp = verify(row)
     n = int(row["load_commits"])
     w = row["window"]
@@ -80,7 +74,8 @@ def summary(stage, index):
     for key, stamp in exact(read(GROUPS / "head_audit.csv")).items():
         base[key].update(stamp)
     paired = []
-    for arm in variants(stage):
+    arms = variants(stage)
+    for arm in arms:
         if arm == "control":
             for w in LATER:
                 x = index[arm, str(SEEDS[0]), w]
@@ -121,17 +116,10 @@ def summary(stage, index):
                     "charged",
                     "short",
                     "uniform",
-                    "rules",
                 ):
-                    ref = [
-                        (
-                            index
-                            if prefix
-                            in ("shared", "constant", "two", "charged", "uniform", "short", "rules")
-                            else base
-                        )[prefix, "0" if prefix in ("fast", "conventional") else seed, w]
-                        for w in subset
-                    ]
+                    records = index if prefix in arms else base
+                    fit = "0" if prefix in ("fast", "conventional") else seed
+                    ref = [records[prefix, fit, w] for w in subset]
                     change = compare(runs, ref)
                     r.update({k + "_vs_" + prefix: v for k, v in change.items()})
                 r["worst_vs_conventional"] = min(
@@ -202,6 +190,7 @@ def main():
         write(path, checked)
     stamps = exact(read(path))
     index = exact(data)
+    assert set(index) == set(stamps)
     for k, r in index.items():
         assert r["run"].endswith(stamps[k]["manifest"][:16])
         r.update(stamps[k])

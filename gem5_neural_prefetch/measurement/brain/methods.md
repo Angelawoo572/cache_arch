@@ -24,7 +24,7 @@ The simulation uses the same single-core x86 O3 SE hierarchy and Stride plus SPP
 
 ## From early selection to later tests
 
-The release includes 1,173 distinct gem5 runs. There are 136 initial prefixes, 48 warmed prefixes, 48 full early selection runs, 744 short later runs and 197 full later runs. The latter comprise 24 deterministic controls, 8 instrumented Fast checks, 160 runs of the four learned configurations and 5 BC follow-ups. Each design-level result is computed on the matched eight-window panel. BC follow-ups are separate.
+The release includes 933 distinct gem5 runs. There are 136 initial prefixes, 48 warmed prefixes, 48 full early selection runs, 544 short later runs and 157 full later runs. The latter comprise 24 deterministic controls, 8 instrumented Fast checks, 120 runs of the three learned configurations and 5 BC follow-ups. Each design-level result is computed on the matched eight-window panel. BC follow-ups are separate.
 
 The [trial driver](../../sim/brain_runs.py) builds plain-text descriptors from the three weight files. It copies the Indicator image with only the decision lifetime field replaced. A separate transfer diagnostic restores the three pooled leads. All other held-out parameters stay fixed. Descriptor generation is deterministic. The descriptor directory is ignored by Git.
 
@@ -55,10 +55,7 @@ The [shared runner](../../sim/online_runs.py) hashes all descriptor and model by
 | `fast` | Only Stride and SPP. The instrumented repeat also writes the ordinal outcome stream |
 | `step`, `conventional` | Add the established D32 stepped engine or full table traversal to Fast |
 | `a_only`, `b_only` | Remove the other path and its demand on shared compute. B-only queries the gate only when an edge exists. A-only removes link context |
-| `closest`, `matched` | Pick the smallest absolute base among valid hypotheses. Charge rank compute only in the matched case. Neither rule uses the learned null cutoff. The cost per rank is matched, while subsequent state and total compute can differ |
 | `narrow`, `pointers` | Use width-two projections or restrict the transform set to near pointers |
-| `counts` | Replace the CNN with the largest nonzero bin, one line and a two-cycle readout. The offline study also includes multi-line counts |
-| `counts4`, `gate_only` | Substitute the four-line count rule at the best feasible early threshold. The latter also substitutes geometric B, keeping only the Indicator neural |
 | `degree`, `depth` | Switch between one and the learned maximum of four A lines, or between one and two B links |
 | `reuse` | Disable reuse when enabled. For a fresh winner use adaptive 256 |
 | `open_b` | Allow valid B links after a completed gate lookup. Queue losses still apply |
@@ -68,7 +65,7 @@ The [shared runner](../../sim/online_runs.py) hashes all descriptor and model by
 
 BC received one post-selection diagnostic. High eligibility with few B requests raised a question about lost coverage. On the same long window, replay all five seeds with the decision cost intact and pass every valid B link reaching the completed gate. Compare it with the paired locked design. This follow-up cannot select a new configuration or stand in for the eight-window comparison.
 
-Short-window controls compare mechanisms at the same offsets and duration. They cannot replace the longer end-to-end experiment. The first two extra long diagnostic arms began with seed 811. The first pair raised questions about both model transfer and the cost of learned ranking. We completed both arms for all five original seeds with the design unchanged. We also repeated the B-only ablation across all five seeds at full length after its short result. Each arm is paired with the joint network at the same seed. With A disabled, a missing B edge can skip the gate. This measures the cost of keeping a local path in the machine, including the extra gate queries. Inference, service, translation, duplicate suppression and issue timing are active in all learned cases. Each charge models a design assumption. A hardware implementation would need a pipeline, SRAM ports, arbitration and a physical timing study.
+Short-window controls compare mechanisms at the same offsets and duration. They cannot replace the longer end-to-end experiment. We began the full-length transfer diagnostic with seed 811 and repeated it for the four remaining original seeds with the design unchanged. We also repeated the B-only ablation across all five seeds at full length after its short result. Each arm is paired with the joint network at the same seed. With A disabled, a missing B edge can skip the gate. This measures the cost of keeping a local path in the machine, including the extra gate queries. Inference, service, translation, duplicate suppression and issue timing are active in all learned cases. Each charge models a design assumption. A hardware implementation would need a pipeline, SRAM ports, arbitration and a physical timing study.
 
 ## Scoring and figures
 

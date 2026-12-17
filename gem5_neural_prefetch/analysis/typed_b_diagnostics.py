@@ -71,9 +71,7 @@ def aggregate(rows):
     for row in rows:
         img = row["image"]
         if img.startswith("full_"):
-            name = ["attention", "geometric", "pointer_attention", "charged_geometric"][
-                int(row["mode"])
-            ]
+            name = {0: "attention", 2: "pointer_attention"}[int(row["mode"])]
         else:
             name = "omitted_shared_lead" if img.startswith("shared_") else "omitted"
         seed = int(img.split("_")[-1])

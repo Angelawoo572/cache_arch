@@ -113,8 +113,6 @@ def model(seed, w, arm, p):
                 cut = load("attention/lean.json")[str(seed)][setting]
             layers += [str(path.relative_to(STUDY)), cut]
     mode = p.get("mask", 2 if p.get("child") else 0)
-    if mode == 1:
-        layers[-1] = load("cuts.json")["rule"][str(seed)][p["child"]]
     fields = [
         CONFIG[k]
         for k in ("router", "ttl", "mode", "depth", "degree", "distance", "passive", "spacing")
@@ -200,7 +198,6 @@ def choices(phase):
     if phase in ("child", "edges"):
         return {
             **{"child_" + p: dict(g, child=p) for p in PRICES},
-            "history": dict(g, child="middle", mask=1),
             "charged": dict(g, child="middle", mask=3),
         }
     state = load("policy.json")
@@ -341,7 +338,6 @@ def choose(phase, rows):
             "local_gate": dict(g, pool=False),
             "pooled_root": dict(g, pool=True),
             "neural_child": grid[learned],
-            "history": grid["history"],
             "charged": dict(grid[learned], mask=3),
         }
         if a and a != {"separate": True}:

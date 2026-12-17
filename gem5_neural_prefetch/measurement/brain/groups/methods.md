@@ -18,7 +18,7 @@ The wait model was selected on the combined early screen. It is the system behin
 
 The [profile](../../../analysis/group_profile.py) uses the earlier checkpoint for the same program and graph. The evaluation window is later. Fast outcomes and the no-prefetch L2 miss cohort come from the earlier [trace study](../../triggers/README.md). The two single-path controls run again in gem5 with the first training seed. A PC in one binary cannot supply a label to an unrelated binary.
 
-For every original miss, apply this rule in order.
+For each original miss, assign the first matching vote below.
 
 | Earlier observation | Vote |
 |---|---|
@@ -40,7 +40,7 @@ Fit on the first three quarters of each earlier execution by reference retiremen
 
 The early profile selected a context that found very few A-only opportunities on calibration. The later BFS Urand stream had no matching keys with votes. We added a separate retrospective test before inspecting later component outcomes. Its purpose is to distinguish scarce A opportunities from poor prediction of their location.
 
-Take the first seed's two single-path executions of each **later** window. Apply the same vote rule directly per dynamic load, without fitting a table. Keep the unclassified remainder as a fifth group. Freeze those exact ordinals and replay the physical slices of the **other four** fits. The combined system supplies no discovery labels. The comparison measures retention under different weights on the same program inputs. It cannot demonstrate generalization to new inputs. Fast and D32 each run once. Fast coverage of its own discovery row follows from its definition.
+Take the first seed's two single-path executions of each **later** window. Assign votes to individual dynamic loads using the same conditions, without fitting a table. Keep the unclassified remainder as a fifth group. Freeze those exact ordinals and replay the physical slices of the **other four** fits. The combined system supplies no discovery labels. The comparison measures retention under different weights on the same program inputs. It cannot demonstrate generalization to new inputs. Fast and D32 each run once. Fast coverage of its own discovery row follows from its definition.
 
 [Discovery masks](discovery.csv) · [Early context transfer](profile_transfer.csv) · [Four-seed repetition](repeat_groups.csv)
 
@@ -68,12 +68,9 @@ Repeat with all load and fill events in the same buffer and project the resultin
 | `open_local` | Admit all local queries that can obtain their gate reservation |
 | `open_root` | Permit all eligible linked roots when scored. The completion path still needs a published matching grant |
 | `open` | Open both cutoffs, charge both networks and retain all eligibility and scheduling checks |
-| `counts` | Rank nonempty bins by mass, keeping the same degree, recent-line filter and CNN timing |
 | `attention1`, `attention2` | Replace spatial scoring with the [earlier one- and two-head temporal models](../routing/evidence.md#can-temporal-attention-improve-a) and charge each its own delay |
-| `geometric` | Use the geometric relation rule in place of attention, retaining its arithmetic reservations |
-| `rank_swap` | Keep the neural null decision. For accepted offers choose the geometric relation instead |
 
-The forced cutoffs are outside the attainable integer score range. They are interventions, never tuned deployment settings. Rule controls charge the same per-query reservations. They can change future work counts. The count rule changes abstention as well as ranking. The geometric control also changes null decisions. The rank swap separates this from the choice between multiple keys. No control establishes that a neural model beats every simpler policy.
+The forced cutoffs fall outside the attainable integer score range. The open-gate experiments still charge the corresponding MLP reservations. A change in admission can alter future opportunities and total work. These experiments measure the effects of the thresholds. Removing gate computation would answer a different question.
 
 The B-only and two local attention comparisons were added after the first head runs began, before the component runs. They use [previously selected weights and thresholds](../routing/attention/selected.csv). Treat this as a follow-up test on a newer B. Compare `fixed` with `b_only` for the cost and benefit of adding the local path, `linked` with `b_only` for reserving it, and `fixed` with `linked` for enabling its packets. Each run evolves its own cache and schedule.
 
@@ -147,6 +144,6 @@ python analysis/group_digest.py
 python analysis/group_charts.py
 ```
 
-The [compression check](../../../sim/check_group_logs.py) repeats one intact fixed-policy trial using six zstd streams. It checks uncompressed SHA-256 digests and the main counters. The subsequent gate, selector and later decoder runs can use this sequential format. The reference and replay phases keep ordinary binary logs. Neither the group observer nor the compression test participates in prediction.
+The [compression check](../../../sim/check_group_logs.py) repeats one intact fixed-policy trial using six zstd streams. It checks uncompressed SHA-256 digests and the main counters. The subsequent gate, temporal attention and decoder runs can use this sequential format. The reference and replay phases keep ordinary binary logs. Neither the group observer nor the compression test participates in prediction.
 
 The new gem5 image has SHA-256 `dc089b612ef19d9e3b643b3a16215f922abe001eccb5fc0c3722522b97ea419f`. The observer adds no predictor inputs or modeled hardware. Per-run raw head, arrival and demand logs remain on Sacramento. The public results include hashes, grouped measurements, validation and rendering code.

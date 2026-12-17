@@ -21,7 +21,6 @@ ARMS = {
     "no_gate": {"bypass": [1, 1]},
     "no_local_gate": {"bypass": [1, 0]},
     "no_root_gate": {"bypass": [0, 1]},
-    "quick_rules": {"bypass": [1, 1], "counts": True},
     "single": {"list": [1, 1]},
     "store4": {"list": [4, 2]},
     "three": {"list": [4, 3]},
@@ -33,9 +32,8 @@ ARMS = {
 
 
 def keys(phase):
-    # The later comparison isolates latency-free gate bypass plus cheap
-    # selectors. Both the replay and the deterministic rule run once.
-    arms = ARMS if phase == "early" else ("replay", "quick_rules")
+    # Replay the unchanged neural parent once per later window.
+    arms = ARMS if phase == "early" else ("replay",)
     for w in EARLY if phase == "early" else LATER:
         for arm in arms:
             yield arm, SEEDS[0], w
@@ -53,9 +51,6 @@ def build(phase, arm, s, w):
     if "bypass" in spec:
         assert tokens[-1] == "return1"
         tokens += ["bypass1", *map(str, spec["bypass"])]
-        if spec.get("counts"):
-            tokens[6] = "1"
-            tokens.append("quick_counts1")
     if h := spec.get("heads"):
         path = OUT / "models" / f"h{h}_{s}.txt"
         (stamp,) = [

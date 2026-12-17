@@ -2,27 +2,21 @@
 
 [Producer discovery](discovery.png) · [Design and reproduction](methods.md) · [Consumer position decoder](../dual/README.md) · [Retirement experiments](../critical/README.md)
 
-## An open cutoff is an experiment
+## What happens when the Indicator lets a request through?
 
-The original Indicator contains two MLPs. One decides whether to invoke local A. The other considers the consumers that could benefit from one B root. A root grant can be reused on a later completion only after publication. The gates do not select B's producer, nor do they supply the returned value.
+The original Indicator contains two MLPs. One decides whether to invoke local A. The other considers which consumers could benefit from one B root. A later completion can reuse a root grant only after publication. B learns which producer to use and reads its value separately.
 
-The [open-cutoff result](../groups/README.md#do-the-current-gates-help) tests what happens when every successfully scored request passes. The MLPs still occupy the machine for the original time. This isolates one policy change. It would make little sense to spend those cycles on a permanently ignored score in a deployed prefetcher. For that reason we also remove each calculation and test the whole design without any neural MACs.
+An [open cutoff](../groups/README.md#do-the-current-gates-help) admits every request that finishes scoring. It retains the gate's computation and delay. Bypassing the gate frees those resources and can change the timing of later observations, grants and requests.
 
 | Configuration | Gate computation | A address choice | B relation choice |
 |---|---|---|---|
 | Parent | Two active MLPs | Spatial CNN | Single-head cross-attention |
 | Both open | Same reservations, scores ignored | Spatial CNN | Single-head cross-attention |
 | Both bypassed | Removed | Spatial CNN | Single-head cross-attention |
-| Charged rules | Open, charged | Bin counts, charged | Geometry, charged |
-| Quick rules | Removed | Bin counts | Geometry |
 
-All five retain eligibility checks, feedback, actual root data, translation, duplicates and issue limits. Quick rules is an optimistic comparison because it assigns no separate scoring latency to geometry. The local and root interventions also run separately. The [root price sweep](../dual/methods.md#can-changing-the-cutoff-explain-the-gain) keeps the scores in use and tests whether a threshold change can recover performance.
+All three retain eligibility checks, feedback, actual root data, translation, duplicate filtering and issue limits. We also bypassed each gate separately in the early windows. The [root price sweep](../dual/methods.md#can-changing-the-cutoff-explain-the-gain) kept both networks active and varied the cutoff for a B grant. That comparison used both early and later checkpoints. The [selected design](../admission/README.md) uses the broader cutoff.
 
-## How costly is a real bypass?
-
-On the later windows [the rule implementation without neural work](later_runs.csv) reached +7.68% IPC over D32. The rules with matched compute reservations reached +7.82%. The selected neural configuration reached +7.47%. An earlier decision can change the next opportunity, update or queue conflict. Removing model latency alone need not improve IPC. The rule implementations are controls within the proposed datapath. D32 uses its own conventional traversal engine.
-
-[Paired changes](../admission/paired.csv) · [Figure](../admission/ipc.png) · [Execution checks](later_runs_audit.csv) · [Metrics and pressure](comparison.csv) · [Logical capacity](footprint.csv)
+[Paired IPC changes](../admission/paired.csv) · [Figure](../admission/ipc.png) · [Metrics and pressure](comparison_dual.csv) · [Logical capacity](footprint_dual.csv)
 
 ## Three places to apply attention
 
@@ -48,4 +42,4 @@ The result depends on how we identify an edge. Following all observed latest reg
 
 The [early comparison](early_rank.csv) used the first fit on all eight early windows. **Removing only the B gate** was first. Geometric IPC rose 7.39% over the parent, with six wins, a worst change of −0.79% and 0.59% more DRAM bytes per instruction. Removing both gates gained 6.76%. Removing only the A gate cost 0.15%. The [single-consumer control](early_runs.csv) lost 1.09%, with a worst change of −10.77%. The four-slot table lost 0.02% when serving two and 0.07% when serving three or four.
 
-B with two and four discovery heads lost 3.19% and 6.92% respectively. Running two discovery heads alongside two temporal heads on A lost 3.29%. Those systems also reduced traffic. Additional discovery work delays the availability of a relation, can change which offers survive and competes with A and the Indicator. The offline F1 gains need to justify that cost. The later control isolates the rule-only implementation and a replay of its neural parent. [Early screen](choice.json) · [Reproduction and counter checks](early_runs_audit.csv)
+B with two and four discovery heads lost 3.19% and 6.92% respectively. Running two discovery heads alongside two temporal heads on A lost 3.29%. Those systems also reduced traffic. Additional discovery work delays the availability of a relation, can change which offers survive and competes with A and the Indicator. The offline F1 gains need to justify that cost. The [eight later replays](later_runs.csv) check that the simulator reproduces the original neural parent. The [audit](later_runs_audit.csv) checks timing and event streams. The early ranking alone cannot establish how gate bypass or extra heads would perform on the later windows. [Early screen](choice.json) · [Reproduction and counter checks](early_runs_audit.csv)

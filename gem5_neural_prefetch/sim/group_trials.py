@@ -33,7 +33,7 @@ PHASES = {
     "head": (*REFERENCE, "adaptive", "fixed"),
     "isolated": ("b_only", "spatial", "linked"),
     "gates": ("open", "open_local", "open_root"),
-    "selectors": ("counts", "geometric", "rank_swap", "attention1", "attention2"),
+    "selectors": ("attention1", "attention2"),
 }
 
 
@@ -79,7 +79,7 @@ def policy(phase, arm, seed, w):
     folder.mkdir(parents=True, exist_ok=True)
     # Force outcomes only by moving the designated cutoff outside the range
     # of the integer scores. Both MLPs still reserve their original MAC slots.
-    if arm in ("open", "open_root", "spatial", "rules"):
+    if arm in ("open", "open_root", "spatial"):
         lines = (STUDY / tokens[3]).read_text().splitlines()
         config = lines[1].split()
         config[5] = str(2**31 - 1 if arm == "spatial" else -(2**31))
@@ -87,7 +87,7 @@ def policy(phase, arm, seed, w):
         root = folder / "root.txt"
         publish(root, "\n".join(lines) + "\n")
         tokens[3] = str(root.relative_to(STUDY))
-    if arm in ("open", "open_local", "rules"):
+    if arm in ("open", "open_local"):
         tokens[route + 6] = str(-(2**31))
     if arm == "linked":
         tokens[route + 2] = "1"  # Compute the local plan and suppress its packets.
@@ -106,10 +106,6 @@ def policy(phase, arm, seed, w):
         tokens.extend(
             ["temporal1", str(image.relative_to(STUDY)), chosen["degree"], chosen["cut"], "self"]
         )
-    if arm in ("counts", "rules"):
-        tokens.append("counts1")
-    if arm in ("geometric", "rank_swap", "rules"):
-        tokens[6] = "4" if arm == "rank_swap" else "3"
     publish(folder / (arm + ".txt"), " ".join(tokens) + "\n")
     return folder
 

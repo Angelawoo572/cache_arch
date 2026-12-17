@@ -69,7 +69,7 @@ BFS Urand gained 8.85% on a system containing two attention heads, yet it had no
 
 **Keep the fixed 32-step lead for the next comparison.** All three learned position models slowed the parent down. The smaller local Indicator saved 146 bytes of storage and 86 MACs per evaluation. Its early IPC gain disappeared on the later windows.
 
-The [528 audited runs](later_audit.csv) cover 13 variants on eight windows with five fits, plus eight replays of the parent at seed 811. The parent still learns which producer to use. Its fixed lead sets how far ahead to read that producer. D32 is the separate conventional baseline.
+The [488 audited runs](later_audit.csv) cover 12 variants on eight windows with five fits, plus eight replays of the parent at seed 811. The parent still learns which producer to use. Its fixed lead sets how far ahead to read that producer. D32 is the separate conventional baseline.
 
 ![Paired IPC change for each later window](outcomes.png)
 
@@ -82,7 +82,6 @@ The [528 audited runs](later_audit.csv) cover 13 variants on eight windows with 
 | Two heads for position | +1.50% | −4.93% (0.71) | +19.68% |
 | Two heads with separate reads | +1.11% | −5.29% (0.75) | +19.61% |
 | Broader root cutoff | +7.47% | +0.67% (0.30) | +22.63% |
-| Rules with the original compute reservations | +7.82% | +0.99% (0.20) | +27.13% |
 
 Each entry averages eight-window geometric changes over five fits. Parentheses give the sample standard deviation of the paired IPC change in percentage points. [All variants and windows](results.csv) · [Per-fit results](results_by_seed.csv)
 
@@ -94,6 +93,6 @@ The two-head decoder lost **1.09%** against the parent even when forced to retur
 
 Replacing learned mixing weights with a 50/50 average barely changed IPC. Learned weights were ahead in three fits and behind in two, with a mean difference of −0.046% and a standard deviation of 0.088 percentage points. This comparison tests interaction between consumers in the position decoder. B still uses cross-attention to discover producers in both runs.
 
-### Which decision deserves another experiment?
+### Where did the broader root cutoff help?
 
-Relaxing just the root cutoff raised IPC by 4.94% in BC Kron relative to the parent. The gain across the other seven windows was only 0.07%. The broader cutoff still trailed D32 by 9.66% in BC Kron and 1.05% in PageRank Kron. The rules control was fastest on average in this batch, with the highest DRAM traffic. It changed both gates, A's ranking and B's producer choice together. The [producer study](../producer/README.md) separates those decisions and measures the cost of removing their computation.
+Relaxing just the root cutoff raised IPC by 4.94% in BC Kron relative to the parent. The gain across the other seven windows was only 0.07%. The broader cutoff still trailed D32 by 9.66% in BC Kron and 1.05% in PageRank Kron.

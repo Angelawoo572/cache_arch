@@ -192,8 +192,6 @@ def effects(arms):
                 ("charged", gate, "charge for scoring every child"),
                 ("neural_child", "charged", "apply child scores"),
                 ("neural_child", gate, "score and gate children"),
-                ("history", gate, "gate on recent need"),
-                ("neural_child", "history", "learned vs history"),
                 ("neural_child", "original", "redesign vs original"),
                 ("neural_child", "cold", "observe declined queries"),
             ]

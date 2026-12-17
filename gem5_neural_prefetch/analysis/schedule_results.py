@@ -61,7 +61,7 @@ COUNTERS = (
     + ["link_" + k for k in LINK]
     + ["busy_expired_" + k for k in PORTS]
 )
-CONTROLS = ("fixed", "fast", "conventional", "open_root", "open", "attention2", "geometric")
+CONTROLS = ("fixed", "fast", "conventional", "open_root", "open", "attention2")
 
 
 def check_schedule(row):

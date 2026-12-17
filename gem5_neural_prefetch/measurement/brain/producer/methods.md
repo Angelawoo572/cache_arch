@@ -12,9 +12,9 @@ Every test inherits the [earlier completion policy](../routing/advance.json) on 
 
 The [previous interventions](../groups/methods.md) ran each network and moved one or both score cutoffs below the smallest representable integer. The [new trials](../../../sim/np_ext/brain_path.hh) separately remove the local gate, the root gate or both. Bypass never reserves the omitted MLP's MACs, reads its weights or waits for its result. A bypassed root still installs a **tag** after commit-side lookup. Early launch requires an older matching tag that has not expired. This retains the timing contract for using a previously established stream. Descriptor eligibility, evidence requirements, duplicate checks, queues and available bandwidth can still block an address.
 
-* Compare open versus parent to test the decision at the same nominal cost. Compare bypass versus open to test the cost of requiring evaluation. Actual work counts can diverge because the earlier decision changes future execution.
-* With both gates bypassed, A's CNN and B's relation network still make predictions. The [charged rules](../dual/methods.md) use counts and a geometric rule while keeping the old reservations. **Quick rules** bypass both gates, choose A bins by observed mass at the existing degree with a two-cycle read and use the geometric B matcher without MAC reservations. Verification, feedback tables, root reads and issuance remain active. This is an optimistic latency assumption for the rule logic. Its calibration constants are shared across fits. Reuse one such execution per window for all five paired comparisons.
-* The audit checks all three MAC subtotals, each gate reservation, bypass counts, eligible grants and zero MACs for quick rules. A model file can still supply table dimensions, support and lead settings in a rule run. We distinguish this metadata from inference. A declined local plan can train the original feedback state, so opening the local gate also changes subsequent observation opportunities.
+Opening a gate tests the effect of its admission decision at the same nominal cost. Bypassing it tests the combined effect of removing the decision and its latency. A declined local plan can train the original feedback state, so either intervention can change future observation opportunities.
+
+With both gates bypassed, A's CNN and B's relation network still make predictions. The audit checks local and root MAC accounting, bypass counts, eligible grants and the width of each authorized list. It also verifies the model images for multi-head discovery.
 
 ### Is a list of two consumers enough?
 
@@ -44,7 +44,9 @@ A's temporal attention scores nearby bins with four past snapshots. The [joint t
 
 ## Selection and validation
 
-All twelve early variants use seed 811 across the same eight checkpoints. Rank by geometric mean IPC, then the worst window and traffic. The [early ranking](early_rank.csv) records a diagnostic that bypasses B's gate. The [selected neural design](../admission/README.md) retains the gate and relaxes its cutoff. We use the eight later windows here for the unchanged parent and a deterministic rule that removes all neural computation. The parent must reproduce its original timing, per-load, demand, fill and ROB hashes. We pair the same rule run with each of five independently fitted neural policies. The [separate equal-delay rule test](../dual/README.md) retains neural timing.
+All eleven early configurations use seed 811 across the same eight checkpoints. The [early ranking](early_rank.csv) orders them by geometric mean IPC, then worst-window IPC and traffic. Bypassing B's gate ranked first in this diagnostic. The [selected neural design](../admission/README.md) retains the gate and relaxes its cutoff.
+
+For the later replay, [one run per checkpoint](later_runs.csv) uses the unchanged parent. The [audit](later_runs_audit.csv) requires the original cycle count, traffic, load waits, ROB counters and matching hashes for the demand, fill, wait, outcome and ROB streams. This replay checks reproducibility. The early variants have no five-fit performance estimates from this phase.
 
 ## Reproduce on Sacramento
 
@@ -67,16 +69,19 @@ do
     python analysis/producer_results.py "$phase" --jobs 2
 done
 python analysis/producer_charts.py
-python analysis/decision_report.py
+python analysis/decision_report.py --through dual
+python analysis/fixed_baselines.py
+python sim/admission_trials.py --jobs 2
+python sim/admission_trials.py --audit
 python analysis/admission_report.py
 ```
 
 ## Cross-study ledger
 
-[All policies](comparison.csv) · [Per-seed table](comparison_by_seed.csv) · [Logical capacity](footprint.csv) · [Recalculation](../../../analysis/decision_report.py)
+[Later policies](comparison_dual.csv) · [Per-seed table](comparison_by_seed_dual.csv) · [Logical capacity](footprint_dual.csv) · [Recalculation](../../../analysis/decision_report.py)
 
-Run `python analysis/decision_report.py` after all three live studies. Each row of the ledger uses one system and one scope. The `all` row reports geometric IPC and bytes per thousand instructions relative to each baseline within a seed. We average those changes across training seeds. The win count uses the eight mean per-window IPC changes against D32. One deterministic execution per window is sufficient for Fast, D32 and quick rules.
+Run `python analysis/decision_report.py --through dual` after the [component study](../groups/README.md) and [decoder study](../dual/README.md). Each row of the ledger uses one system and one scope. The `all` row reports geometric IPC and bytes per thousand instructions relative to each baseline within a seed. We average those changes across training seeds. The win count uses the eight mean per-window IPC changes against D32. One deterministic execution per window is sufficient for Fast and D32.
 
 The `acc` and `timeliness` columns pool Fast and supplemental packets. Accuracy divides useful first uses by issues. Timeliness divides useful first uses by useful first uses plus late merges. The `slow_` columns use only the supplemental packets. Empty ratios have no denominator. Coverage uses all original no-prefetch L2 misses. Recovery restricts the denominator to those misses where Fast was late or missed. Gained, lost and net compare timely outcomes with Fast on the same dynamic loads. The queue and MSHR columns average the measured windows equally. A DRAM byte count includes the short gem5 stats drain and uses the associated instruction denominator.
 
-The hardware ledger starts with the packed fixed-completion system, retains the original control queues, operand space and tags, and changes only known fields. Relation storage scales with the number of stored consumers. Cached and in-flight links scale with the number allowed on a request. Temporal A, multi-head B and the position decoder each add their own state where applicable. The decoder charge includes snapshots of both candidate rows before a MAC reservation. For gate bypasses it deducts the corresponding weight image. The smaller gate changes the image only. Scratch remains provisioned. Quick rules also omit the CNN and B weights. B alone retains the parent's bank capacity in this conservative ledger. The [D32 estimate](../../traversal/hardware.csv) has its own field layout. Compare these as logical capacities above Fast. Port counts, timing closure, divider area, power and the cost of data-dependent address matching would require implementation work.
+The hardware ledger starts with the packed fixed-completion system and retains the original control queues, operand space and tags. Temporal A and the position decoder add their own state where applicable. The decoder charge includes snapshots of both candidate rows before a MAC reservation. The smaller local gate changes the weight image and retains the original scratch space. The B-only system omits the local gate and CNN weights but retains the parent's bank capacity. The [D32 estimate](../../traversal/hardware.csv) has its own field layout. These estimates report logical capacity above Fast. Port counts, timing closure, divider area, power and the cost of data-dependent address matching would require implementation work.

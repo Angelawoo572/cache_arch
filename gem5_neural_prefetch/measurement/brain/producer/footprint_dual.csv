@@ -11,9 +11,6 @@ groups,open_local,265299,33163
 groups,open_root,265299,33163
 groups,attention1,281427,35179
 groups,attention2,281843,35231
-groups,counts,265299,33163
-groups,geometric,265299,33163
-groups,rank_swap,265299,33163
 dual,charged,284523,35566
 dual,constant,277179,34648
 dual,exposed_gate,264403,33051
@@ -21,7 +18,6 @@ dual,joint,283627,35454
 dual,one,283987,35499
 dual,root_broad,265299,33163
 dual,root_elbow,265299,33163
-dual,rules,265299,33163
 dual,shared,277179,34648
 dual,short,284523,35566
 dual,split,284523,35566

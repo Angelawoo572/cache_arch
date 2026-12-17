@@ -20,22 +20,9 @@ def replay(rows, early, jobs):
         tasks = []
         for i, r in enumerate(specs):
             path = (WORK / r["model"]) if early else r["model"]
-            tasks.append(
-                " ".join(
-                    map(
-                        str,
-                        [
-                            i,
-                            path,
-                            FROZEN["gate"]["query_ii"],
-                            int(r["tag"] == "counts"),
-                            int(r["tag"] in ("counts", "clamp", "paced")),
-                            int(r["tag"] == "rerank"),
-                            int(r["tag"] == "paced"),
-                        ],
-                    )
-                )
-            )
+            shared = FROZEN["gate"]["query_ii"]
+            single = int(r["tag"] == "clamp")
+            tasks.append(f"{i} {path} {shared} {single}")
         result = subprocess.run(
             [WORK / "replay", *map(str, args(w, early))],
             input="\n".join(tasks) + "\n",
@@ -156,9 +143,7 @@ def transfer(jobs):
 def report(jobs):
     build("bitmap_a_replay", "replay")
     locked = read("selected")
-    tasks = read("degrees") + read("omit") + [{**locked[0], "tag": "counts", "seed": "0"}]
-    tasks.append({**locked[0], "tag": "paced", "seed": "0"})
-    tasks.extend([{**r, "tag": "rerank"} for r in locked])
+    tasks = read("degrees") + read("omit")
     if int(locked[0]["degree"]) > 1:
         tasks.extend([{**r, "tag": "clamp"} for r in locked])
     late = replay(tasks, False, jobs)

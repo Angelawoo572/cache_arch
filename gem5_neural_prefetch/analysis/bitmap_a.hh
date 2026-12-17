@@ -17,7 +17,7 @@ struct Plan {
 struct Head {
     dist::Shape bank{};
     unsigned macs = 0, ii = 0, latency = 0, degree = 0, kernel = 0;
-    bool counts = false, ramp = false;
+    bool ramp = false;
     int position = 0, service = 0;
     int cut = 0;
     std::array<int, 5> taps{};
@@ -45,19 +45,14 @@ struct Head {
 
     Plan predict(const int8_t *x, uint64_t baseLine, const dist::Recent &recent) const {
         int shift = 0;
-        if (!counts)
-            for (unsigned i = 0; i < context.size(); ++i)
-                shift += context[i] * x[bank.bins + i];
+        for (unsigned i = 0; i < context.size(); ++i)
+            shift += context[i] * x[bank.bins + i];
         // A2 keeps the calibrated cutoff in units of BINS times the A1
         // score. Compute one slope per trigger, then step it across bins.
-        const int slope = ramp && !counts ? 127 * position + service * x[bank.bins + 2] : 0;
+        const int slope = ramp ? 127 * position + service * x[bank.bins + 2] : 0;
         int offset = (1 - int(bank.bins)) * slope;
         std::array<int, dist::MaxBins> scores{};
         for (unsigned b = 0; b < bank.bins; ++b) {
-            if (counts) {
-                scores[b] = x[b];
-                continue;
-            }
             scores[b] = shift;
             for (unsigned k = 0; k < kernel; ++k) {
                 const int j = int(b + k) - int(kernel / 2);
@@ -79,7 +74,7 @@ struct Head {
         // its ranking position but never takes a slot from the shared issuer.
         for (unsigned rank = 0; rank < std::min<unsigned>(degree, result.delta.size()); ++rank) {
             auto winner = std::max_element(scores.begin(), scores.begin() + bank.bins);
-            if (*winner < (counts ? 1 : cut)) break;
+            if (*winner < cut) break;
             const int d = recent.choose(bank, baseLine, unsigned(winner - scores.begin()));
             *winner = INT32_MIN;
             if (d) result.delta[result.n++] = d;

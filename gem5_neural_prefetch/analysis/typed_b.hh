@@ -64,17 +64,6 @@ struct Offer {
     Vec q;
     Hypothesis keys[History];
     unsigned n=0;
-    // Nearest producer lag breaks displacement ties.
-    int geometric() const {
-        int win=0;
-        U best=UINT64_MAX;
-        for(I j=0;j<n;j++){
-            U v=keys[j].base;
-            U d=std::min(v,U(0)-v);
-            if(d<best){best=d;win=int(j);}
-        }
-        return win;
-    }
 };
 struct Net {
     static constexpr I MaxHeads=4;
@@ -246,8 +235,8 @@ struct Learner {
     std::array<std::array<Record,MaxFanout-1>,Producers> siblings{};
     std::deque<Update> updates;
     Net net;
-    int mode=0;
-    U multiKey=0,rankChanged=0;
+    bool pointersOnly=false;
+    U multiKey=0;
     I h=0,required=0,distance=0,leads[Transforms]{};
     U queries=0,discards=0,fast=0,full=0,accepted=0,rejected=0;
     void load(const std::string &file){
@@ -374,7 +363,7 @@ struct Learner {
         publish(at);
         auto &c=hist.find(pc,idx);
         Offer f;
-        hist.generate(c,at,idx,va,width,service,flags,h,mode==2,f);
+        hist.generate(c,at,idx,va,width,service,flags,h,pointersOnly,f);
         hist.retire(c,at,idx,va,width,value,service);
         // Reading a trained producer never depends on the success of a new key job.
         Edge out=candidates(pc,at,width,c)[0];
@@ -390,20 +379,12 @@ struct Learner {
             ++fast;
             margin=int(seen->e.margin);
         }else{
-            if(mode!=1){
-                const auto work=net.cost(f.n);
-                ready=reserve(at,work.macs,work.ii,work.latency);
-                if(ready==UINT32_MAX){++discards;return out;}
-            }
-            pick=(mode==1 || mode==3)?f.geometric():net.rank(f,margin);
+            const auto work=net.cost(f.n);
+            ready=reserve(at,work.macs,work.ii,work.latency);
+            if(ready==UINT32_MAX){++discards;return out;}
+            pick=net.rank(f,margin);
             if(pick<0){++rejected;return out;}
-            // Matched rank swap keeps the neural abstention decision.
-            if(f.n>1 && (mode==0 || mode==4)){
-                ++multiKey;
-                const int other=f.geometric();
-                rankChanged+=other!=pick;
-                if(mode==4)pick=other;
-            }
+            if(f.n>1 && !pointersOnly)++multiKey;
         }
         if(updates.size()==Pending){++full;return out;}
         const auto &v=f.keys[pick];

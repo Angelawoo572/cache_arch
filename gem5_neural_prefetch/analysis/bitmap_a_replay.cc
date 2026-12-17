@@ -11,20 +11,13 @@ struct Result {
     U multi = 0, extra = 0, extraMatches = 0;
 };
 
-Result replay(const Record &r, Ledger &out, const Source &src, const Head &model, Timing t, bool rerank) {
+Result replay(const Record &r, Ledger &out, const Source &src, const Head &model, Timing t) {
     Result result;
     Stats &s = result.totals;
     Calendar cal(r.bus, r.cfg);
     Compute engine(r);
     Recent recent;
     Bank table(model.bank, src);
-    // For the rank ablation the network still requests a set size. Order
-    // by raw mass, preserving stable ties and the same recent-line check.
-    Head order = model;
-    order.kernel = 1;
-    order.taps[0] = 1;
-    order.context = {};
-    order.cut = 0;
     out.begin();
     I ci = 0, from = 0;
     for (const auto &x : r.events) {
@@ -54,10 +47,6 @@ Result replay(const Record &r, Ledger &out, const Source &src, const Head &model
         int8_t features[MaxInputs];
         auto &entry = table.lookup(ci, x.at, features);
         Plan p = ready == UINT32_MAX ? Plan{} : model.predict(features, line, recent);
-        if (rerank && p.n) {
-            order.degree = p.n;
-            p = order.predict(features, line, recent);
-        }
         const bool sent = p.n && cal.admit(x.at, ready, r.bus.last, p.n);
         // The first issued line owns the one reward bit in each history stamp.
         // Every issued line participates in deduplication and deadline accounting.
@@ -114,20 +103,14 @@ int main(int argc, char **argv) {
     Ledger ledger(data);
     std::string key, file;
     unsigned shared;
-    bool counts, single, rerank, paced;
+    bool single;
     std::cout << "key,multi,extra,extra_matches," << Stats::fields() << '\n';
-    while (std::cin >> key >> file >> shared >> counts >> single >> rerank >> paced) {
+    while (std::cin >> key >> file >> shared >> single) {
         Head model;
         model.load(file);
-        if (counts) {
-            model.counts = true;
-            model.ii = 0;
-            model.latency = 2;
-        }
-        if (paced) model.counts = true;
         if (single) model.degree = 1;
         assert(model.degree <= data.cfg.outputs);
-        auto r = replay(data, ledger, src, model, {model.latency, model.ii, shared}, rerank);
+        auto r = replay(data, ledger, src, model, {model.latency, model.ii, shared});
         std::cout << key << ',' << r.multi << ',' << r.extra << ',' << r.extraMatches << ',';
         r.totals.print(std::cout);
     }

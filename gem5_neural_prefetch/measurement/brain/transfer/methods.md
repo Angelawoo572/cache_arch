@@ -63,17 +63,19 @@ The first fit (811) assigns a descriptive label to each window by minimum elapse
 
 ## Producer key comparison
 
-The [offline replay](../../../analysis/transfer_keys.py) uses the seven non-graph NoPF captures. It reads retired values, widths, timing and demand miss ownership in commit order. Each consumer offers the [same legal keys](../../../analysis/typed_b.hh) to B's five frozen scorers and the geometric rule. A key describes a prior producer observation, its lag and an address transform. Geometry minimizes the absolute base displacement and breaks ties by shorter lag. Attention can abstain through its null score. The current NoPF L2 miss bit substitutes for live Fast feedback.
+The [offline replay](../../../analysis/transfer_keys.py) uses the seven non-graph NoPF captures. It reads retired values, widths, timing and demand miss ownership in commit order. For each consumer, all five fits of B receive the [same legal keys](../../../analysis/typed_b.hh). A key describes a prior producer observation, its lag and an address transform. Attention can abstain through its null score. The current NoPF L2 miss bit substitutes for live Fast feedback.
 
 The [verification step](../../../analysis/transfer_keys.cc) runs after ranking. It searches up to 64 subsequent retired loads and 1,024 cycles, excluding decisions without a full time horizon. A trial requires a new address and a changed value at the producer PC with the same width. The predicted address must match a later consumer at the recorded lag, PC and operand width. Each key earns at most one match per offer. Future observations supply labels only.
 
 | Output | How to read it |
 |---|---|
 | `key_counts.csv` | Offers per consumer. `multi` requires at least two keys. `distinct_pc` further requires at least two producer PCs. |
-| `key_choices.csv` | Counts and paired rates by consumer and fit. `exact` tests a byte address and `exact_miss` also requires the later consumer to own a NoPF L2 miss. |
+| `key_choices.csv` | Neural decisions and match rates by consumer and fit. `exact` tests a byte address and `exact_miss` also requires the later consumer to own a NoPF L2 miss. |
 | `key_summary.csv` | Window totals and five-fit means and sample standard deviations. Rates stay blank when any fit lacks a denominator. |
 
-Compare both selectors on offers where attention answered. Report abstentions and geometric hits on those skipped offers separately. The `tried_` comparison requires future trials for both selected keys. The stricter `separable_` comparison requires a trial for every key, at least one match and at least one failure. This last subset uses future evidence and is available only for analysis. These tests measure whether a relation repeats. They cannot establish causal dataflow, online admission, arrival time or IPC. The [value and timing analysis](links.md) separately examines the lead available at demand return.
+For each label, `attention_pct` divides the number of matching choices by the number of offers B answered. An answer without a later match contributes zero to the numerator, including cases where a new producer value never arrived. The separate `abstain_pct` uses all offers in that scope. `abstain_with_match` counts declined offers with at least one key that would have matched.
+
+The `separable_attention_pct` denominator includes only answered offers where every key had a future trial, at least one matched and at least one failed. This subset uses future evidence and is available only for analysis. These tests measure whether a relation repeats. They cannot establish causal dataflow, online admission, arrival time or IPC. The [value and timing analysis](links.md) separately examines the lead available at demand return.
 
 ## Reproduce on Sacramento
 

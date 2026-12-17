@@ -1,0 +1,45 @@
+{
+  "period": 4,
+  "hidden": 8,
+  "lr": 0.005,
+  "epochs": 6,
+  "chunk_loads": 256,
+  "features": [
+    "link",
+    "jobs",
+    "fifo",
+    "ml",
+    "miss",
+    "exposed",
+    "pace",
+    "edges"
+  ],
+  "masks": {
+    "full": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "blind": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "pressure": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "source_seed": 811,
+  "selection": "Highest validation gain over the better constant among full models",
+  "label": "Next period parent cycles minus grant cycles, weighted by absolute difference",
+  "split": "Per early window, half train, quarter calibrate, quarter validate. Align to 16 chunks and reserve the first 16 of each split for history."
+}

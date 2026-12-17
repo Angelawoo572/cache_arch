@@ -1,4 +1,4 @@
-"""Put rank, timing and prior controls side by side on the same eight records."""
+"""Compare learned local generators and proposal limits on the same eight records."""
 
 import csv
 import os
@@ -8,15 +8,14 @@ from statistics import mean, stdev
 from address_data import LATER, SEEDS
 from bitmap_a_data import OUT, WORK, read, save
 
-RULES = {"counts", "paced", "counts4", "counts4_paced", "counts4_best"}
-
 
 def calculate():
     with (OUT.parents[1] / "routing/a/windows.csv").open() as f:
-        old = {(r["model"], r["window"]): r for r in csv.DictReader(f)}
-    global_net = {w: float(old["counts", w]["global_net"]) for w in LATER}
+        global_net = {
+            r["window"]: float(r["global_net"]) for r in csv.DictReader(f) if r["model"] == "conv"
+        }
     tag = "degree" + read("selected")[0]["degree"]
-    values = read("later") + read("sensitivity_windows") + read("rule_windows")
+    values = read("later") + read("sensitivity_windows")
     groups = defaultdict(dict)
     for r in values:
         groups[r["tag"], r["window"]][int(r["seed"])] = r
@@ -25,7 +24,7 @@ def calculate():
     for name in tags:
         for w in LATER:
             rows = groups[name, w]
-            assert set(rows) == ({0} if name in RULES else set(SEEDS))
+            assert set(rows) == set(SEEDS)
             fields = [
                 "net",
                 "gained",
@@ -41,11 +40,6 @@ def calculate():
                 "compute_drops",
             ]
             avg = {k: mean(int(r[k]) for r in rows.values()) for k in fields}
-            if name == "counts":
-                assert all(
-                    avg[k] == float(old["counts", w][k])
-                    for k in ("net", "gained", "lost", "proposals")
-                )
             per_window.append(dict(tag=name, window=w, global_net=global_net[w], **avg))
     save("windows", per_window)
     paired = []
@@ -59,7 +53,7 @@ def calculate():
                     diff.append(
                         sum(
                             int(groups[tag, w][seed][k])
-                            - int(groups[name, w][0 if name in RULES else seed][k])
+                            - int(groups[name, w][seed][k])
                             for w in windows
                         )
                     )
@@ -93,21 +87,15 @@ def plot():
 
     with (OUT.parents[1] / "routing/a/summary.csv").open() as f:
         refs = {(r["model"], r["split"]): r for r in csv.DictReader(f)}
-    current = {(r["tag"], r["scope"]): r for r in read("summary") + read("rule_summary")}
+    current = {(r["tag"], r["scope"]): r for r in read("summary")}
     names = {
         "selected": "Earlier TCN",
         "scalar": "Earlier MLP",
         "conv": "Earlier spatial CNN",
-        "counts": "One-line counts",
-        "paced": "One line at CNN timing",
-        "counts4": "Four-line counts",
-        "counts4_best": "Four-line counts, best net",
-        "counts4_paced": "Four counts at CNN timing",
         "degree1": "One line",
         "degree2": "Up to two lines",
         "degree4": "Up to four lines",
         "clamp": "Four-line model limited to one",
-        "rerank": "CNN size, count ranking",
         "omit": "Held-out algorithm",
     }
     ink = "#14283b"

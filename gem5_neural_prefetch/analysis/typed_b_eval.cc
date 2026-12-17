@@ -84,7 +84,8 @@ struct Budget {
 void play(Audit &a,const std::string &w,const std::string &file,I support,int mode,U cut){
     Learner m;
     m.load(file);
-    m.mode=mode;
+    if(mode!=0 && mode!=2)throw std::runtime_error("invalid typed B transform set");
+    m.pointersOnly=mode==2;
     if(support)m.required=support;
     a.clear();
     Budget chip;

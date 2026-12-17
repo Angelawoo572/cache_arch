@@ -216,7 +216,6 @@ def measure(f, count, idx, margin, cut, heads, dim, ref=None):
         "ambiguous": int(amb.sum()),
         "amb_sent": int((amb & sent).sum()),
         "amb_hits": int((amb & good).sum()),
-        "amb_first": int((amb & sent & (f["gaps"][:, 0] > 0)).sum()),
         "precision": float(good.sum() / max(1, sent.sum())),
         "recall": float(good.sum() / max(1, positive)),
         "f1": float(2 * good.sum() / max(1, positive + sent.sum())),

@@ -2,7 +2,7 @@
 
 The current load's observed L2 miss replaces Fast-gap feedback. Labels are
 later exact byte-address matches, with or without a NoPF L2 miss at the
-matched consumer. They measure repeatability, not prefetch timeliness or IPC.
+matched consumer. Only live executions measure prefetch timeliness and IPC.
 """
 
 import csv
@@ -38,18 +38,11 @@ COUNTS = [
     "any_match",
     "abstained",
     "abstain_with_match",
-    "geo_on_abstain",
-    "changed",
-    "both",
-    "attention_only",
-    "geometry_only",
-    "both_tried",
-    "tried_attention",
-    "tried_geometry",
     "separable",
     "separable_answered",
     "separable_attention",
-    "separable_geometry",
+    "answered",
+    "attention_hits",
 ]
 MODELS = [OUT.parent / "b" / "models" / f"full_{seed}.txt" for seed in SEEDS]
 
@@ -79,36 +72,19 @@ def rate(success, n):
 
 
 def metrics(r):
-    """Report both selectors on identical admissions, then stricter evidence sets."""
-    n = r["frames"] - r["abstained"]
-    a = r["both"] + r["attention_only"]
-    g = r["both"] + r["geometry_only"]
-    assert r["attention_only"] + r["geometry_only"] <= r["changed"] <= n
-    assert r["separable_answered"] <= r["both_tried"] <= n <= r["frames"]
-    assert max(a, g) <= r["any_match"] - r["abstain_with_match"]
-    out = {
-        "answered": n,
-        "attention_hits": a,
-        "geometry_hits": g,
-        "geometry_all_hits": g + r["geo_on_abstain"],
+    """Separate B's abstentions from the match rate on answered offers."""
+    n = r["answered"]
+    assert n + r["abstained"] == r["frames"]
+    assert r["separable_attention"] <= r["separable_answered"] <= r["separable"]
+    assert r["separable_answered"] <= n
+    assert r["separable"] <= r["any_match"] <= r["any_trial"] <= r["frames"]
+    assert r["separable_attention"] <= r["attention_hits"] <= n
+    assert r["attention_hits"] + r["abstain_with_match"] <= r["any_match"]
+    return {
         "abstain_pct": rate(r["abstained"], r["frames"]),
+        "attention_pct": rate(r["attention_hits"], n),
+        "separable_attention_pct": rate(r["separable_attention"], r["separable_answered"]),
     }
-    # "tried" requires a new root and value for both selected keys.
-    # "separable" requires a trial for every key, some hits and some failures.
-    for prefix, count, aa, gg in [
-        ("", n, a, g),
-        ("tried_", r["both_tried"], r["tried_attention"], r["tried_geometry"]),
-        (
-            "separable_",
-            r["separable_answered"],
-            r["separable_attention"],
-            r["separable_geometry"],
-        ),
-    ]:
-        out[prefix + "attention_pct"] = rate(aa, count)
-        out[prefix + "geometry_pct"] = rate(gg, count)
-        out[prefix + "delta_pp"] = rate(aa - gg, count)
-    return out
 
 
 def replay(binary, window):
@@ -175,22 +151,9 @@ def summarize(rows):
     for (window, scope, label), fits in groups.items():
         assert {r["seed"] for r in fits} == set(SEEDS) and len(fits) == len(SEEDS)
         row = {"window": window, "scope": scope, "label": label}
-        for k in ("frames", "any_trial", "any_match", "separable", "geometry_all_hits"):
+        for k in ("frames", "any_trial", "any_match", "separable"):
             (row[k],) = {r[k] for r in fits}
-        for k in (
-            "abstained",
-            "answered",
-            "changed",
-            "attention_only",
-            "geometry_only",
-            "both_tried",
-            "separable_answered",
-            "attention_pct",
-            "geometry_pct",
-            "delta_pp",
-            "tried_delta_pp",
-            "separable_delta_pp",
-        ):
+        for k in ("abstained", "answered", "separable_answered", "attention_pct"):
             samples = [r[k] for r in fits if r[k] != ""]
             # Keep undefined accuracies blank rather than dropping a seed.
             row[k] = mean(samples) if len(samples) == len(fits) else ""

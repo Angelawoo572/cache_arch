@@ -23,7 +23,8 @@ int main() {
     assert(!head.predict(x, (uint64_t(1) << 41) - 1, recent).n);
     head.cut = 128;
     assert(!head.predict(x, 120, recent).n);
-    head.counts = true;
+    head.context[0] = 1;
+    x[head.bank.bins] = 1;
     assert(head.predict(x, 120, recent).delta[0] == 1);
 
     std::string path;

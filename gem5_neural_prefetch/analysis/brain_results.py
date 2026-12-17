@@ -48,7 +48,7 @@ def mean_sd(data):
 def validate(records, phase):
     arms = {a: [0] for a in CONTROLS}
     if phase == "full":
-        arms.update(joint=SEEDS, closest=SEEDS, transfer=SEEDS, b_only=SEEDS)
+        arms.update(joint=SEEDS, transfer=SEEDS, b_only=SEEDS)
     else:
         arms.update({a: SEEDS for a in variants()})
     ids = {(a, str(s), w) for a, seeds in arms.items() for s in seeds for w in windows()}

@@ -28,7 +28,7 @@ class TestBitmap(unittest.TestCase):
             self.assertEqual(Path(r["model"]).read_bytes(), Path(twin["model"]).read_bytes())
 
     def test_controls(self):
-        for name in ("later", "rule_windows", "sensitivity_windows"):
+        for name in ("later", "sensitivity_windows"):
             for row in read(name):
                 self.assertEqual(int(row["gained"]) - int(row["lost"]), int(row["net"]))
                 self.assertEqual(int(row["hit"]) - int(row["baseline"]), int(row["net"]))
@@ -36,7 +36,7 @@ class TestBitmap(unittest.TestCase):
                 self.assertLessEqual(int(row["issued"]), int(row["proposals"]))
                 if row["tag"] == "omit":
                     self.assertEqual(row["window"].split("_")[1], row["omitted"])
-                if row["tag"] in ("clamp", "counts", "paced", "degree1"):
+                if row["tag"] in ("clamp", "degree1"):
                     self.assertEqual(int(row["extra"]), 0)
 
     def test_integer_replay(self):

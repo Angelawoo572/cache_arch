@@ -4,21 +4,44 @@
 #include <iostream>
 using namespace typed_b;
 namespace {
-void verifyTransform(int shift){
+Learner singleKey(){
     Learner m;
-    m.mode=1;m.required=2;m.h=1;
+    m.required=2;m.h=1;m.net.d=4;m.net.cut=1;
+    // Constant query and key features give a unit margin over the null key.
+    m.net.weights[0].q[0][0]=m.net.weights[0].k[0][0]=1;
+    return m;
+}
+
+I allow(I at,I mac,I rounds,I latency){
+    assert(mac==72 && rounds==3 && latency==4);
+    return at+latency;
+}
+
+void rankTwoKeys(){
+    auto m=singleKey();
+    m.h=2;
+    m.net.weights[0].k[5][0]=32; // Longer lag receives the higher score.
+    auto reserve=[](I at,I,I,I latency){return at+latency;};
+    m.step(1,0,1,0x1000,8,0x8010,3,0,reserve);
+    m.step(2,1,2,0x2000,8,0x8000,3,0,reserve);
+    m.step(3,2,3,0x8000,4,0,3,0,reserve);
+    assert(m.multiKey==1 && m.updates.size()==1);
+    assert(m.updates.front().pc==1 && m.updates.front().e.lag==2);
+}
+
+void verifyTransform(int shift){
+    auto m=singleKey();
     m.leads[0]=8;m.leads[1]=32;m.leads[2]=2;
-    auto deny=[](auto...){return UINT32_MAX;};
     const I width=shift?4:8;
     for(I i=0;i<3;i++){
         U v=shift ? (i+1)*71 : 0x8000+i*128;
         U va=(shift?0x50000:8)+offset(v,shift);
-        auto out=m.step(10*i+1,2*i,1,0x1000+i*width,width,v,5,0,deny);
-        m.step(10*i+2,2*i+1,2,va,4,0,10,1,deny);
+        auto out=m.step(10*i+1,2*i,1,0x1000+i*width,width,v,5,0,allow);
+        m.step(10*i+2,2*i+1,2,va,4,0,10,1,allow);
         if(i<2||shift)assert(!out.consumer);
         else assert(out.consumer==2 && out.support==2);
     }
-    auto r=m.step(40,6,1,0x1000+3*width,width,0,5,0,deny);
+    auto r=m.step(40,6,1,0x1000+3*width,width,0,5,0,allow);
     assert(r.consumer==2 && r.stride==int(width));
     assert(r.distance==m.leads[r.form()]);
     // Bitmap transformations are equivalent on some value sequences.
@@ -27,12 +50,7 @@ void verifyTransform(int shift){
 }
 
 void publishTiming(){
-    Learner m;
-    m.mode=3;m.required=2;m.h=1;m.net.d=4;
-    auto allow=[](I at,I mac,I rounds,I latency){
-        assert(mac==72 && rounds==3 && latency==4);
-        return at+latency;
-    };
+    auto m=singleKey();
     auto deny=[](auto...){return UINT32_MAX;};
     // At t=20 the update is still hidden (ready must precede the read).
     m.step(1,0,1,0x1000,8,0x8000,3,0,allow);
@@ -50,12 +68,10 @@ void publishTiming(){
 }
 
 void noRepeatedEvidence(){
-    Learner m;
-    m.mode=1;m.required=2;m.h=1;
-    auto unused=[](auto...){return 0u;};
+    auto m=singleKey();
     for(I i=0;i<5;i++){
-        m.step(10*i+1,i*2,1,0x2000+i*8,8,0x8000,2,0,unused);
-        m.step(10*i+2,i*2+1,2,0x8000,4,0,2,0,unused);
+        m.step(10*i+1,i*2,1,0x2000+i*8,8,0x8000,2,0,allow);
+        m.step(10*i+2,i*2+1,2,0x8000,4,0,2,0,allow);
     }
     assert(m.read(1)->e.support==1 && !m.lookup(1,100).consumer);
 }
@@ -78,6 +94,7 @@ void parity(const std::string &model){
 int main(int argc,char **argv){
     if(argc>1){parity(argv[1]);return 0;}
     for(int shift:Forms)verifyTransform(shift);
+    rankTwoKeys();
     publishTiming();
     noRepeatedEvidence();
 }

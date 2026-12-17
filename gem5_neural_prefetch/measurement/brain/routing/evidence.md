@@ -22,7 +22,7 @@ In BC, the index returned by `0x4043e1` feeds two arrays. With the new local gat
 
 Pooling improved geometric mean IPC by **5.26% ± 1.20 percentage points** with the fresh local gate. With the old local gate it gained 3.47% ± 2.58 points. Holding pooling fixed, changing to the new local gate gained only 0.014% ± 0.131 points. The local decision substantially changes how often A runs. The measured speedup over the old neural list is concentrated in BC and largely survives with the old local decision.
 
-Filtering individual consumers after root approval cost 0.99% ± 0.42 points versus the pooled policy. Paying for both scores while keeping every edge cost 0.22%. Applying the scores cost another 0.78% relative to that charged control. The learned filter denied 1.55M queries but sent only 233,439 fewer child packets. Same-line sibling merges fell from 837,136 to 104,225. A denied edge might have shared a line or encountered an existing miss. The simple recent-need threshold selected zero and passed all edges.
+Filtering individual consumers after root approval cost 0.99% ± 0.42 points versus the pooled policy. Paying for both scores while keeping every edge cost 0.22%. Applying the scores cost another 0.78% relative to that charged control. The learned filter denied 1.55M queries but sent only 233,439 fewer child packets. Same-line sibling merges fell from 837,136 to 104,225. A denied edge might have shared a line or encountered an existing miss.
 
 ## Why A stopped running
 

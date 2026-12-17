@@ -270,14 +270,11 @@ def main():
             for head in INPUTS
         }
         freeze(OUT / "architecture.json", config)
-        cuts = {head: {} for head in (*INPUTS, "rule")}
-        rule = data("child", 1)
-        rule_score = metrics(rule, rule["x"][:, 10].astype("i4"))
+        cuts = {head: {} for head in INPUTS}
         for key, s, thresholds in pool.map(
             emit, [(a, s, config[a]) for a in INPUTS for s in SEEDS]
         ):
             cuts[key][s] = thresholds
-            cuts["rule"][s] = {p: rule_score[p + "_cut"] for p in PRICES}
             assert all(
                 only[p + "_cut"] == thresholds[p]
                 for only in results
@@ -285,7 +282,6 @@ def main():
                 for p in PRICES
             )
         freeze(OUT / "cuts.json", cuts)
-        write(OUT / "rule.csv", [rule_score])
 
 
 if __name__ == "__main__":

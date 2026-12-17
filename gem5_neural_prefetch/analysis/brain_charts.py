@@ -49,23 +49,19 @@ def frame(f, x, w, names, title, unit, y=0.21, h=0.47):
 def relation():
     f = sheet(
         "B    /    REPLAY",
-        "Does the model find more useful relations?",
-        "The search space matters. A simple matcher can exploit most of the same scaled addresses.",
+        "Which relations can B reach in time?",
+        "Compare attention on direct pointers with the full transform set, then hold out each algorithm during fitting.",
         "Five-seed averages on the later records. Counts can overlap across transforms. Shared lead restores pooled distances to the held-out fits.",
     )
     data = {r["mode"]: r for r in rows("b/aggregate") if r["windows"] == "all"}
     names = [
         "pointer_attention",
-        "geometric",
-        "charged_geometric",
         "attention",
         "omitted",
         "omitted_shared_lead",
     ]
     desc = [
         "Pointers only",
-        "Geometric",
-        "Charged geometric",
         "Attention",
         "Held-out fit",
         "Fit + shared lead",
@@ -73,7 +69,7 @@ def relation():
     ax = frame(f, 0.161, 0.35, desc, "Potentially timely targets", "Target attributions, millions")
     for i, n in enumerate(names):
         v = float(data[n]["timely"]) / 1e6
-        ax.barh(i, v, height=0.58, color=[DIM, COBALT, COBALT, TEAL, AMBER, PURPLE][i])
+        ax.barh(i, v, height=0.58, color=[DIM, TEAL, AMBER, PURPLE][i])
         ax.text(v + 0.028, i, f"{v:.4f}", size=11, va="center", color=INK)
     ax.set_xlim(0, 1.82)
     masks = defaultdict(list)
@@ -266,12 +262,7 @@ def ablations():
     keys = [
         "a_only",
         "b_only",
-        "counts",
-        "counts4",
-        "gate_only",
         "degree",
-        "closest",
-        "matched",
         "narrow",
         "pointers",
         "depth",
@@ -285,12 +276,7 @@ def ablations():
     desc = [
         "A alone",
         "B alone",
-        "One-line count rule",
-        "Four-line count rule",
-        "Neural gate alone",
         "Switch A degree",
-        "Geometric",
-        "Charged geometric",
         "2-D attention",
         "Direct pointers only",
         "Switch B depth",
@@ -333,7 +319,7 @@ def ablations():
         ax.set_yticks(range(len(desc)), desc if p == 0 else [""] * len(desc))
         ax.tick_params(length=0, pad=5, labelsize=10.7)
         ax.xaxis.tick_top()
-        for pos in [1.5, 5.5, 10.5, 14.5]:
+        for pos in [1.5, 5.5, 9.5]:
             ax.axhline(pos, color=GRID, lw=1.5)
     save(f, "ablations")
 

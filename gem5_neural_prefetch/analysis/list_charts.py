@@ -648,7 +648,7 @@ def local_fit(book):
         "A    /    OFFLINE REFIT",
         "Can a better distance ranking cover what Fast and B miss?",
         "The first panel uses each model’s cutoff. The others match the early winner’s proposal count per window. The holdout excludes each algorithm from A training.",
-        "Mean ± SD over five seeds. Dashed lines show distance counts alone under opposite time orders for ties. Full-window ranking is an offline diagnostic.",
+        "Bars show the mean number of distinct timely targets. Whiskers show one SD over five seeds. Matching the proposal budget requires offline ranking.",
     )
     keys = [
         ("prior", "shared"),
@@ -685,11 +685,6 @@ def local_fit(book):
             float(table[(*k, mode)][metric]) + float(table[(*k, mode)][metric + "_sd"])
             for k in keys
         )
-        if j:
-            for field in ("policy_count_only", "policy_count_reverse"):
-                count_only = float(table[(*keys[0], mode)][field])
-                ax.axvline(count_only, color=INK, ls="--", lw=1.2, zorder=4)
-                high = max(high, count_only)
         ax.set_xlim(0, max(1, high) * 1.06)
         ax.set_xlabel("Timely targets", labelpad=8)
         ax.ticklabel_format(axis="x", style="plain")

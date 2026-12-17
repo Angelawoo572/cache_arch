@@ -17,7 +17,7 @@ PHASES = ("early", "probe", "later")
 
 
 def variants(stage="early"):
-    rules = json.loads((OUT / "policy.json").read_text())
+    decoders = json.loads((OUT / "policy.json").read_text())
     # Pick the attention control for two reads on the early validation
     # evidence. The simple scorer stays in the primary comparison too.
     screen = read(OUT / "screen.csv")
@@ -25,9 +25,9 @@ def variants(stage="early"):
     matrix = {
         "control": {},
         "exposed_gate": {"gate": True},
-        **{f: {"decoder": r} for f, r in rules.items()},
-        "split": {"decoder": rules[top], "split": True},
-        "joint": {"decoder": rules[top], "gate": True},
+        **{f: {"decoder": r} for f, r in decoders.items()},
+        "split": {"decoder": decoders[top], "split": True},
+        "joint": {"decoder": decoders[top], "gate": True},
     }
     if stage == "later":
         matrix["constant"] = json.loads((OUT / "constant.json").read_text())
@@ -36,18 +36,16 @@ def variants(stage="early"):
         lead = reference["arms"][reference["overall"]]["scaled"]
         assert lead in LEADS
         tests = {
-            "charged": {"decoder": rules["two"], "lead": lead},
-            "uniform": {"decoder": rules["two"], "mean": True},
+            "charged": {"decoder": decoders["two"], "lead": lead},
+            "uniform": {"decoder": decoders["two"], "mean": True},
         }
         if stage == "probe":
             return tests
-        # Only the distance of the previous early geometric winner.
+        # Borrow only the lead with the highest early geometric mean IPC.
         # Keep the current spacing, two-head timing and reuse, as in charged.
         short = reference["arms"][reference["geometric"]]["scaled"]
         assert short in LEADS
-        tests["short"] = {"decoder": rules["two"], "lead": short}
-        # Matched scheduling with all learned decision outputs bypassed.
-        tests["rules"] = {"rules": True}
+        tests["short"] = {"decoder": decoders["two"], "lead": short}
         prices = json.loads((OUT / "root_prices.json").read_text())
         for point in ("elbow", "broad"):
             tests["root_" + point] = {"price": prices[point]}
@@ -55,27 +53,20 @@ def variants(stage="early"):
     return matrix
 
 
-def build(stage, w, s, arm, rule):
+def build(stage, w, s, arm, spec):
     # Inherit the full descriptor including the root threshold, prefetch
     # degree and issue spacing. Only the head under study may change.
     early = stage != "later"
-    parent = "rules" if rule.get("rules") else "fixed"
-    folder = policy("profile" if early else "head", parent, s, w)
-    tokens = (folder / (parent + ".txt")).read_text().split()
-    if rule.get("rules"):
-        i = tokens.index("route1")
-        assert tokens[6] == "3" and tokens[-2:] == ["return1", "counts1"]
-        assert int(tokens[i + 6]) == -(2**31) and int(tokens[i + 4]) == 0
-        assert int((STUDY / tokens[3]).read_text().splitlines()[1].split()[5]) == -(2**31)
-    else:
-        assert tokens[-1] == "return1"
+    folder = policy("profile" if early else "head", "fixed", s, w)
+    tokens = (folder / "fixed.txt").read_text().split()
+    assert tokens[-1] == "return1"
     dest = RAW / "configs" / str(s) / w
     dest.mkdir(exist_ok=True, parents=True)
-    if "price" in rule:
+    if "price" in spec:
         (chosen,) = [
             t
             for t in read(OUT / "root_screen.csv")
-            if int(t["seed"]) == s and float(t["price"]) == rule["price"]
+            if int(t["seed"]) == s and float(t["price"]) == spec["price"]
         ]
         root = (STUDY / tokens[3]).read_text().splitlines()
         params = root[1].split()
@@ -85,13 +76,13 @@ def build(stage, w, s, arm, rule):
         image = dest / (arm + "_gate.txt")
         image.write_text("\n".join(root) + "\n")
         tokens[3] = str(image.relative_to(STUDY))
-    if rule.get("gate"):
+    if spec.get("gate"):
         (line,) = [r for r in read(OUT / "gate/selected.csv") if int(r["seed"]) == s]
         path = OUT / "gate" / f"local_{s}.txt"
         assert hashlib.sha256(path.read_bytes()).hexdigest() == line["sha256"]
         i = tokens.index("route1")
         tokens[i + 5 : i + 7] = [str(path.relative_to(STUDY)), line["cut"]]
-    if r := rule.get("decoder"):
+    if r := spec.get("decoder"):
         path = IMAGES / f"{r['family']}_{s}.txt"
         (stamp,) = [
             v
@@ -99,18 +90,18 @@ def build(stage, w, s, arm, rule):
             if v["family"] == r["family"] and int(v["seed"]) == s
         ]
         assert hashlib.sha256(path.read_bytes()).hexdigest() == stamp["sha256"]
-        if rule.get("mean"):
+        if spec.get("mean"):
             path = IMAGES / f"mean_{s}.txt"
             stamps = {t["sha256"] for t in read(OUT / "uniform.csv") if int(t["seed"]) == s}
             assert stamps == {hashlib.sha256(path.read_bytes()).hexdigest()}
         tokens += [
             "dual1",
             str(path.relative_to(STUDY)),
-            "split" if rule.get("split") else r["mode"],
+            "split" if spec.get("split") else r["mode"],
             str(int(r["pairs_only"])),
             # Hold the computed scores, reservations and reuse path fixed.
             # In the constant control every index names the same lead.
-            *map(str, [rule["lead"]] * len(LEADS) if "lead" in rule else LEADS),
+            *map(str, [spec["lead"]] * len(LEADS) if "lead" in spec else LEADS),
         ]
         for n in (1, 2):
             c = cost(r["heads"], r["width"], n)
@@ -125,10 +116,10 @@ def build(stage, w, s, arm, rule):
     return job
 
 
-def matrix(stage, rules):
+def matrix(stage, options):
     for s in SEEDS[:1] if stage != "later" else SEEDS:
         for w in EARLY if stage != "later" else LATER:
-            for arm, r in rules.items():
+            for arm, r in options.items():
                 if arm != "control" or s == SEEDS[0]:
                     yield s, build(stage, w, s, arm, r)
 
@@ -168,7 +159,7 @@ def check(stage, rows):
         )
     ranked.sort(key=lambda r: (-r["ipc"], -r["worst"], r["dram"]))
     write(OUT / "early_rank.csv", ranked)
-    freeze(OUT / "choice.json", {"winner": ranked[0]["arm"], "rules": variants()})
+    freeze(OUT / "choice.json", {"winner": ranked[0]["arm"], "variants": variants()})
 
 
 def main():
@@ -179,12 +170,12 @@ def main():
     opt = cli.parse_args()
     os.environ.update(NP_LOG_ROB="1", NP_LOG_OUTCOMES="1")
     p = opt.phase
-    rules = variants("probe") if p == "probe" else variants()
+    options = variants("probe") if p == "probe" else variants()
     if p == "later":
-        assert json.loads((OUT / "choice.json").read_text())["rules"] == rules
-        rules = variants(p)
-    assert p == "probe" or set(FAMILY) <= rules.keys()
-    jobs = list(matrix(p, rules))
+        assert json.loads((OUT / "choice.json").read_text())["variants"] == options
+        options = variants(p)
+    assert p == "probe" or set(FAMILY) <= options.keys()
+    jobs = list(matrix(p, options))
     print(p, len(jobs), flush=True)
     rows = []
     with ThreadPoolExecutor(opt.jobs) as pool:

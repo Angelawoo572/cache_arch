@@ -1,6 +1,6 @@
 {
   "winner": "exposed_gate",
-  "rules": {
+  "variants": {
     "control": {},
     "exposed_gate": {
       "gate": true

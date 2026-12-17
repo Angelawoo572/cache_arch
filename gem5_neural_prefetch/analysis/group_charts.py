@@ -314,37 +314,22 @@ def windows(pdf):
 def components(pdf):
     f = sheet(
         "05   /   COMPONENTS",
-        "What changes when one decision is removed?",
-        "The parent uses both neural permissions, a spatial CNN and relation attention at a fixed lead. Each row compares with a new complete execution.",
-        "Positive values favor the parent. Whiskers show one sample standard deviation across five fits. The two panels use different scales.",
+        "How do the gates and prediction paths affect IPC?",
+        "The full model uses both gates, a spatial CNN and relation attention at a fixed lead. Each variant runs the same instructions in gem5.",
+        "Positive values favor the full model. Whiskers show one sample standard deviation across five fits. The two panels use different scales.",
     )
-    order = [
-        "b_only",
-        "linked",
-        "spatial",
-        "open_local",
-        "open_root",
-        "open",
-        "counts",
-        "attention1",
-        "attention2",
-        "geometric",
-        "rank_swap",
-    ]
-    names = [
-        "Remove A",
-        "Mute A packets",
-        "Remove B packets",
-        "Open local gate",
-        "Open root gate",
-        "Open both gates",
-        "A by counts",
-        "A with one head",
-        "A with two heads",
-        "B by geometry",
-        "Replace B rank",
-    ]
-    vals = [row("effects", arm="fixed", base=k, scope="all") for k in order]
+    variants = {
+        "b_only": "Remove A",
+        "linked": "Mute A packets",
+        "spatial": "Deny B grants",
+        "open_local": "Open local gate",
+        "open_root": "Open root gate",
+        "open": "Open both gates",
+        "attention1": "A with one head",
+        "attention2": "A with two heads",
+    }
+    names = list(variants.values())
+    vals = [row("effects", arm="fixed", base=k, scope="all") for k in variants]
     # Give close comparisons a magnified view without clipping them on
     # the whole-system axis. Keep the full intervention list on the left.
     for j in range(2):
@@ -357,8 +342,8 @@ def components(pdf):
             f,
             0.18 + 0.465 * j,
             0.31,
-            "All replacements" if j == 0 else "Within two points of the parent",
-            "Parent IPC gain over replacement   /   %",
+            "All variants" if j == 0 else "IPC changes below 2% in magnitude",
+            "Full model vs variant   /   %",
             [names[i] for i in ids],
         )
         vv = [float(vals[i]["ipc"]) for i in ids]

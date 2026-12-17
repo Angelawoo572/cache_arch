@@ -15,7 +15,7 @@ from online_runs import run, write
 def assignments():
     for phase, arms, seeds in [
         ("full", "joint", SEEDS),
-        ("full", "closest,transfer,b_only", SEEDS),
+        ("full", "transfer,b_only", SEEDS),
         ("short", None, SEEDS),
     ]:
         for seed, job in tasks(phase, arms, seeds, None):

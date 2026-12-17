@@ -290,20 +290,15 @@ class Path final : public online::Interface {
             for(I i=0;i<n;i++){
                 auto &r=first[i];
                 ++count["child_queries"];
-                if(childMode==1){
-                    r.drop=w.edge[i][10]<childCut;
-                    r.decision=base+ready+1;
-                }else{
-                    auto done=reserve(ready,childGate.macs,childGate.ii,childGate.latency,"mac_indicator");
-                    if(done==UINT32_MAX){
-                        ++count["child_busy"];
-                        continue; // No room for a new decision. Keep the root grant.
-                    }
-                    count["child_macs"]+=childGate.macs;
-                    r.decision=base+done;
-                    // Mode 3 pays identical cost while keeping every child.
-                    r.drop=childMode==2 && childGate.score(w.edge[i])<childCut;
+                auto done=reserve(ready,childGate.macs,childGate.ii,childGate.latency,"mac_indicator");
+                if(done==UINT32_MAX){
+                    ++count["child_busy"];
+                    continue; // No room for a new decision. Keep the root grant.
                 }
+                count["child_macs"]+=childGate.macs;
+                r.decision=base+done;
+                // Mode 3 pays identical cost while keeping every child.
+                r.drop=childMode==2 && childGate.score(w.edge[i])<childCut;
                 if(r.drop)++count["child_denied"];
             }
         }
@@ -479,7 +474,8 @@ class Path final : public online::Interface {
         I degree,distance,spacing,packets=Queue;
         std::ifstream f(path);
         f>>kind>>local>>keys>>gate>>router>>ttl>>mode>>depth>>degree>>distance>>passive>>spacing;
-        if(!f || kind!="joint1" || !spacing || !depth || depth>2 || mode<0 || mode>4)
+        if(!f || kind!="joint1" || !spacing || !depth || depth>2 || (mode!=0 && mode!=2) ||
+           degree>bitmap::Plan{}.delta.size())
             throw std::runtime_error("invalid joint configuration "+path);
         std::string extension;
         if(f>>extension){
@@ -492,9 +488,10 @@ class Path final : public online::Interface {
             std::string bFile,output;
             I step=0;
             if(extension!="route1" || !(f>>separateFeedback>>suppressA>>rootMode>>childMode
-                >>aFile>>localCut>>bFile>>childCut>>output>>step) || rootMode>1 || childMode>3)
+                >>aFile>>localCut>>bFile>>childCut>>output>>step) || rootMode>1 ||
+               (childMode!=0 && childMode!=2 && childMode!=3))
                 throw std::runtime_error("invalid routing policy "+path);
-            if(childMode>=2)childGate.load(bFile);
+            if(childMode)childGate.load(bFile);
             if(step)probe.open(output,step);
         }
         runA=local!="off";runB=keys!="off";
@@ -502,8 +499,7 @@ class Path final : public online::Interface {
             a.load(local);
             c.spatialRange(a.bank.hi(a.bank.bins-1));
             if(a.bank.slots!=bank.size())throw std::runtime_error("invalid A bank");
-            if(degree==UINT32_MAX){a.counts=true;a.ii=a.macs=0;a.latency=2;a.degree=1;}
-            else if(degree)a.degree=degree;
+            if(degree)a.degree=degree;
         }
         while(f>>extension){
             if(extension=="schedule1"){
@@ -545,16 +541,6 @@ class Path final : public online::Interface {
                    bypassLocal || bypassRoot)
                     throw std::runtime_error("dual decoder requires the pooled completion policy");
                 decoder.load(f);
-                continue;
-            }
-            if(extension=="counts1" || extension=="quick_counts1"){
-                // Keep degree and recent-line filtering. Only the quick
-                // control substitutes a two-cycle counter read for CNN timing.
-                a.counts=true;
-                if(extension=="quick_counts1"){
-                    if(!runA || attentionA)throw std::runtime_error("invalid count path "+path);
-                    a.ii=a.macs=0;a.latency=2;
-                }
                 continue;
             }
             if(extension=="packets1"){
@@ -601,7 +587,7 @@ class Path final : public online::Interface {
             c.configure(delay,shift);
             rootMode=0;
         }else c.load(gate);
-        if(runB){b.load(keys);b.mode=mode;b.distance=distance;}
+        if(runB){b.load(keys);b.pointersOnly=mode==2;b.distance=distance;}
         outputCapacity=packets;
         port.learnedLimits(unpaced?0:spacing,packets,0);
     }
@@ -615,7 +601,7 @@ class Path final : public online::Interface {
     }
     void reset() override{
         if(timingStudy)port.resetSchedule();
-        b.multiKey=b.rankChanged=0;
+        b.multiKey=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
         if(bypassLocal)count["bypass_local"]=0;
         if(bypassRoot)count["bypass_root"]=count["bypass_publish"]=0;
@@ -857,7 +843,7 @@ class Path final : public online::Interface {
         count["list_reads"]=port.stats.list_reads;
         count["list_children"]=port.stats.list_children;
         count["list_duplicates"]=port.stats.list_duplicates;
-        count["multi_key"]=b.multiKey;count["rank_changed"]=b.rankChanged;
+        count["multi_key"]=b.multiKey;
         count["attention_jobs"]=b.queries;count["link_drops"]=b.discards;
         count["key_bypass"]=b.fast;count["link_full"]=b.full;
         count["chosen"]=b.accepted;count["null"]=b.rejected;count["history_drops"]=c.drops;

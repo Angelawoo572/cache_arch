@@ -86,7 +86,6 @@ def evaluate(f, p, cut=None):
         "verified": ((f["exact"][rows, idx] > 0) & sent).sum(),
         "ambiguous": amb.sum(),
         "amb_hits": (amb & good).sum(),
-        "amb_first": (amb & sent & (f["gaps"][:, 0] > 0)).sum(),
         "macs": int(((count + 1) * (count > 0) * 9 * p[0].shape[1]).sum()),
         "f1": 2 * good.sum() / max(1, positive + sent.sum()),
     }

@@ -2,25 +2,46 @@
 
 import csv
 from pathlib import Path
-from statistics import mean, stdev
+from statistics import geometric_mean, mean, stdev
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter
-from paired_choices import compare, load
 
 ROOT = Path(__file__).resolve().parents[1] / "measurement/brain"
 OUT = ROOT / "admission"
 ARM = "root_broad"
 NAMES = {
-    "fast": "Stride + SPP",
-    "conventional": "D32",
+    "fast": "Fast (Stride + SPP)",
+    "conventional": "Conventional D32",
     "fixed": "Original B cutoff",
-    "rules": "Rules, same compute delay",
-    "quick_rules": "Rules, neural compute removed",
 }
+METRICS = {
+    "ipc_vs_d32": "ipc_pct",
+    "dram_vs_d32": "dram_pct",
+    "acc": "accuracy_pp",
+    "coverage": "coverage_pp",
+    "timeliness": "timeliness_pp",
+    "net": "net_loads",
+    "elapsed": "cpu_cycles",
+    "pending": "pending_cycles",
+}
+
+
+def load(path):
+    with path.open() as f:
+        return list(csv.DictReader(f))
+
+
+def compare(a, b):
+    # Cancel the common D32 denominator before averaging over training fits.
+    delta = {}
+    for k, field in METRICS.items():
+        x, y = float(a[k]), float(b[k])
+        delta[field] = 100 * (x - y) / (100 + y) if k.endswith("_vs_d32") else x - y
+    return delta
 
 
 def save(name, data):
@@ -30,8 +51,53 @@ def save(name, data):
         writer.writerows(data)
 
 
+def early():
+    """Match each broader-cutoff run to the original neural policy at the same checkpoint."""
+
+    def selected(folder, arm):
+        runs = [r for r in load(folder / "early.csv") if r["arm"] == arm]
+        stamps = {
+            (r["window"], r["seed"]): r["manifest"]
+            for r in load(folder / "early_audit.csv")
+            if r["arm"] == arm
+        }
+        index = {(r["window"], r["seed"]): r for r in runs}
+        assert len(runs) == len(index) == 8 and index.keys() == stamps.keys()
+        for key, r in index.items():
+            assert r["run"].endswith(stamps[key][:16])
+        return index
+
+    broad = selected(OUT, ARM)
+    original = selected(ROOT / "dual", "control")
+    assert broad.keys() == original.keys()
+    (seed,) = {s for w, s in broad}
+    pairs = []
+    for key in sorted(broad):
+        a, b = broad[key], original[key]
+        assert all(a[k] == b[k] for k in ("warmup", "roi_insts", "load_commits"))
+        pairs.append((a, b))
+
+    def delta(window, runs):
+        def pct(field):
+            ratio = geometric_mean(float(a[field]) / float(b[field]) for a, b in runs)
+            return 100 * (ratio - 1)
+
+        return {
+            "window": window,
+            "seed": seed,
+            "windows": len(runs),
+            "wins": sum(float(a["ipc"]) > float(b["ipc"]) for a, b in runs),
+            "ipc_pct": pct("ipc"),
+            "dram_pct": pct("dram_bytes_per_ki"),
+        }
+
+    rows = [delta("all", pairs), *(delta(r[0]["window"], [r]) for r in pairs)]
+    save("early_vs_original.csv", rows)
+    print("early", rows[0])
+
+
 def paired():
-    rows = load(ROOT / "producer/comparison_by_seed.csv")
+    rows = load(ROOT / "producer/comparison_by_seed_dual.csv")
     db = {(r["arm"], r["scope"], int(r["seed"])): r for r in rows}
     assert len(db) == len(rows)
     seeds = sorted({s for a, w, s in db if a == ARM})
@@ -72,29 +138,62 @@ def paired():
     return {(r["window"], r["control"]): r for r in summary}
 
 
+def permission_row(r):
+    item = {"arm": r["arm"], "window": r["window"], "seed": r["seed"]}
+
+    def counter(name):
+        return int(r["learned_" + name] or 0)
+
+    for tag, field in (("a", "local_scored"), ("b", "linked_scored")):
+        eligible, passed = counter(field), counter("pass_" + tag)
+        assert 0 <= passed <= eligible
+        item[tag + "_decisions"] = eligible
+        item[tag + "_passed"] = passed
+        item[tag + "_pct"] = 100 * passed / eligible if eligible else ""
+    for k in (
+        "shared_scored",
+        "a_only",
+        "b_only",
+        "both",
+        "neither",
+        "local_gate_busy",
+        "local_gate_macs",
+        "evaluated",
+        "reused",
+        "local_sent",
+        "roots_sent",
+        "children_sent",
+        "mac_indicator",
+        "mac_a",
+        "mac_b",
+    ):
+        item[k] = counter(k)
+    # Each trigger counts once, even when both paths have candidates.
+    assert item["a_passed"] == item["a_only"] + item["both"]
+    assert item["b_passed"] == item["b_only"] + item["both"]
+    total = item["a_decisions"] + item["b_decisions"] - item["shared_scored"]
+    assert sum(item[k] for k in ("a_only", "b_only", "both", "neither")) == total
+    # A failed reservation is not a network evaluation. A cached permission
+    # consumes no root MACs. At the ROI boundary a job can remain in flight.
+    item["local_evaluations"] = item["a_decisions"] - item["local_gate_busy"]
+    assert item["local_gate_macs"] == (12 + 1) * 8 * item["local_evaluations"]
+    assert item["mac_indicator"] == item["local_gate_macs"] + (12 + 6) * 8 * item["evaluated"]
+    return item
+
+
 def permissions():
-    rows = load(ROOT / "dual/later.csv")
-    data = []
-    for r in rows:
-        if r["arm"] != ARM:
-            continue
-        item = {"window": r["window"], "seed": r["seed"]}
-        for tag, field in (("a", "local_scored"), ("b", "linked_scored")):
-            eligible = int(r["learned_" + field] or 0)
-            passed = int(r["learned_pass_" + tag] or 0)
-            assert 0 <= passed <= eligible
-            item[tag + "_decisions"] = eligible
-            item[tag + "_passed"] = passed
-            item[tag + "_pct"] = 100 * passed / eligible if eligible else ""
-        for k in ("local_sent", "roots_sent", "children_sent", "mac_indicator", "mac_a", "mac_b"):
-            item[k] = int(r["learned_" + k] or 0)
-        data.append(item)
-    assert len(data) == 40 and len({(r["window"], r["seed"]) for r in data}) == 40
-    for tag in ("a", "b"):
-        hits = sum(d[tag + "_passed"] for d in data)
-        total = sum(d[tag + "_decisions"] for d in data)
-        print(tag, hits, total, round(100 * hits / total, 3))
-    save("permissions.csv", data)
+    runs = {}
+    for source, arm in (("groups/head", "fixed"), ("dual/later", ARM)):
+        rows = [permission_row(r) for r in load(ROOT / (source + ".csv")) if r["arm"] == arm]
+        ids = {(r["window"], r["seed"]) for r in rows}
+        assert len(rows) == len(ids) == 40
+        runs[arm] = ids
+        for tag in ("a", "b"):
+            hits = sum(d[tag + "_passed"] for d in rows)
+            total = sum(d[tag + "_decisions"] for d in rows)
+            print(arm, tag, hits, total, round(100 * hits / total, 3))
+        save("permissions.csv" if arm == ARM else "permissions_original.csv", rows)
+    assert runs[ARM] == runs["fixed"]
 
 
 def label(w):
@@ -129,8 +228,7 @@ def draw(pairs):
         key=lambda w: pairs[w, "conventional"]["ipc_pct"],
         reverse=True,
     ) + ["all"]
-    names = ["Conventional D32", "Rules at equal delay", "Rules without neural work"]
-    for ax, ref, title in zip(axs, ("conventional", "rules", "quick_rules"), names, strict=True):
+    for ax, (ref, title) in zip(axs, NAMES.items(), strict=True):
         ax.set_title(title, loc="left", fontsize=12, color=ink, pad=14, weight="bold")
         ax.axvline(0, color=muted, lw=0.9)
         ax.set_axisbelow(True)
@@ -158,7 +256,7 @@ def draw(pairs):
                 weight="bold" if i == 0 else "normal",
             )
             lo, hi = min(lo, x - sd), max(hi, x + sd)
-        pad = 0.245 * (hi - lo)
+        pad = 0.32 * (hi - lo)
         ax.set_xlim(lo - pad, hi + pad)
         ax.xaxis.set_major_formatter(PercentFormatter(100, decimals=0))
         ax.locator_params(axis="x", nbins=5)
@@ -177,5 +275,6 @@ def draw(pairs):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
+    early()
     permissions()
     draw(paired())

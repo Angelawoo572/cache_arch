@@ -214,7 +214,7 @@ def paired():
     ws = sorted({w for w, _ in table})
     f = sheet(
         "FULL GEM5    /    MATCHED CONTROLS",
-        "Do the generators improve the whole machine?",
+        "What changes when we remove A or hold out an algorithm?",
         "Each column compares a change to the locked joint system. Teal marks higher IPC or lower DRAM bytes per thousand instructions.",
         "Rows average paired changes over five seeds. The last row averages the geometric ratios across all eight windows within each seed. Spread is one seed SD.",
     )
@@ -232,17 +232,16 @@ def paired():
     for i, (arm, title, detail) in enumerate(
         [
             ("b_only", "B only", "No A or gate on unlinked loads"),
-            ("closest", "Geometric B", "Smallest absolute base, no attention"),
             ("transfer", "Held-out fit", "Exclude the evaluated algorithm"),
         ]
     ):
-        x = 0.189 + i * 0.26
-        f.text(x + 0.116, 0.728, title, size=14, color=INK, weight="bold", ha="center")
-        f.text(x + 0.116, 0.689, detail, size=10.4, color=DIM, ha="center")
+        x = 0.189 + i * 0.38
+        f.text(x + 0.19, 0.728, title, size=14, color=INK, weight="bold", ha="center")
+        f.text(x + 0.19, 0.689, detail, size=10.4, color=DIM, ha="center")
         for z, (k, label) in enumerate(
             [("ipc_vs_joint", "IPC (%)"), ("traffic_vs_joint", "DRAM (%)")]
         ):
-            col = x + 0.055 + z * 0.122
+            col = x + 0.1 + z * 0.18
             f.text(col, 0.643, label, size=11, weight="bold", color=INK, ha="center")
             for j, r in enumerate([table[w, arm] for w in ws] + [total[arm]]):
                 value, sd = float(r[k]), float(r[k + "_sd"])

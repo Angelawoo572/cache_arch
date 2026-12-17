@@ -10,6 +10,30 @@ In the [archived BC Kron window](../groups/elements.csv), the index load at `0x4
 
 In the [PageRank Kron data](../groups/elements.csv), the dependent demand typically issues one cycle after its index returns. Reading a future index gives B a chance to start earlier. A longer lead can also fetch a line too early or consume a queue slot needed by a more urgent request.
 
+## How much does B permission matter?
+
+[16 gem5 runs](pairs_runs.csv) · [Execution checks](pairs_audit.csv) · [Aggregate changes](pairs_rank.csv)
+
+Opening the root gate raised geometric IPC by **7.10%** and DRAM bytes per instruction by **0.72%**. Four of eight early windows improved. The largest effect came from BC Kron, where the original model passed only 145,287 of 640,408 linked decisions. Letting the eligible roots through helped even though the issuer filled much more often.
+
+| Early window | IPC change | DRAM change | Full-queue events, parent → open |
+|---|---:|---:|---:|
+| BC Kron | +54.04% | +2.53% | 13,943 → 104,753 |
+| SSSP Kron | +10.44% | −3.51% | 2,104 → 2,422 |
+| BFS Kron | +2.09% | −0.09% | 1,765 → 3,877 |
+| PageRank Kron | +0.11% | −0.03% | 708 → 649 |
+| CC Urand | −0.20% | +0.59% | 57 → 45 |
+
+The denominator here is the **original neural parent on the early window**. This is a different question from comparing the installed neural policy with D32 on a later checkpoint. An open cutoff still pays for the root score. A gate bypass also removes the compute reservation.
+
+## What does the small context network learn?
+
+The [108-setting screen](pressure_screen.csv) tested whether to relax B's cutoff in the next period. The best model using all eight inputs chose four 256-load chunks per period, eight hidden units, a learning rate of 0.005 and six epochs. That costs 72 MACs every 1,024 committed loads, 117 bytes for the parameter image and nine idle cycles to first visibility. The history and pending update require additional state.
+
+Across [five offline fits](pressure_selected.csv) the full model reached 0.569 average precision, compared with 0.538 when the four pressure features were masked. The ranking reversed when we weighted decisions by the measured cycle difference. Against always opening B, the projected gain was 25,781 cycles with all inputs and 35,370 with the pressure inputs masked. The top unrestricted setting in the screen also used the masked inputs. These estimates reuse two full trajectories, so the live test checks how a changing policy actually behaves.
+
+[Validation windows](pressure_windows.csv) · [Features, labels and timing](methods.md#root-permission-and-pressure) · [Selected training settings](pressure.json)
+
 ## What each comparison measures
 
 | Diagnostic | Change from the parent | Question |

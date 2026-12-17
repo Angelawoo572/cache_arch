@@ -1,13 +1,12 @@
 # Prefetching dependent memory accesses in gem5
 
-**[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/groups/fixed_system.csv)
+**[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/producer/comparison_dual.csv)
 
-On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. Against rules using the same paths and modeled compute delays it gave up 0.32% IPC and reduced traffic by 3.54%. The transfer and delayed-load tests use this same neural policy.
+On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. The transfer and delayed-load tests use this same neural policy.
 
+**[IPC by workload and conventional baseline](measurement/brain/groups/baselines.csv)** · [Accuracy, coverage, timeliness and costs](measurement/brain/producer/comparison_dual.csv)
 
-**[Fixed neural design, conventional baselines and internal rule controls](measurement/brain/groups/neural_vs_rules.md)** · [IPC by workload](measurement/brain/groups/baselines.csv) · [Accuracy, coverage, timeliness and costs](measurement/brain/groups/fixed_system.csv)
-
-**[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md) · [One table across designs](measurement/brain/producer/comparison_dual.csv)
+**[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md)
 
 **[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)
 

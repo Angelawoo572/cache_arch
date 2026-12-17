@@ -36,8 +36,9 @@ class Readiness(unittest.TestCase):
         for p in ("early", "later"):
             jobs = list(producer_keys(p))
             self.assertEqual(len(jobs), len(set(jobs)))
-            for name in ("replay", "quick_rules"):
-                self.assertEqual(len({s for a, s, w in jobs if a == name}), 1)
+            self.assertEqual(len({s for a, s, w in jobs if a == "replay"}), 1)
+            if p == "later":
+                self.assertEqual({a for a, s, w in jobs}, {"replay"})
 
     def test_paired(self):
         entries = []

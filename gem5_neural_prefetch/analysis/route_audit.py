@@ -48,6 +48,8 @@ def validate(row, warmup=5_000_000, measure=20_000_000):
     d = path / "m5out"
     counters = (d / "m9.json").read_bytes()
     numbers = json.loads(counters)
+    if "learned_rank_changed" not in row:
+        numbers.pop("learned_rank_changed", None)
     for k, n in numbers.items():
         assert int(row[k]) == n
     values = (d / "stats.txt").read_bytes()

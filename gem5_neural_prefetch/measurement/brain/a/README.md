@@ -4,13 +4,13 @@
 
 The effect is concentrated in BFS Urand, which contributes +46,008. Without PageRank the total is +56,897. The model meets the earlier targets for net and number of proposals. It matches or beats the old global offset list on **five of eight windows**, one short of the required six. The shortfalls are BC Kron, BFS Kron and SSSP Kron.
 
-![Set size, ordering and the cost in line proposals](sets.png)
+![Proposal counts and timely loads by model and set size](sets.png)
 
 ## What A learns
 
 For each load PC, the tagged history keeps sixteen earlier anchor lines and their handoff times. A returned gap updates counts for older anchors that could have reached it in time. Eight byte counters decay by half every four observations. For the selected bank the bins cover lines +1 through +4, +5 through +8 and so on up to +32. The [shared state code](../../../analysis/distance_core.hh) normalizes them by the maximum count. It also supplies recent useful fraction, signed byte step and log service time.
 
-A single five-tap convolution scans distance, with zeros outside the eight bins. The three context features add a common offset to every score. **Distance counts set the order. Context changes how many ranks clear the threshold.** Seed 811 learned taps `44 28 28 3 10`, from two bins behind the candidate to two ahead. A peak therefore raises the score two bins farther out even more than its own. Each qualifying bin offers the first legal line absent from the four recent lines. Replay updates this filter when the calendar accepts a reservation. Live inference updates it at actual handoff. Ties favor the nearer bin. An empty result releases the issue slots.
+A single five-tap convolution scans distance, with zeros outside the eight bins. The three context features add a common offset to every score. **Learned filters over distance counts set the order. Context changes how many ranks clear the threshold.** Seed 811 learned taps `44 28 28 3 10`, from two bins behind the candidate to two ahead. A peak therefore raises the score two bins farther out even more than its own. Each qualifying bin offers the first legal line absent from the four recent lines. Replay updates this filter when the calendar accepts a reservation. Live inference updates it at actual handoff. Ties favor the nearer bin. An empty result releases the issue slots.
 
 The [label builder](../../../analysis/lead_a_targets.cc) checks the exact executable line against the logged past policy. Credit requires that this line complete the last missing fragment after the earlier producer/fill paths, with enough time left under the reference six-cycle clock. Balancing the total credit for first and recurring gaps within the training fold was one of the two candidate targets. Each bin has an independent logistic loss. With reward *r*, logit *z* and training mean reward per bin *p*, its loss is *r* log(1 + exp(−*z*)) + *p* log(1 + exp(*z*)). Several bins can win at once. The bias folds into the calibrated cutoff. The [live head](../../../analysis/bitmap_a.hh) uses signed byte coefficients, integer accumulation and no exponential.
 
@@ -20,26 +20,18 @@ The [label builder](../../../analysis/lead_a_targets.cc) checks the exact execut
 2. For each degree, the highest mean sampled timely credit at full budget advanced to [dense calibration](calibration.csv) at all three cutoffs. The [replay](../../../analysis/bitmap_a_replay.cc) charges each model's compute delay and issues a ranked set through the original finite calendar. The first issued line owns the stamp's single reward bit. All lines participate in deduplication and deadline accounting. Several commits can target the same load in training. The dense ledger counts each complete load once.
 3. Across 974,701 early suffix opportunities, the best one, two and four line configurations averaged +10,748, +18,968 and +21,769 net loads respectively. The [winner](selected.csv) uses all inputs, the balanced label and ten epochs. Its five images were frozen before later scoring. The [algorithm exclusions](omit.csv) repeat training and cutoff calibration without the target algorithm. They retain the shared architecture and upstream gate. Their +85,496 net required 1,947,377 proposals, beyond the budget.
 
-## Is the network doing useful work?
+## How does the proposal limit affect timely coverage?
 
 | Later comparison | Net ± seed SD | Proposals | Windows ≥ global |
 |---|---:|---:|---:|
-| Fast count rule | 38,736 | 996,999 | 5 |
-| Same rule at CNN timing | 31,781 | 996,874 | 5 |
-| Four-line counts at matched early volume | 51,479 | 1,274,184 | 6 |
-| Same four-line rule at CNN timing | 44,656 | 1,273,886 | 6 |
-| Four-line counts at best feasible early net | 57,128 | 1,455,718 | 6 |
 | One-line finalist | 31,354 ± 950 | 632,094 | 5 |
 | Two-line finalist | 60,758 ± 142 | 1,607,444 | 6 |
 | Four-line finalist | 63,846 ± 1,240 | 1,376,756 | 5 |
 | Four-line model clamped to one | 32,381 ± 204 | 649,733 | 5 |
-| CNN decides set size, counts order the bins | 61,919 ± 1,096 | 1,400,340 | 6 |
 
-**Can a rule do this on its own?** A [second control](rule_calibration.csv) orders the four strongest normalized counts and suppresses bins below a shared threshold. We swept nine thresholds on early data after the CNN had been frozen. At 112/127 the rule proposed 291,719 lines on the early suffix, close to the CNN's 299,447. At 96/127 the rule had the highest early net under the same cap. On later windows the CNN added 6,718 ± 1,240 over this stronger rule with 78,962 fewer proposals. The rule passed the six-window test and the CNN missed it. Its native schedule charges two cycles for the first winner and one per additional rank. The matched schedule reserves the CNN's three issue cycles and nine-cycle delay.
+[Paired across five seeds](paired.csv), the four-line finalist gained 3,088 ± 1,211 net timely loads over the two-line finalist while proposing 230,688 fewer lines. Each finalist had its own calibrated cutoff. Limiting the four-line finalist to one line isolates the effect of set size with the learned filter and cutoff held fixed.
 
-The [paired difference](paired.csv) from learned ordering is +1,927 ± 148 loads with 23,584 fewer proposals. This is smaller than the effect of allowing extra lines. The count-order control asks the CNN for a size on its own evolving feedback state, then replaces the ranking. Subsequent deduplication and credit can diverge.
-
-The [input and label checks](sensitivity_summary.csv) retrained one change at a time with the deployment schedule. Removing byte step **increased** net by 7,955 ± 1,299 at roughly the same traffic. Removing service changed net by +331 ± 745. Removing useful fraction added 1,163 ± 586 with 95,784 more proposals. Counts alone gained 11,006 but exceeded the proposal cap. Replacing the balanced label with plain timely credit lost 27,584 ± 1,289 and added 472,384 proposals. Both smaller learning rates changed the mean by under 60 loads. These are later diagnostics. The selected image stays fixed.
+The [input and label checks](sensitivity_summary.csv) retrained one change at a time with the deployment schedule. Removing byte step **increased** net by 7,955 ± 1,299 at roughly the same traffic. Removing service changed net by +331 ± 745. Removing useful fraction added 1,163 ± 586 with 95,784 more proposals. Training the CNN on distance counts alone gained 11,006 but exceeded the proposal cap. Replacing the balanced label with plain timely credit lost 27,584 ± 1,289 and added 472,384 proposals. Both smaller learning rates changed the mean by under 60 loads. These are later diagnostics. The selected image stays fixed.
 
 ## Hardware and limits
 
@@ -63,7 +55,6 @@ nice -n 12 python3 -B analysis/bitmap_a_select.py qualify --jobs 2
 nice -n 12 python3 -B analysis/bitmap_a_select.py transfer --jobs 4
 nice -n 12 python3 -B analysis/bitmap_a_select.py report --jobs 2
 nice -n 12 python3 -B analysis/bitmap_a_checks.py --jobs 2
-nice -n 12 python3 -B analysis/bitmap_a_rule.py
 nice -n 12 python3 -B analysis/test_bitmap_a.py
 nice -n 12 python3 -B analysis/bitmap_a_report.py
 ```

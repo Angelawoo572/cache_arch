@@ -26,15 +26,11 @@ COMPARE = [
         "open",
         "open_local",
         "open_root",
-        "counts",
-        "geometric",
-        "rank_swap",
         "adaptive",
     )
 ]
 COMPARE.extend(
     [
-        ("rank_swap", "geometric"),
         ("linked", "fast"),
         ("b_only", "fast"),
         ("linked", "b_only"),
@@ -66,7 +62,6 @@ LEARNED = (
     "children_sent",
     "roots_sent",
     "multi_key",
-    "rank_changed",
     "attention_jobs",
     "null",
     "chosen",

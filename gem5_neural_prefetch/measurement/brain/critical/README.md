@@ -18,6 +18,22 @@ An [earlier wait-trained design](../groups/README.md) used 11.05 million fewer C
 
 Those figures describe the earlier design. They motivate this test but cannot tell us how much elapsed time depended on those loads. Another instruction can take over the stall when the load returns earlier.
 
+### Which loads are eligible for a timing intervention?
+
+The first fit (811) reproduces the original eight D32 and eight neural runs. Among NoPF misses where Fast was late or missed, **1,874,001 loads** lacked timely coverage from either D32 or the neural system. Both executions supplied an issue time, a return and a writeback for each. In this set, D32 spent 133.47M cycles with an issued load blocking retirement and the neural design spent 125.25M, a difference of 8.22M. This set includes the other outcome category when neither system was timely. The [plans](observe_plans.csv) report the stricter late-or-miss counts separately.
+
+| Which system had shorter service? | Loads | Sum of service differences | ROB pending under ML | ROB pending under D32 |
+|---|---:|---:|---:|---:|
+| Neural | 861,315 | 125.98M | 38.21M | 83.99M |
+| D32 | 885,306 | 122.78M | 79.15M | 41.54M |
+| Equal service | 127,380 | 0 | 7.90M | 7.93M |
+
+The two sums of service differences are close. The ROB effects differ because concurrent loads overlap, each system changes the issue schedule, and a stall can move to another instruction. A shorter service time can coincide with more waiting elsewhere. For example, on BC Kron the neural policy saved 0.62M pending cycles in this subset while losing IPC overall.
+
+The matched test pairs 215,856 loads that previously blocked retirement under Fast with the same number that did not. Their respective Fast pending totals are 16.29M and zero. Each arm requests 33,211,932 delay cycles. The one-cycle sensitivity check requests 215,856 in each arm. These are assigned delays. Elapsed time and actual delivery come from the perturbed executions.
+
+[Unperturbed executions](observe.csv) · [Per-load hashes and counters](observe_audit.csv) · [Target counts and assigned delays](observe_plans.csv)
+
 ## What changes in gem5?
 
 ![The experiment delays the notification after data returns, then measures dependent issue, ROB stalls and elapsed CPU cycles](intervention.png)

@@ -1,7 +1,5 @@
 # Which loads still hold up retirement?
 
-[Neural decisions versus rules at fixed cost](neural_vs_rules.md) · [Paired differences](neural_vs_rules.csv)
-
 [Figures](Fast-Slow-and-Retirement.pdf) · [Methods and commands](methods.md) · [Paired forecasts](../dual/README.md) · [Previous IPC study](../routing/README.md)
 
 ## Why we added an observer to gem5
@@ -107,20 +105,17 @@ In all three interventions we retain compute reservations and relax the score cu
 
 Opening the root improved suite IPC in all five fits. In BC Kron the system sent 86,112 additional children, raised IPC 5.64% relative to the parent and still finished 9.06% behind D32. CC Urand slowed in every fit, by 1.00% on average. The existing gate restricts some useful requests. Always opening it has a measurable cost on other inputs. The experiments do not support calling the current neural cutoffs essential for suite IPC.
 
-## Which prediction needs a neural score?
+## Does temporal attention improve A?
 
-![Marginal effects of gate, local and relation interventions](components.png)
+![IPC changes when disabling a path, opening a gate or changing A](components.png)
 
-Each intervention changes one scoring decision within the same fixed-lead machine. Entries report five-fit geometric IPC changes. The parentheses give the standard deviation in percentage points for the paired change from the parent. DRAM traffic uses D32 as the reference.
+The figure compares the full fixed-lead model with each variant. The table below reverses that comparison to show the gain from changing A alone. B and both gates keep the same configuration. IPC and DRAM changes use the geometric mean across windows, averaged over five fits. Parentheses give the sample standard deviation in percentage points for the paired IPC change.
 
 | Intervention | IPC vs D32 | IPC vs parent | DRAM vs D32 | MACs per retired load |
 |---|---:|---:|---:|---:|
 | Parent | +6.759% | Reference | +21.97% | 20.08 |
-| A by histogram mass | +6.642% | −0.109% (0.064) | +24.91% | 20.21 |
 | A with one temporal head | +6.800% | +0.039% (0.131) | +21.92% | 21.22 |
 | A with two temporal heads | +6.891% | +0.124% (0.049) | +21.42% | 22.07 |
-| Geometric B ranking, learned abstention | +6.946% | +0.176% (0.104) | +21.57% | 19.99 |
-| Geometric B, accept legal offers | +7.219% | +0.431% (0.123) | +22.57% | 20.42 |
 
 ### What did two heads change for A?
 
@@ -128,11 +123,9 @@ The local scorer retains the current spatial pattern and attends to four past sn
 
 Two heads issued 312,944 local packets per fit compared with 395,874 for the parent. They cost 359 MACs and 59 isolated cycles on a fresh address score, compared with 43 MACs and nine cycles for the CNN. The [additional 2,068 bytes](../routing/attention/selected.csv) include 1,408 bytes of history, 352 bytes of snapshots, a 128-byte lookup table, 116 bytes of weights and 64 bytes of working space. This is a small measured IPC improvement at a substantial cost per prediction. The different scoring delay and admission pattern can themselves affect IPC. A model comparison alone cannot isolate the learned temporal weights.
 
-### What does 7.22% for B geometry mean?
+## Where do retirement stalls and IPC move together?
 
-The system keeps both Indicator networks and the local CNN. When several previous loads could explain the same observed address, the geometric B selector prefers the smallest absolute base displacement and breaks ties by the more recent source. It still needs real operand values and a verified address transform to generate children. The intervention preserves the original time and MAC reservation of a fresh B score.
-
-Changing just the order among accepted keys raised IPC by 0.176% relative to the parent. Removing the neural veto as well raised it further. The parent had 295,706 accepted multi-key decisions per fit. Neural and geometric rankings disagreed on 23,561 of them. The measured advantage over D32 belongs to the entire system, including early reads and the original conventional path. It cannot be attributed to relation attention. [Producer discovery controls](../producer/README.md) also test additional heads and a version that incurs no neural MAC cost.
+The figure compares the wait-trained lead with D32 across the eight windows. A shorter wait for data at the head of the ROB can expose stalls elsewhere. Compare the change in pending cycles with the IPC of the whole window.
 
 ![IPC and actual head stalls by workload](workloads.png)
 

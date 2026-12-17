@@ -80,4 +80,5 @@ python sim/schedule_trials.py context --jobs 8
 python analysis/schedule_results.py context --jobs 2
 python sim/schedule_trials.py timing --jobs 8
 python analysis/schedule_results.py timing --jobs 2
+python analysis/schedule_plot.py
 ```

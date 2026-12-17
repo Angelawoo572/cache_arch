@@ -10,11 +10,11 @@ In betweenness centrality, one index feeds two arrays. We can read that index ea
 
 I’d like to separate two questions. Is it worth fetching the producer early? Once its value arrives, which additional lines are worth issuing? My first experiment would hold the detector fixed and estimate how much timely coverage a better decision could recover under the same timing and issue limits.
 
-Would you start there, or first compare learned discovery with a simple matcher using the same multi-consumer table and issuer? What result would convince you that learning earned its hardware cost?
+Would you start there, or first measure how often B must choose among several plausible producers? What result would convince you that the extra inference time is worthwhile?
 
 ## How we could tell
 
-* **Separate discovery from admission.** Give attention and a simple matcher the same input history, legal transforms, table capacity and issuer. Compare both at their actual latency, then charge the same compute delay to isolate selection quality.
+* **Separate discovery from admission.** Measure how often attention chooses a useful producer when several candidates have valid transforms. Hold those choices fixed while varying the admission threshold. Track which reads survive the issuer and arrive in time.
 * **Separate a shared read from a second request.** Hold the discovered relations fixed. Count how often the second line differs from the first, arrives on time and covers a load that Fast or the first line would miss. Include requests that would have to give up their slots.
 * **Test the value of A.** Repeat the L2 comparison with the same gate queries and compute schedule but suppress A’s packets. This helps separate direct local predictions from schedule effects. Record the changes to B as the memory stream evolves.
 * **Check the whole system.** Use replay to estimate opportunity on a fixed trace. Confirm any selected causal policy in gem5 against both Stride plus SPP and D32. Report IPC, DRAM traffic, latency, storage and variability across seeds.
@@ -49,5 +49,5 @@ Let A go as soon as it has an address. An unresolved index in B cannot reserve a
 
 1. Measure the current duplicate and source breakdown. Run the same A computations while suppressing only their packets as a scheduling control. Compare that with bypassing A completely.
 2. Compare the original A, the same A retrained on the paired target and the candidate readout at equal opportunities. Cross the label change with source-specific feedback. Keep B and the existing Indicator fixed in this step.
-3. With A fixed, compare the current Indicator against the revised root decision. Then add the child decision alone. Include a simple history rule at the same list width, and a timing-matched control for any extra neural pass.
+3. With A fixed, compare the current Indicator against the revised root decision. Then add the child decision alone. Keep the list width fixed and match the delay of any extra neural pass in the timing control.
 4. Select thresholds and widths in early windows, freeze them and rerun the later workloads at L2 with the same seeds. Compare to Fast, D32, B alone and the previous full model. Report IPC, useful accuracy, gained and lost timely loads, timeliness, bandwidth, pressure and hardware cost together. Show BC and BFS Urand separately and test transfer with complete algorithms excluded.

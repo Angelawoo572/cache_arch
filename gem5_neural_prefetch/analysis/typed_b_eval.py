@@ -46,7 +46,6 @@ def run(w, shared=False):
         for s in SEEDS:
             jobs.extend((MODELS / f"full_{s}.txt", 0, m) for m in [0, 2])
             jobs.append((MODELS / f"{w.split('_')[1]}_{s}.txt", 0, 0))
-        jobs.extend((MODELS / f"full_{SEEDS[0]}.txt", 0, m) for m in [1, 3])
     args = [WORK / "typed_b_eval", w, str(WINDOWS[w]["period"]), str(cut), str(DELAY)]
     out = subprocess.check_output(args + [str(y) for x in jobs for y in x], text=True)
     rows = []

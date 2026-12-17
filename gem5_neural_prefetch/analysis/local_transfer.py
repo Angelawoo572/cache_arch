@@ -9,7 +9,7 @@ from address_data import EARLY, LATER, SEEDS
 from bitmap_a_fit import cap, rewards
 from brain_results import group, means
 from list_trials import RESULT, read
-from local_design import BASE, K, evaluate, sample, scores, train
+from local_design import BASE, evaluate, sample, scores, train
 from online_runs import write
 
 
@@ -41,8 +41,6 @@ def stats(arm, settings, test, seed, w, weights, cut, policy_budget):
     # The same number of proposals in every variant, including the holdout.
     degree = int(BASE["degree"])
     budget = int(cap() * len(test[0]))
-    counts = np.zeros(K + 3, "i4")
-    counts[K // 2] = 1
     return dict(
         training=arm,
         label=label,
@@ -53,14 +51,10 @@ def stats(arm, settings, test, seed, w, weights, cut, policy_budget):
         **evaluate(test, mode, weights, degree, cut),
         fixed_proposals=budget,
         fixed_targets=fixed_count(test, mode, weights, budget, degree),
-        count_only_targets=fixed_count(test, "shared", counts, budget, degree),
         fixed_reverse=fixed_count(test, mode, weights, budget, degree, True),
-        count_only_reverse=fixed_count(test, "shared", counts, budget, degree, True),
         policy_proposals=policy_budget,
         policy_targets=fixed_count(test, mode, weights, policy_budget, degree),
         policy_reverse=fixed_count(test, mode, weights, policy_budget, degree, True),
-        policy_count_only=fixed_count(test, "shared", counts, policy_budget, degree),
-        policy_count_reverse=fixed_count(test, "shared", counts, policy_budget, degree, True),
     )
 
 

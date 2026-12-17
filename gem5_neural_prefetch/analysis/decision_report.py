@@ -14,7 +14,6 @@ OUT = ROOT / "producer"
 PHASES = {
     "groups": ("head", "isolated", "gates", "selectors"),
     "dual": ("later",),
-    "producer": ("later_runs",),
 }
 
 
@@ -49,44 +48,18 @@ def cost(a):
     )
     if a == "adaptive":
         return lookup("routing/blocks/cost", "bits", **adaptive)
-    if a in ("single", "store4", "three", "four"):
-        part = lambda name: lookup("lists/storage", "total_bits", arm=name, placement="L2", **p)
-        base += part("single" if a == "single" else "four") - part("pair")
-        if a in ("store4", "three"):
-            # A 4-way store may expose just two or three links to the grant
-            # cache and decision pipe. Above width one the next index is shared.
-            width = {"store4": 2, "three": 3}[a]
-            lane = sum(
-                lookup("lists/storage_detail", "bits", arm="pair", placement="L2", component=k, **p)
-                for k in ("cache_siblings", "decision_siblings")
-            )
-            base -= (4 - width) * lane
-
     # Charge the full original queue, tag and operand capacity. Deduct
     # removed weight images only. Count local attention as additional state.
-    def image(k):
-        return lookup("storage", "bits", component=k, selected=1, cache_only=0, **p)
-
-    if a in ("no_gate", "no_root_gate", "quick_rules"):
-        base -= image("route_weights")
-    if a in ("no_gate", "no_local_gate", "quick_rules", "b_only", "exposed_gate", "joint"):
+    if a in ("b_only", "exposed_gate", "joint"):
         base -= lookup("routing/storage", "local_model", arm="pooled_root", **p)
     if a in ("exposed_gate", "joint"):
         base += 8 * lookup("dual/gate/selected", "model_bytes")
-    if a in ("quick_rules", "b_only"):
-        base -= image("spatial_weights")
-    if a == "quick_rules":
-        base -= image("attention_weights")
-    if a in ("attention1", "attention2", "both_heads"):
-        base += 8 * lookup(
-            "routing/attention/selected",
-            "bytes",
-            family="attention1" if a == "attention1" else "attention2",
+    if a == "b_only":
+        base -= lookup(
+            "storage", "bits", component="spatial_weights", selected=1, cache_only=0, **p
         )
-    if a in ("h2", "h4", "both_heads"):
-        original = lookup("producer/cost", "bytes", heads=1)
-        assert original * 8 == image("attention_weights") + image("scratch")
-        base += (lookup("producer/cost", "bytes", heads=4 if a == "h4" else 2) - original) * 8
+    if a in ("attention1", "attention2"):
+        base += 8 * lookup("routing/attention/selected", "bytes", family=a)
     if a not in (
         "joint",
         "split",
@@ -139,7 +112,7 @@ def load(section):
             for r, check in zip(rows(stem), rows(stamps), strict=True):
                 assert key(r) == key(check) and r["run"].endswith(check["manifest"][:16])
                 a, seed, w = key(r)
-                if a in ("replay", "control"):
+                if a == "control":
                     continue
                 if s == "groups":
                     q = group_cov[key(r)]
@@ -178,7 +151,7 @@ def summarize(section):
         )
         fits = sorted({s for s, w in series}, key=int)
         assert len(series) == len(fits) * len(windows)
-        assert fits == seeds or (len(fits) == 1 and a in ("fast", "conventional", "quick_rules"))
+        assert fits == (["0"] if a in ("fast", "conventional") else seeds)
         for seed in fits:
             for scope in ["all", *windows]:
                 ws = windows if scope == "all" else [scope]
@@ -239,7 +212,7 @@ def summarize(section):
                     "read_queue": total("controller_avg_read_queue") / len(ws),
                 }
                 results.append(r)
-    suffix = "" if section == "producer" else "_" + section
+    suffix = "_" + section
     dump("footprint" + suffix, storage)
     dump("comparison_by_seed" + suffix, results)
     summary = []
@@ -284,6 +257,6 @@ def summarize(section):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--through", choices=PHASES, default="producer")
+    p.add_argument("--through", choices=PHASES, default="dual")
     section = p.parse_args().through
     summarize(section)
