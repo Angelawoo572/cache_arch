@@ -14,6 +14,12 @@ The [calibration sweep](../dual/root_screen.csv) maximized the fraction of targe
 
 These are development results. We already knew the later graph comparisons when we selected this architecture for the independent program and intervention studies. No new program supplies a threshold, a PC rule or training examples. The [pressure and scheduling experiments](../schedule/README.md) use the earlier cutoff for their own parent and do not change the installed policy.
 
+### Why check early and later windows separately?
+
+The [early comparison](early_rank.csv) uses fit 811 on the earlier checkpoints. In that slice the broader neural policy beat the matched-delay rules by 2.58% in geometric IPC with 4.05% less traffic. It won just three of eight windows. BC Kron gained 22.64%, BFS Kron gained 7.26% and SSSP Kron gained 9.32%. Removing BC reduced the suite change to −0.001%. CC Urand lost 6.01%. [Individual runs](early.csv) · [Per-load checks](early_audit.csv)
+
+The later comparison below includes five fits and changes the outcome. The early rerun checks the already selected policy on a different part of the same programs. It cannot support a claim of consistent neural superiority. To reproduce it, use the [producer executable and environment](../producer/methods.md#reproduce-on-sacramento) and run `python sim/admission_trials.py --jobs 2`, followed by `python sim/admission_trials.py --audit`. The two additional rows in the ranking use the [previously measured early policies](../dual/early.csv).
+
 ## What runs in the processor?
 
 | Stage | Online decision | State and cost |
@@ -39,6 +45,7 @@ Each window has 5M warm-up and 20M measured instructions. IPC and DRAM changes u
 | Original neural cutoff | +43.79% | +6.76% | 49.68% | 56.46% | 76.68% | +21.97% |
 | **Selected neural cutoff** | **+44.75%** | **+7.47%** | **49.58%** | **56.66%** | **76.40%** | **+22.63%** |
 | Internal rules at matched compute cost | +45.21% | +7.82% | 48.13% | 56.83% | 76.11% | +27.13% |
+| Internal rules without neural work | +45.03% | +7.68% | 47.69% | 56.86% | 75.65% | +28.01% |
 
 The selected system's IPC change against D32 was **+7.47% ± 0.19 percentage points**. Six windows gained. BC Kron lost 9.66% and PageRank Kron lost 1.05%. D32 covers more of the original misses and transfers fewer bytes. The learned design made 3,860,726 additional loads timely relative to Fast and lost 70,123, leaving 3,790,603 net on average. D32 gained 4,119,257 net. These counts sum over windows within a fit.
 
@@ -55,9 +62,17 @@ The selected system's IPC change against D32 was **+7.47% ± 0.19 percentage poi
 
 Accuracy counts useful first uses per issued packet. Timeliness counts useful first uses divided by useful plus late first uses. Both pool Fast and supplemental packets. Coverage uses the original NoPF demand miss cohort. [Definitions and per-fit data](../groups/neural_vs_rules.md) · [Window totals](../groups/fixed_system.csv)
 
+### What do the neural decisions add?
+
+![IPC against D32 and two internal rule implementations](ipc.png)
+
 The comparison with D32 includes every design change. The internal control keeps the extra address paths and computation slots, opens both gates, replaces A's CNN with bin counts and uses minimum displacement for B. **The full neural policy was 0.32% ± 0.17 points slower and transferred 3.54% fewer bytes** than this control. It lost the suite-level IPC comparison in all five fits. For the original parent, replacing only A's learned decision with counts cost 0.11% IPC. That small comparison does not establish that every network is necessary. [Controlled comparisons](../groups/neural_vs_rules.md)
 
-Across the 40 neural runs, the local gate passed 1,874,620 of 14,852,843 decisions (12.62%). The root gate passed 71,145,925 of 71,316,469 (99.76%). The denominators differ and include reusable root decisions. Packet shares also depend on how many proposals each grant produces and how many survive the queues. The root score rarely vetoes a qualified read here. That observation motivates the [pressure test](../schedule/README.md).
+The second control removes the neural reservations. It reads A's counts in two cycles and uses geometry to select B's producer. The [audit](../producer/later_runs_audit.csv) verified zero neural MACs and reproduced the original neural parent for all eight windows. The full model gave up 0.196% IPC on average (SD 0.175 percentage points), with one suite win across five fits. It used 4.20% less traffic, gained 1.88 percentage points in accuracy and lost 0.19 points in coverage. The comparison depends on the rule timing assumptions. Its [capacity estimate](../producer/footprint.csv) removes the weight images while retaining the parent's queue, state and scratch capacity.
+
+[Differences by window](paired.csv) · [Individual fits](paired_by_seed.csv) · [Full system measurements](../producer/comparison.csv) · [Calculation](../../../analysis/admission_report.py)
+
+Across the [40 neural runs](permissions.csv), the local gate passed 1,874,620 of 14,852,843 decisions (12.62%). The root gate passed 71,145,925 of 71,316,469 (99.76%). The denominators differ and include reusable root decisions. Packet shares also depend on how many proposals each grant produces and how many survive the queues. The root score rarely vetoes a qualified read here. That observation motivates the [pressure test](../schedule/README.md).
 
 The selected design recorded 96,328 full-queue events per suite against 86,785 for D32. BC alone contributed 81,576. The mean memory-controller read queue rose from 7.66 to 8.63 entries. L2 MSHR blocked cycles per 1,000 instructions fell from 1.23 to 0.61. Translation rejections rose from 37,014 to 612,929. These are separate bottlenecks. A full queue or a rejected translation need not correspond to a load that would have delayed retirement.
 

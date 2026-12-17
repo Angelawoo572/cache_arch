@@ -291,6 +291,94 @@ def quality(pdf):
     save(f, "quality", pdf)
 
 
+def key_choices(pdf):
+    counts = [r for r in table("key_counts") if r["consumer"] == "all"]
+    assert len(counts) == len(NAMES)
+    target = max(counts, key=lambda r: int(r["distinct_pc"]))
+    name = label(target["window"])
+    fits = sorted(
+        [
+            r
+            for r in table("key_choices")
+            if r["window"] == target["window"]
+            and r["scope"] == "distinct_pc"
+            and r["consumer"] == "all"
+            and r["label"] == "exact"
+        ],
+        key=lambda r: int(r["seed"]),
+    )
+    assert len(fits) == 5 and all(int(r["answered"]) for r in fits)
+    fig = sheet(
+        "PRODUCER SELECTION",
+        "When do two producers compete for the same load?",
+        "Each query uses recent retired values from NoPF. A key represents one candidate producer and address transform.",
+        "Both selectors use the same answered queries. An exact match on a later value leaves timing and IPC untested.",
+    )
+    row(fig, 0.043, 0.724, "Which inputs offer a choice?", bold=True, size=12.1)
+    columns = [
+        (0.271, "Offers", "offers"),
+        (0.365, "2+ keys", "multi"),
+        (0.464, "2+ PCs", "distinct_pc"),
+    ]
+    for x, head, key in columns:
+        row(fig, x, 0.657, head, DIM, True, "right", 10.5)
+    for i, r in enumerate(sorted(counts, key=lambda r: -int(r["multi"]))):
+        y = 0.594 - 0.060 * i
+        if i % 2 == 0:
+            box(fig, 0.037, y - 0.024, 0.435, 0.048, TINT)
+        row(fig, 0.043, y, label(r["window"]), bold=r == target, size=10.8)
+        for x, head, key in columns:
+            row(
+                fig,
+                x,
+                y,
+                f"{int(r[key]):,}",
+                TEAL if key == "distinct_pc" and int(r[key]) else INK,
+                False,
+                "right",
+                10.6,
+            )
+    row(fig, 0.52, 0.724, f"{name}   /   exact future matches", bold=True, size=12.1)
+    row(
+        fig,
+        0.52,
+        0.657,
+        f"{int(target['distinct_pc']):,} offers with at least two producer PCs",
+        DIM,
+        size=10.7,
+    )
+    ax = fig.add_axes([0.584, 0.254, 0.354, 0.318])
+    y = np.arange(len(fits))
+    ax.barh(
+        y + 0.16,
+        [float(r["geometry_pct"]) for r in fits],
+        0.30,
+        color=COBALT,
+        label="Min. displacement",
+    )
+    ax.barh(
+        y - 0.16, [float(r["attention_pct"]) for r in fits], 0.30, color=AMBER, label="Attention"
+    )
+    ax.set_yticks(y, [r["seed"] for r in fits])
+    ax.set_xticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+    ax.set_xlim(0, 100)
+    ax.invert_yaxis()
+    ax.tick_params(axis="both", length=0, labelcolor=DIM, pad=6, labelsize=10)
+    ax.spines[:].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color=GRID, lw=0.6)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.49, -0.17), ncol=2, frameon=False, fontsize=9.6)
+    row(
+        fig,
+        0.043,
+        0.154,
+        "Multiple keys may come from one instruction at different times.",
+        DIM,
+        size=10,
+    )
+    save(fig, "keys", pdf)
+
+
 if __name__ == "__main__":
     figures = {
         "regular": ("regular_results", lambda pdf: performance(pdf, regular=True)),
@@ -298,6 +386,7 @@ if __name__ == "__main__":
         "paths": ("routing", paths),
         "quality": ("windows", quality),
         "links": ("links", links),
+        "keys": ("key_choices", key_choices),
     }
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--only", choices=figures, help="Render one PNG without updating the PDF.")

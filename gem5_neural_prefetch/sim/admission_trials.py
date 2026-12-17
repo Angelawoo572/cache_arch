@@ -59,11 +59,32 @@ def compare(rows):
     print(*rows, sep="\n", flush=True)
 
 
+def audit_early():
+    """Replay the decoder study's per-load audits without launching simulations."""
+    from dual_results import audit
+
+    records = read(OUT / "early.csv")
+    assert len(records) == len(options()) * len(EARLY)
+    assert {(r["arm"], r["window"], int(r["seed"])) for r in records} == {
+        (a, w, SEEDS[0]) for a in options() for w in EARLY
+    }
+    checked = {}
+    for r in sorted(records, key=lambda r: r["window"]):
+        stamp, metrics = audit(r)
+        assert r["run"].endswith(stamp["manifest"][:16])
+        checked[r["run"]] = {**stamp, **metrics}
+    assert len(checked) == len(records)
+    write(OUT / "early_audit.csv", [checked[r["run"]] for r in records])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--jobs", type=int, default=8)
     p.add_argument("--summary-only", action="store_true")
+    p.add_argument("--audit", action="store_true")
     o = p.parse_args()
+    if o.audit:
+        return audit_early()
     os.environ.update(NP_LOG_ROB="1", NP_LOG_OUTCOMES="1")
     keys = [("early", w, a, SEEDS[0], o.summary_only) for a in options() for w in EARLY]
     rows = []

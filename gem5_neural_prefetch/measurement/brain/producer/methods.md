@@ -73,7 +73,7 @@ python analysis/admission_report.py
 
 ## Cross-study ledger
 
-[Common metrics through the decoder study](comparison_dual.csv) · [Per-seed table](comparison_by_seed_dual.csv) · [Logical capacity](footprint_dual.csv) · [Recalculation](../../../analysis/decision_report.py)
+[All policies](comparison.csv) · [Per-seed table](comparison_by_seed.csv) · [Logical capacity](footprint.csv) · [Recalculation](../../../analysis/decision_report.py)
 
 Run `python analysis/decision_report.py` after all three live studies. Each row of the ledger uses one system and one scope. The `all` row reports geometric IPC and bytes per thousand instructions relative to each baseline within a seed. We average those changes across training seeds. The win count uses the eight mean per-window IPC changes against D32. One deterministic execution per window is sufficient for Fast, D32 and quick rules.
 

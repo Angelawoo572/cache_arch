@@ -18,6 +18,12 @@ The [open-cutoff result](../groups/README.md#do-the-current-gates-help) tests wh
 
 All five retain eligibility checks, feedback, actual root data, translation, duplicates and issue limits. Quick rules is an optimistic comparison because it assigns no separate scoring latency to geometry. The local and root interventions also run separately. The [root price sweep](../dual/methods.md#can-changing-the-cutoff-explain-the-gain) keeps the scores in use and tests whether a threshold change can recover performance.
 
+## How costly is a real bypass?
+
+On the later windows [the rule implementation without neural work](later_runs.csv) reached +7.68% IPC over D32. The rules with matched compute reservations reached +7.82%. The selected neural configuration reached +7.47%. An earlier decision can change the next opportunity, update or queue conflict. Removing model latency alone need not improve IPC. The rule implementations are controls within the proposed datapath. D32 uses its own conventional traversal engine.
+
+[Paired changes](../admission/paired.csv) · [Figure](../admission/ipc.png) · [Execution checks](later_runs_audit.csv) · [Metrics and pressure](comparison.csv) · [Logical capacity](footprint.csv)
+
 ## Three places to apply attention
 
 1. **A** can attend to its past spatial patterns and score nearby bins. We test one and two temporal heads. This changes how bins are scored, without giving A new address sources.
