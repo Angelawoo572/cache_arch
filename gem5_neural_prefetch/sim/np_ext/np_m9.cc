@@ -1,4 +1,5 @@
 #include "np_ext/brain_path.hh"
+#include "np_ext/brain_hold.hh"
 #include "np_ext/brain_outcomes.hh"
 #include "np_ext/np_m9.hh"
 
@@ -16,6 +17,7 @@
 #include "base/logging.hh"
 #include "cpu/o3/cpu.hh"
 #include "cpu/o3/dyn_inst.hh"
+#include "np_ext/brain_rob.hh"
 #include "cpu/thread_context.hh"
 #include "mem/cache/mshr.hh"
 #include "mem/cache/tags/base.hh"
@@ -198,6 +200,7 @@ NpM9::NpM9(const NpM9Params &p)
     l1->observer=l2->observer=this;
     stride->owner=this;
     spp->owner=this;
+    if (std::getenv("NP_LOG_ROB")) robLog=std::make_shared<::brain::Rob>(dir);
     if (!p.neural_config.empty()) {
         fatal_if(p.starts, "Select one traversal policy per simulation");
         std::ifstream model(p.neural_config);
@@ -213,6 +216,8 @@ NpM9::NpM9(const NpM9Params &p)
 void
 NpM9::regProbeListeners()
 {
+    if (robLog)
+        connectListener<ProbeListenerArg<NpM9,Inst>>(this,"CommitStall",&NpM9::onStall);
     connectListener<ProbeListenerArg<NpM9,Inst>>(this,"Commit",&NpM9::onCommit);
     connectListener<ProbeListenerArg<NpM9,Inst>>(this,"ToCommit",&NpM9::onToCommit);
     connectListener<ProbeListenerArg<NpM9,Data>>(
@@ -343,11 +348,19 @@ NpM9::finishTranslation(Word va,Word pc,Word &pa,bool hit)
 }
 
 void
+NpM9::onStall(const Inst &inst)
+{
+    if (roi && !done && robLog) robLog->stall(inst,curTick());
+}
+
+void
 NpM9::onCommit(const Inst &inst)
 {
     if (done) return;
     if (!roi && committed==warm && (!inst->isMicroop() || inst->isFirstMicroop()))
         begin();
+    hold::commit(inst);
+    if (robLog) robLog->commit(inst,curTick());
     const Word wait=timing.commit(inst->seqNum,curTick(),roi && inst->isLoad(),
                                   inst->isLoad()?inst->firstIssue:0);
     if (inst->isLoad()) {
@@ -370,13 +383,24 @@ NpM9::onCommit(const Inst &inst)
                 mlOutcome.erase(it);
             }
         }
+        if (roi && robLog) {
+            // Retire order is the join key. Replay sorts by this run's issue time.
+            Word issue=inst->firstIssue;
+            if (issue<roiStart || issue>curTick()) issue=0;
+            const Word row[2]={issue,m9::line(inst->physEffAddr)};
+            demandTrace.write(reinterpret_cast<const char*>(row),sizeof(row));
+        }
         if (outcomes)
             outcomes->commit(inst->pcState().instAddr(),inst->effAddr,inst->seqNum,flags,wait);
         engine.commit(cycle(),inst->pcState().instAddr(),inst->effAddr,value,bytes);
-        if (learned)
+        if (learned) {
+            learned->pressureSample(meter.eligible(cycle())>cycle());
             learned->commit(cycle(),inst->seqNum,inst->pcState().instAddr(),
                             inst->effAddr,value,bytes,inst->firstIssue/l2->clockPeriod());
+        }
     }
+    // Optional arbitration observes progress only after this micro-op retires.
+    if (learned) learned->retired(cycle());
     if ((!inst->isMicroop() || inst->isLastMicroop()) && ++committed==warm+measure)
         end();
 }
@@ -384,6 +408,8 @@ NpM9::onCommit(const Inst &inst)
 void
 NpM9::onToCommit(const Inst &inst)
 {
+    if (!done) hold::writeback(inst);
+    if (!done && robLog) robLog->writeback(inst,curTick());
     // Store-forwarded loads may have no DataAccessComplete notification.
     if (!done && inst->isLoad()) timing.complete(inst->seqNum,curTick(),false);
 }
@@ -392,6 +418,8 @@ void
 NpM9::onComplete(const Data &arg)
 {
     const auto &inst=arg.first;
+    if (!done && inst->isLoad()) hold::data(inst);
+    if (!done && robLog && inst->isLoad()) robLog->data(inst,curTick());
     if (!done && inst->isLoad()) timing.complete(inst->seqNum,curTick(),true);
     if (learned && inst->isLoad() && !inst->isSquashed())
         learned->complete(inst->seqNum,cycle());
@@ -510,7 +538,7 @@ NpM9::traversal(bool fastReady,unsigned level)
     req->taskId(context_switch_task_id::Prefetcher);
     auto *pkt=new Packet(req,MemCmd::HardPFReq);
     pkt->allocate();
-    issue(level,{r.id,r.seq,r.pa,r.rel,16});
+    issue(level,{r.id,r.seq,r.pa,r.rel,16,false,false,r.source});
     handoff();
     if (learned) {
         if (roi) {
@@ -599,6 +627,14 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
         emit(t,5);
         if (roi) {
             ++totals.fills[t.unit];
+            if (robLog) {
+                // One record per measured tracked fill, including warm-up survivors.
+                Word src=t.unit;
+                if (src==16) src=!learned?6:t.source==m9::LocalPlan?3:
+                                 t.source==m9::PointerPlan?4:5;
+                const Word row[2]={curTick(),pa|src};
+                fillTrace.write(reinterpret_cast<const char*>(row),sizeof(row));
+            }
             if (t.unit==16 && learned) ++totals.ml[level].filled;
         }
         if (t.late) q.erase(it);
@@ -704,6 +740,13 @@ NpM9::begin()
     engine.stats={};
     roiStart=curTick();
     timing.begin(roiStart);
+    hold::begin(dir);
+    if (robLog) {
+        robLog->begin(roiStart);
+        demandTrace.open(dir+"/demands.bin",std::ios::binary);
+        fillTrace.open(dir+"/fills.bin",std::ios::binary);
+        fatal_if(!demandTrace || !fillTrace,"Cannot open group trace");
+    }
     if (learned) learned->reset();
     if (std::getenv("NP_LOG_OUTCOMES"))
         outcomes=std::make_shared<::brain::Outcomes>(dir,true);
@@ -758,6 +801,13 @@ NpM9::report()
     std::map<std::string,Word> fields;
     fields["online_ticks"]=curTick()-roiStart;
     timing.report(fields);
+    hold::report(fields);
+    if (robLog) {
+        robLog->report(fields);
+        demandTrace.close();
+        fillTrace.close();
+        fatal_if(!demandTrace || !fillTrace,"Incomplete group trace");
+    }
     if (learned) learned->report(fields);
     if (learned) {
         fields["learned_feedback_conflicts"]=feedbackTags.conflicts;

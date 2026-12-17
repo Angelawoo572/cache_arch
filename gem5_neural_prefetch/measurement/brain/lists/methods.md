@@ -4,7 +4,7 @@ We changed three decisions in sequence. When should the system pay to consider A
 
 ## What stayed fixed
 
-The [original neural study](../README.md) chose the models and the [joint execution settings](../lock.json). This experiment uses the same three integer networks for each training seed. The 12-input Indicator has eight hidden units, three action scores and three timing logits. Decisions live for 1,024 cycles in this configuration. A uses a five-tap spatial CNN over eight distance bins. B compares up to eight candidate positions against a four-dimensional query and a learned null. It requires two confirmations. The direct, scaled and bitmap leads are 8, 32 and 2 producer occurrences.
+The [original neural study](../README.md) chose the models and the [joint execution settings](../finalists.csv). This experiment uses the same three integer networks for each training seed. The 12-input Indicator has eight hidden units, three action scores and three timing logits. Decisions live for 1,024 cycles in this configuration. A uses a five-tap spatial CNN over eight distance bins. B compares up to eight candidate positions against a four-dimensional query and a learned null. It requires two confirmations. The direct, scaled and bitmap leads are 8, 32 and 2 producer occurrences.
 
 [Input and label definitions](../design.md) · [Weights for A](../a/models/) · [Weights for B](../b/models/) · [Indicator weights](../c/models/)
 

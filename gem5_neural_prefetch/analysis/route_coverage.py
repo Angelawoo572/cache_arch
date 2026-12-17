@@ -10,6 +10,7 @@ from brain_coverage import DATA, metrics, source
 from brain_overlap import STORE, live, verify_mask
 from list_results import exact, key
 from route_trials import OUT, ROOT, STUDY, read, windows, write
+from trace_io import read_trace
 
 COHORTS = ("neither", "arm_only", "d32_only", "both", "outside")
 
@@ -42,7 +43,7 @@ def delta(gap, before, y):
 
 
 def timing(row, ref):
-    t = np.fromfile(STUDY / row["run"] / "m5out/head_wait.bin", "<u8")
+    t = read_trace(STUDY / row["run"] / "m5out/head_wait.bin", "<u8")
     assert len(t) == len(ref) and int(t.sum()) == int(row["load_wait_ticks"])
     return t
 

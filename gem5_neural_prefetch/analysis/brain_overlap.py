@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from brain_coverage import DATA, EVENT, OUT, STUDY, ledger, rows, source, write
+from trace_io import read_trace
 from traversal_score import Snapshot
 from warning_extract import OLD, TABLE
 
@@ -105,9 +106,7 @@ def prepare():
 
 def live(record, ref):
     path = STUDY / record["run"] / "m5out/outcomes.bin"
-    if path.stat().st_size != len(ref) * EVENT.itemsize:
-        raise ValueError(f"{path} wrong outcome count")
-    data = np.memmap(path, mode="r", dtype=EVENT)
+    data = read_trace(path, EVENT)
     check_live(ref, data)
     return data["outcome"].copy()
 

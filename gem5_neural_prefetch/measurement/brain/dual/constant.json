@@ -1,0 +1,13 @@
+{
+  "lead": 8,
+  "decoder": {
+    "family": "shared",
+    "heads": 0,
+    "width": 4,
+    "goal": "residual",
+    "lr": 0.01,
+    "epoch": 12,
+    "mode": "sum",
+    "pairs_only": true
+  }
+}

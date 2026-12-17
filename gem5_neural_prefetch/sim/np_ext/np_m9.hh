@@ -2,6 +2,7 @@
 #pragma once
 #include <memory>
 namespace online {struct Interface;}
+namespace brain {class Rob;}
 #include "np_ext/brain_outcomes.hh"
 
 #include <array>
@@ -86,6 +87,7 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
         Word id,seq,pa,rel;
         unsigned unit;
         bool filled=false, late=false;
+        unsigned source=0;
     };
     struct Level {
         Word issued=0, filled=0, used=0, late=0, unused=0, diverted=0;
@@ -118,6 +120,9 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     std::shared_ptr<::online::Interface> learned;
     std::shared_ptr<::brain::Outcomes> outcomes;
     ::brain::LoadTiming timing;
+    std::shared_ptr<::brain::Rob> robLog;
+    std::ofstream demandTrace,fillTrace;
+    void onStall(const Inst &inst);
     ::online::FeedbackDirectory feedbackTags;
     Word roiStart=0;
     EventFunctionWrapper work;

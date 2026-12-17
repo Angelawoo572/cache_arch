@@ -35,7 +35,7 @@ The following [later measurements](summary.csv) use recorded service. AP measure
 
 ## What stays fixed for the next experiment?
 
-Use the [single saved fit](../frozen/indicator.json) and its existing handoff slots. The reference seed was 811 before this comparison. The five-seed mean above describes the design. The next address experiment uses only that one fit.
+Use the [single saved fit](../frozen/README.md) and its existing handoff slots. The reference seed was 811 before this comparison. The five-seed mean above describes the design. The next address experiment uses only that one fit.
 
 | Later windows, seed 811 | Fast gaps | Reserved slots | Ideal reach | Fixed reach | Fixed net vs. unfiltered |
 |---|---:|---:|---:|---:|---:|

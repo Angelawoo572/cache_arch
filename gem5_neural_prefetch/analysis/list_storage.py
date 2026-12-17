@@ -11,7 +11,8 @@ import json
 from math import ceil
 
 import brain_storage as base
-from list_trials import GRID, LOCK, PLACES, POLICY, RESULT, SEEDS
+from brain_runs import selection
+from list_trials import GRID, PLACES, POLICY, RESULT, SEEDS
 from online_runs import write
 
 FANOUT = base.constant(base.B, r"MaxFanout\s*=\s*(\d+)")
@@ -121,7 +122,7 @@ def bit_sum(rows):
 
 
 def main():
-    config = json.loads(LOCK.read_text())["settings"]
+    config = selection()["settings"]
     totals, detail = [], []
     for packing in ("packed", "wide"):
         historical = original(config, packing)

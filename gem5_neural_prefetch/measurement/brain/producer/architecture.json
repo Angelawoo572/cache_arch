@@ -1,0 +1,26 @@
+[
+  {
+    "heads": 1,
+    "dim": 4,
+    "rate": 0.015,
+    "epoch": 10,
+    "history": 8,
+    "label": "useful"
+  },
+  {
+    "heads": 2,
+    "dim": 4,
+    "rate": 0.015,
+    "epoch": 5,
+    "history": 8,
+    "label": "useful"
+  },
+  {
+    "heads": 4,
+    "dim": 4,
+    "rate": 0.015,
+    "epoch": 5,
+    "history": 8,
+    "label": "useful"
+  }
+]

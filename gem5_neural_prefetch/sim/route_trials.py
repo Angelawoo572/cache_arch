@@ -6,14 +6,14 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from statistics import geometric_mean
 
-from brain_runs import LOCK, ROOT, SEEDS
+from brain_runs import ROOT, SEEDS, selection
 from list_trials import POLICY, freeze, read
 from list_trials import RESULT as LISTS
 from online_runs import CONTROLS, STUDY, request, run, windows, write
 
 OUT = ROOT / "routing"
 WORK = STUDY / "raw/brain/routing"
-BASE = json.loads(LOCK.read_text())
+BASE = selection()
 CONFIG = BASE["settings"]
 PAIR = json.loads(POLICY.read_text())
 # Head comparisons hold ML compute and launch resources fixed. The full

@@ -1,7 +1,6 @@
 """Bit ledger for the joint A/B/Indicator path, including bounded operands in flight."""
 
 import csv
-import json
 import re
 import sys
 from math import ceil
@@ -200,7 +199,7 @@ def ledger(config, wide, seed):
     return records, timing
 
 
-def render(config, designs, t, locked):
+def render(config, designs, t, ranked):
     by_depth = {
         depth: {mode: ceil(sum(r["bits"] for r in rows) / 8) for mode, rows in modes.items()}
         for depth, modes in designs.items()
@@ -224,8 +223,8 @@ def render(config, designs, t, locked):
         f"| {group} | {bits(group, 'packed'):,} | {bits(group, 'wide'):,} |" for group in groups
     )
     status = (
-        "The [locked configuration](lock.json)"
-        if locked
+        "The [top early configuration](finalists.csv)"
+        if ranked
         else "The two-link reference configuration"
     )
     return f"""# Hardware budget for the joint prefetcher
@@ -276,10 +275,10 @@ Run `python3 -B analysis/brain_storage.py` from the study root to regenerate bot
 
 
 def main():
-    from brain_runs import SEEDS, grid
+    from brain_runs import SEEDS, grid, selection
 
-    lock = OUT / "lock.json"
-    config = json.loads(lock.read_text())["settings"] if lock.exists() else grid()["d2_256"]
+    ranked = (OUT / "finalists.csv").exists()
+    config = selection()["settings"] if ranked else grid()["d2_256"]
     designs = {}
     results = []
     for depth in (1, 2):
@@ -305,7 +304,7 @@ def main():
         writer = csv.DictWriter(f, fieldnames=list(results[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(results)
-    (OUT / "storage.md").write_text(render(config, designs, timing, lock.exists()))
+    (OUT / "storage.md").write_text(render(config, designs, timing, ranked))
 
 
 if __name__ == "__main__":

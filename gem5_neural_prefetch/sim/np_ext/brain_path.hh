@@ -6,8 +6,10 @@
 #include "../../analysis/typed_b.hh"
 #include "../../analysis/brain_c.hh"
 #include "../../analysis/route_head.hh"
+#include "../../analysis/route_pressure.hh"
 #include "../../analysis/route_attention.hh"
 #include "../../analysis/route_position.hh"
+#include "../../analysis/dual_plan.hh"
 
 namespace brain {
 using U=uint64_t;
@@ -49,6 +51,7 @@ struct Demand {
 class Path final : public online::Interface {
     static constexpr I Queue=8, Lookup=2, Delay=3;
     bool separateFeedback=false,suppressA=false;
+    bool bypassLocal=false,bypassRoot=false;
     ::route::Head localGate,childGate;
     ::route::Probe probe;
     I rootMode=0,childMode=0;
@@ -75,9 +78,10 @@ class Path final : public online::Interface {
     struct Cache {
         Key key; I expiry,at,published; Output decision;
         I leadReady=0;
-        uint8_t lead=0;
+        uint8_t lead=0,secondLead=0;
     };
     position::Head positionA;
+    dual::Plan decoder;
     bool reusePosition=false;
     struct Work {
         Key key;
@@ -89,7 +93,7 @@ class Path final : public online::Interface {
         bool scored,local;
         ::route::Vector evidence{};
         std::array<::route::Vector,4> edge{};
-        bool localOnly=false,launched=false;
+        bool localOnly=false,launched=false,secondFirst=false;
     };
     struct Prev {U pc,va;};
     m9::Engine &port;
@@ -100,6 +104,24 @@ class Path final : public online::Interface {
     std::array<std::array<int8_t,route_attention::Head::Inputs*
                                route_attention::Head::MaxSteps>,32> snapshot{};
     bool attentionA=false,earlyReturn=false;
+    // These controls intervene downstream of the frozen neural scores.
+    bool timingStudy=false;
+    I scaledSteps=0,order=0,slackQuarters=0,outputCapacity=Queue;
+    U previousRetire=0;
+    ::route::Pressure pressure;
+    I prefilter=0;
+    bool unpaced=false,overlapMux=false;
+    bool slack(I now)const{
+        if(pressure.trained())return pressure.grant(now);
+        return slackQuarters && 4*port.pendingJobs()<slackQuarters*m9::Engine::jobCapacity() &&
+               4*port.occupancy()<slackQuarters*outputCapacity;
+    }
+    bool earlier(const Edge &primary,const Edge &sibling)const{
+        if(order==2)return true;
+        if(order==3)return sibling.lag<primary.lag;
+        if(order==4)return c.exposure(sibling.consumer)>c.exposure(primary.consumer);
+        return false;
+    }
     U nextReturn=0;
     typed_b::Learner b;
     brain_c::C c;
@@ -149,6 +171,7 @@ class Path final : public online::Interface {
     // child transform stay intact. Never use the predicted lead to form a grant.
     I position(const Work &w,I &ready){
         const auto &e=w.key.e;
+        if(scaledSteps && e.shift>0)return scaledSteps;
         if(!positionA.n || e.shift<=0)return e.distance;
         ++count["pos_queries"];
         auto &cell=cache[brain_c::slot(w.key.pc)];
@@ -183,9 +206,79 @@ class Path final : public online::Interface {
         if(lead!=e.distance)++count["pos_shift"];
         return lead;
     }
+    // Only the optional position decoder is two-wide. Fixed leads
+    // use every matching sibling in the key, up to the configured limit.
+    I consumers(const Key &k) const {
+        return k.extra[0].bytes && k.extra[0].shift>0 ? 2 : 1;
+    }
+    bool decode(const Key &k)const{
+        return decoder.net.n && k.e.shift>0 && (!decoder.pairsOnly || consumers(k)==2);
+    }
+    dual::Plan::Pick positions(const Work &w,I &ready){
+        const I n=consumers(w.key),d=w.key.e.distance;
+        auto &cell=cache[brain_c::slot(w.key.pc)];
+        const bool matched=cell.key.matches(w.key) &&
+            (w.scored ? cell.at==w.at && cell.published==ready :
+                        cell.published<w.at && cell.expiry>=w.at);
+        ++count["dual_queries"];
+        if(matched && cell.leadReady){
+            if(cell.leadReady<w.at){
+                ++count["dual_reused"];
+                return {cell.lead,cell.secondLead,false};
+            }
+            ++count["dual_pending"];
+            return {d,d,false};
+        }
+        // This branch is reached only on commit. Completion is restricted
+        // below to a published lead with the same sibling descriptors.
+        const auto cost=decoder.costs[n-1];
+        I done=reserve(ready,cost.macs,cost.ii,cost.latency,"mac_a");
+        if(done==UINT32_MAX){
+            ++count["dual_busy"];
+            return {d,d,false};
+        }
+        auto pick=decoder.select(w.edge,n);
+        ++count[n==1?"dual_single":"dual_pair"];
+        count["dual_disagree"]+=pick.disagree;
+        count["dual_delay"]+=done-ready;
+        count["dual_macs"]+=cost.macs;
+        ready=done;
+        if(matched){
+            cell.leadReady=ready;
+            cell.lead=pick.left;
+            cell.secondLead=pick.right;
+        }
+        return pick;
+    }
     bool proposeB(I ready,const Work &w){
+        I lead=0;
+        if(decode(w.key)){
+            const auto pick=positions(w,ready);
+            lead=pick.left;
+            count["dual_distance"]+=lead;
+            if(pick.left!=pick.right){
+                // Distinct elements require two lookups even on the same
+                // cache line. Both contend for the original issuer.
+                ++count["dual_split"];
+                Work left=w,right=w;
+                left.key.extra={};right.key.extra={};
+                auto r=w.key.extra[0];
+                right.key.e.consumer=r.consumer;
+                right.key.e.base=r.base;
+                right.key.e.shift=r.shift;
+                right.key.e.width=r.bytes;
+                right.next[0]=w.next[1];
+                bool sent=issueB(ready,left,pick.left);
+                bool other=issueB(ready+1,right,pick.right);
+                count["dual_second"]+=other;
+                return sent || other;
+            }
+        }else lead=position(w,ready);
+        return issueB(ready,w,lead);
+    }
+    bool issueB(I ready,const Work &w,I lead){
         const auto &e=w.key.e;
-        U target=w.va+int64_t(e.stride)*position(w,ready);
+        U target=w.va+int64_t(e.stride)*lead;
         if(!e.width || (target&63)+e.width>64){++count["bad_root"];return false;}
         std::array<m9::Relation,4> first{};
         first[0]=link(e);
@@ -214,7 +307,20 @@ class Path final : public online::Interface {
                 if(r.drop)++count["child_denied"];
             }
         }
-        if(port.predictList(base+w.at,base+ready+1,w.key.pc,target,w.seq,first,w.next,n)){
+        auto next=w.next;
+        if(order && n==2){
+            // The gate and tag retain their original primary. Reorder the
+            // complete chains only after they have both been authorized.
+            ++count["sched_pair"];
+            // A root does not depend on sibling order. A pipelined comparator
+            // can finish in parallel with its translation, before expansion.
+            if(!overlapMux)++ready;
+            if(w.secondFirst){
+                std::swap(first[0],first[1]);std::swap(next[0],next[1]);
+                ++count["sched_reversed"];
+            }
+        }
+        if(port.predictList(base+w.at,base+ready+1,w.key.pc,target,w.seq,first,next,n)){
             count["authorized_links"]+=n;
             if(n>1)++count["list_plans"];
             ++count["root_plans"];
@@ -288,17 +394,28 @@ class Path final : public online::Interface {
             return;
         }
         auto &cell=cache[brain_c::slot(w.key.pc)];
-        if(localGate.h && !w.key.e.consumer){
-            // No root. The local gate replaces the legacy six-output MLP.
+        auto publish=[&](){
+            I life=ttl=="fixed"?c.ttl:w.y.ttl;
+            if(ttl!="off" && cell.at<=w.at){
+                cell={w.key,w.at+life,w.at,now,w.y};
+                if(bypassRoot)++count["bypass_publish"];
+            }
+        };
+        if((localGate.h || bypassLocal || bypassRoot) && !w.key.e.consumer){
+            // No root. Local admission is handled below.
             w.y={};
         }else if(w.scored){
-            I life=ttl=="fixed"?c.ttl:w.y.ttl;
-            if(ttl!="off" && cell.at<=w.at)
-                cell={w.key,w.at+life,w.at,now,w.y};
+            publish();
         }else if(router=="open"){
             w.y={true,bool(w.key.e.consumer),0,0,0,0,0};
         }else if(cell.published<w.at && cell.expiry>=w.at && cell.key.matches(w.key)){
             ++count["reused"];w.y=cell.decision;
+        }else if(bypassRoot){
+            // Publish only after the commit-side descriptor lookup. A return
+            // still needs an older, live tag with the same stride and siblings.
+            w.y={};
+            w.y.b=true;
+            publish();
         }else{
             I done=reserve(now,c.macs,c.ii,c.latency,"mac_indicator");
             if(done==UINT32_MAX){++count["indicator_drops"];return;}
@@ -310,8 +427,16 @@ class Path final : public online::Interface {
         if(router=="charged"){w.y.a=true;w.y.b=bool(w.key.e.consumer);}
         if(router=="open_b")w.y.b=bool(w.key.e.consumer);
         bool x=w.y.a && w.local,y=w.y.b && runB;
+        if(w.key.e.consumer && !y && slack(now)){
+            y=true;
+            ++count["sched_relax_commit"];
+        }
         I localDone=now;
-        if(localGate.h && w.local){
+        if(bypassRoot && y)++count["bypass_root"];
+        if(bypassLocal && w.local){
+            ++count["bypass_local"];
+            x=true;
+        }else if(localGate.h && w.local){
             ++count["local_queries"];
             localDone=reserve(now,localGate.macs,localGate.ii,localGate.latency,"mac_indicator");
             if(localDone==UINT32_MAX){
@@ -325,8 +450,8 @@ class Path final : public online::Interface {
         if(w.key.e.consumer)++count["linked_scored"];
         if(w.local && w.key.e.consumer)++count["shared_scored"];
         if(router=="neural"){
-            bool qa=localGate.h?x:w.local && w.y.scoreA>=c.cutA;
-            bool qb=w.key.e.consumer && w.y.scoreB>=c.cutB;
+            bool qa=(localGate.h || bypassLocal)?x:w.local && w.y.scoreA>=c.cutA;
+            bool qb=(slackQuarters || pressure.trained()) ? y : w.key.e.consumer && (bypassRoot || w.y.scoreB>=c.cutB);
             if(qa)++count["pass_a"];
             if(qb)++count["pass_b"];
             if(qa && qb)++count["pass_pair"];
@@ -349,12 +474,12 @@ class Path final : public online::Interface {
 
   public:
     Path(const std::string &path,m9::Engine &engine):port(engine){
-        std::string kind,local,keys,gate;
+        std::string kind,local,keys,gate,aFile="off";
         int mode;
         I degree,distance,spacing,packets=Queue;
         std::ifstream f(path);
         f>>kind>>local>>keys>>gate>>router>>ttl>>mode>>depth>>degree>>distance>>passive>>spacing;
-        if(!f || kind!="joint1" || !spacing || !depth || depth>2 || mode<0 || mode>3)
+        if(!f || kind!="joint1" || !spacing || !depth || depth>2 || mode<0 || mode>4)
             throw std::runtime_error("invalid joint configuration "+path);
         std::string extension;
         if(f>>extension){
@@ -364,16 +489,14 @@ class Path final : public online::Interface {
                 throw std::runtime_error("bad list configuration "+path);
         }
         if(f>>extension){
-            std::string aFile,bFile,output;
+            std::string bFile,output;
             I step=0;
             if(extension!="route1" || !(f>>separateFeedback>>suppressA>>rootMode>>childMode
                 >>aFile>>localCut>>bFile>>childCut>>output>>step) || rootMode>1 || childMode>3)
                 throw std::runtime_error("invalid routing policy "+path);
-            if(aFile!="off")localGate.load(aFile);
             if(childMode>=2)childGate.load(bFile);
             if(step)probe.open(output,step);
         }
-        c.load(gate);
         runA=local!="off";runB=keys!="off";
         if(runA){
             a.load(local);
@@ -383,6 +506,57 @@ class Path final : public online::Interface {
             else if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="schedule1"){
+                if(!(f>>scaledSteps>>order>>slackQuarters) || timingStudy ||
+                   !earlyReturn || limit!=2 || positionA.n || decoder.net.n ||
+                   !rootMode || childMode || bypassLocal || bypassRoot ||
+                   !scaledSteps || scaledSteps>128 || order>4 || slackQuarters>4)
+                    throw std::runtime_error("invalid launch schedule "+path);
+                timingStudy=true;
+                port.traceSchedule();
+                pressure.open();
+                continue;
+            }
+            if(extension=="stream1"){
+                if(!timingStudy || !(f>>prefilter>>unpaced>>overlapMux) ||
+                   prefilter>2 || (unpaced && spacing!=1) || (overlapMux && !order))
+                    throw std::runtime_error("invalid completion arbitration "+path);
+                continue;
+            }
+            if(extension=="pressure1"){
+                std::string file;
+                I chunks;
+                if(!timingStudy || slackQuarters || !(f>>chunks>>file))
+                    throw std::runtime_error("invalid pressure policy "+path);
+                pressure.configure(chunks,file);
+                continue;
+            }
+            if(extension=="bypass1"){
+                // Flags are local, root. Remove the selected MLP and its
+                // reservations while preserving the parent's eligibility.
+                if(!earlyReturn || !rootMode || positionA.n || decoder.net.n ||
+                   bypassLocal || bypassRoot || !(f>>bypassLocal>>bypassRoot) ||
+                   !(bypassLocal || bypassRoot) || (runA && !bypassLocal && aFile=="off"))
+                    throw std::runtime_error("invalid completion bypass "+path);
+                continue;
+            }
+            if(extension=="dual1"){
+                if(limit!=2 || positionA.n || !rootMode || childMode || !earlyReturn ||
+                   bypassLocal || bypassRoot)
+                    throw std::runtime_error("dual decoder requires the pooled completion policy");
+                decoder.load(f);
+                continue;
+            }
+            if(extension=="counts1" || extension=="quick_counts1"){
+                // Keep degree and recent-line filtering. Only the quick
+                // control substitutes a two-cycle counter read for CNN timing.
+                a.counts=true;
+                if(extension=="quick_counts1"){
+                    if(!runA || attentionA)throw std::runtime_error("invalid count path "+path);
+                    a.ii=a.macs=0;a.latency=2;
+                }
+                continue;
+            }
             if(extension=="packets1"){
                 // Only the engine output FIFO changes in the capacity control.
                 if(!(f>>packets) || !packets || packets>port.packetCapacity())
@@ -414,8 +588,22 @@ class Path final : public online::Interface {
             a.macs=charged.macs;a.ii=charged.ii;a.latency=charged.latency;
             attentionA=true;
         }
+        if(!bypassLocal && aFile!="off")localGate.load(aFile);
+        if(bypassRoot){
+            // Only the fixed cache lifetime and history publication settings
+            // survive. No thresholds, feature selection or weights are loaded.
+            std::ifstream header(gate);
+            std::string tag;
+            I inputs,hidden,right,delay,shift;
+            if(!(header>>tag>>inputs>>hidden>>right>>c.ttl>>delay>>shift) ||
+               tag!="brain1" || shift>15)
+                throw std::runtime_error("bad history settings "+gate);
+            c.configure(delay,shift);
+            rootMode=0;
+        }else c.load(gate);
         if(runB){b.load(keys);b.mode=mode;b.distance=distance;}
-        port.learnedLimits(spacing,packets,0);
+        outputCapacity=packets;
+        port.learnedLimits(unpaced?0:spacing,packets,0);
     }
     void tick(U now) override{
         while(!queue.empty() && base+queue.begin()->first<=now){
@@ -426,9 +614,15 @@ class Path final : public online::Interface {
         if(!queue.empty())port.wakePlan(base+queue.begin()->first);
     }
     void reset() override{
+        if(timingStudy)port.resetSchedule();
+        b.multiKey=b.rankChanged=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
+        if(bypassLocal)count["bypass_local"]=0;
+        if(bypassRoot)count["bypass_root"]=count["bypass_publish"]=0;
         b.queries=b.discards=b.fast=b.full=b.accepted=b.rejected=c.drops=0;
     }
+    void pressureSample(bool blocked) override{pressure.limited=blocked;}
+    void retired(U now) override{if(order==4 || pressure.active())previousRetire=now;}
     void complete(U seq,U now) override{lookup(seq).complete=now;}
     // A completed load may reuse a published neural grant. Never train on
     // a speculative event. The learner, local anchors and gate histories are
@@ -440,12 +634,27 @@ class Path final : public online::Interface {
         if(d.launched)return;
         // One extra read port for the grant tags, stream and relation tables.
         // Completion collisions fall back to the regular commit path.
-        if(now<nextReturn){++count["return_busy"];return;}
-        nextReturn=now+1;
         const I t=time(now);
         const auto &saved=cache[brain_c::slot(pc)];
-        if(saved.key.pc!=pc || !saved.decision.b || saved.published>=t ||
-           saved.expiry<t || saved.key.e.width!=width)return;
+        const bool permitted=saved.decision.b || slack(t);
+        const bool need=bool((d.flags&3)||d.rescued);
+        // A small mirrored signature can steer simultaneous completions to
+        // the single read port. Full tags, age and relations still validate.
+        if(prefilter==2 && (!permitted || !saved.key.pc ||
+           (((pc^saved.key.pc)>>5)&255) || saved.key.e.width!=width || saved.key.need!=need)){
+            ++count["sched_prefilter_reject"];
+            return;
+        }
+        const bool matched=saved.key.pc==pc && permitted && saved.published<t &&
+                           saved.expiry>=t && saved.key.e.width==width;
+        if(now<nextReturn){
+            ++count["return_busy"];
+            // Observational upper bound. Sibling/stream validation can still fail.
+            if(timingStudy && matched && saved.key.need==need)++count["sched_return_busy_match"];
+            return;
+        }
+        nextReturn=now+1;
+        if(!matched)return;
         ++count["return_lookup"];
         const auto edges=b.alternatives(pc,t,width);
         if(!edges[0].consumer)return;
@@ -454,6 +663,7 @@ class Path final : public online::Interface {
         for(const auto &e:edges){
             if(!e.consumer || n==limit)break;
             if(e.distance!=edges[0].distance)continue;
+            if(n==1 && order)w.secondFirst=earlier(w.key.e,e);
             if(n)w.key.extra[n-1]=link(e);
             if(depth==2)w.next[n]=link(b.lookup(e.consumer,t));
             ++n;
@@ -461,7 +671,7 @@ class Path final : public online::Interface {
         if(!saved.key.matches(w.key))return;
         // A completion can reuse an older A position only. No new scoring,
         // stream updates or lookup of unpublished leads on this path.
-        if(positionA.n && w.key.e.shift>0){
+        if((positionA.n && w.key.e.shift>0) || decode(w.key)){
             if(!saved.leadReady || saved.leadReady>=t){
                 ++count["return_wait_position"];return;
             }
@@ -469,14 +679,16 @@ class Path final : public online::Interface {
         }
         // Use the existing job queue for the pending read. The expiry applies
         // at lookup. A cache or relation replacement cannot change this job.
-        I ready=t+Lookup+n-1;
+        I ready=t+Lookup+n-1+bool(prefilter);
         if(proposeB(ready,w)){
             d.launched=true;
+            if(!saved.decision.b)++count["sched_relax_return"];
             ++count["return_plans"];
         }
     }
     void mark(U seq,unsigned bits) override{if(seq)lookup(seq).flags|=bits;}
     void issued(U now,const m9::Request &r) override{
+        if(pressure.active())pressure.issued();
         directory[(r.pa>>6)%directory.size()]={r.pa,time(now),r.source};
         if(r.source!=m9::PointerPlan)recent.push(r.va>>6);
         if(r.source==m9::LocalPlan){
@@ -557,8 +769,17 @@ class Path final : public online::Interface {
                 }
             }
         }
+        // Cycles from the later of last retirement and first issue to
+        // actual completion. Only previously published history is read.
+        U start=std::max(previousRetire,issuedAt);
+        I blocked=(order==4 || pressure.active()) && previousRetire && service && d.complete>start?
+                  I(std::min<U>(4095,d.complete-start)):0;
+        if(pressure.active())
+            pressure.observe(t,port.pendingJobs(),port.occupancy(),flags&3,blocked,e.consumer,
+                [&](I macs,I ii,I latency){return reserve(t,macs,ii,latency,"mac_indicator");},
+                count);
         auto x=c.observe(t,pc,va,width,service,flags,rescued,
-                         {e.consumer,e.stride,e.support,e.shift,e.distance},rescuedB);
+                         {e.consumer,e.stride,e.support,e.shift,e.distance},rescuedB,blocked);
         const bool sample=probe.clock(t,issue,service);
         // Filter before taking a gate queue slot, including on reuse.
         bool local=runA && width && c.witnesses(pc)>=minLocal;
@@ -580,10 +801,12 @@ class Path final : public online::Interface {
                     q.consumer=r.consumer;q.base=r.base;
                     q.root=va+int64_t(r.stride)*r.distance;
                     q.x=w.edge[n];q.width=r.width;q.shift=r.shift;
-                    q.lane=n+1;q.fanout=choices[1].consumer?2:1;
+                    q.lane=n+1;
+                    for(const auto &item:choices)q.fanout+=bool(item.consumer);
                     probe.put(q);
                 }
             }
+            if(n==1 && order)w.secondFirst=earlier(e,r);
             if(n)w.key.extra[n-1]=link(r);
             if(depth==2)w.next[n]=link(b.lookup(r.consumer,t));
             ++n;
@@ -629,13 +852,16 @@ class Path final : public online::Interface {
     }
     void report(std::map<std::string,U> &fields) override{
         probe.finish();
+        pressure.finish();
         port.stats.overlap(count);
         count["list_reads"]=port.stats.list_reads;
         count["list_children"]=port.stats.list_children;
         count["list_duplicates"]=port.stats.list_duplicates;
+        count["multi_key"]=b.multiKey;count["rank_changed"]=b.rankChanged;
         count["attention_jobs"]=b.queries;count["link_drops"]=b.discards;
         count["key_bypass"]=b.fast;count["link_full"]=b.full;
         count["chosen"]=b.accepted;count["null"]=b.rejected;count["history_drops"]=c.drops;
+        if(timingStudy)port.reportSchedule(count);
         for(auto &[key,n]:count)fields["learned_"+key]=n;
     }
 };

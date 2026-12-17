@@ -17,6 +17,7 @@ import re
 import shlex
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from pathlib import Path
 from statistics import geometric_mean
 
@@ -75,9 +76,12 @@ def request(window, arm, warmup, measure, model_dir=None):
     binary = STUDY.parent / spec["binary"]
     cpt = RAW / "checkpoints" / name / f"cpt_{offset}"
     argv = shlex.split(spec["args"])
-    graph = argv.index("-f") + 1
-    graph_path = STUDY.parent / argv[graph]
-    argv[graph] = str(graph_path)
+    inputs = []
+    if spec["kind"] == "gap":
+        graph = argv.index("-f") + 1
+        graph_path = STUDY.parent / argv[graph]
+        argv[graph] = str(graph_path)
+        inputs.append(graph_path)
     mode = CONTROLS.get(arm, CONTROLS["fast"])
     args = [
         "--binary",
@@ -103,7 +107,7 @@ def request(window, arm, warmup, measure, model_dir=None):
             if ref.is_file():
                 files.append(ref)
     # Bind model bytes, simulator revision and restored memory to cached results.
-    large = [gem, binary, graph_path, cpt / "m5.cpt", *sorted(cpt.glob("*.pmem"))]
+    large = [gem, binary, *inputs, cpt / "m5.cpt", *sorted(cpt.glob("*.pmem"))]
     stamps = {}
     for p in large:
         s = p.stat()
@@ -238,10 +242,19 @@ def run(job, tag, summary_only=False):
     attempt = path.with_name(key + f".running-{os.getpid()}")
     attempt.mkdir()
     (attempt / "request.json").write_text(manifest)
-    with (attempt / "gem5.log").open("w") as log:
+    streams = nullcontext()
+    if job.get("log_codec") == "zstd":
+        from trace_io import compressed_logs
+
+        streams = compressed_logs(attempt / "m5out", include_hold="hold" in job)
+    env = {**os.environ, "NP_HOLD": job["hold"]} if "hold" in job else None
+    if job.get("pressure_samples"):
+        env = {**(env or os.environ), "NP_PRESSURE_LOG": str(attempt / "m5out/pressure.csv")}
+    with (attempt / "gem5.log").open("w") as log, streams:
         code = subprocess.call(
             ["nice", "-n", "19", *command(job, attempt)],
             cwd=STUDY,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,

@@ -2,14 +2,16 @@
 
 import json
 
-from plan_io import LATER, OUT, SEEDS, read, write
+from plan_io import LATER, SEEDS, read, write
 from plan_run import execute
+from plan_select import selection
 
 
-def tests(lock):
-    best = lock["joint"]["options"]
-    full = lock["full"]["options"]
-    routed = lock["routed"]["options"]
+def tests():
+    plans = selection()
+    best = plans["joint"]["options"]
+    full = plans["full"]["options"]
+    routed = plans["routed"]["options"]
     fixed = max(
         (r for r in read("pilot_summary") if r["variant"].startswith("d_") and r["scope"] == "all"),
         key=lambda r: int(r["net"]),
@@ -24,7 +26,7 @@ def tests(lock):
         "A_only": change(b="off"),
         "B_only": change(a="off"),
         "routed": routed,
-        "autonomous": lock["autonomous"]["options"],
+        "autonomous": plans["autonomous"]["options"],
         "full": full,
         "full_open": {**full, "c": "off"},
         "omit": change(holdout=True),
@@ -57,7 +59,7 @@ def tests(lock):
 
 
 def main():
-    cases = tests(json.loads((OUT / "lock.json").read_text()))
+    cases = tests()
     write(
         "contrasts",
         [{"variant": name, "config": json.dumps(c, sort_keys=True)} for name, c in cases.items()],

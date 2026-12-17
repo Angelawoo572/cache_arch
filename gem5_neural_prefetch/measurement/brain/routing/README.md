@@ -127,7 +127,7 @@ With PageRank excluded from reporting, the selected policy gained 5.07% over D32
 
 Refitting only the wait head without the evaluated algorithm gave **+1.99% ± 0.32 points against D32**. Relative to the common fit the loss was 1.72% ± 0.81 points, with PageRank Kron and Urand down 7.63% and 5.97% respectively. All graphs of the held-out algorithm were excluded from its refit. The rest of the architecture and upstream models were fixed. [Omitted fits](blocks/omit.csv) · [Live results](adaptive_windows.csv)
 
-The practical next reference is the simpler fixed completion policy. The early-selected MLP remains the primary measurement. The evidence supports continued work on shared reads and timing. It does not establish that every neural component is necessary. The proposed grouped Fast and Slow study remains deferred because no common policy has won every IPC comparison.
+The practical next reference is the simpler fixed completion policy. The early-selected MLP remains the primary measurement. The evidence supports continued work on shared reads and timing. It does not establish that every neural component is necessary. The [whole-workload study](../transfer/README.md) compares Fast alone with A, B and the two together on intact executions. It keeps the workloads where D32 wins.
 
 ## A single lead across all programs
 

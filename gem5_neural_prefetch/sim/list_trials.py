@@ -7,7 +7,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from statistics import geometric_mean
 
-from brain_runs import LOCK, ROOT, SEEDS, model
+from brain_runs import ROOT, SEEDS, model, selection
 from online_runs import STUDY, request, run, windows, write
 
 RESULT = ROOT / "lists"
@@ -39,7 +39,7 @@ def read(p):
 
 def descriptors(name, config, seed, w, phase, price=None):
     slots, width, witness, order = config
-    base = json.loads(LOCK.read_text())["settings"]
+    base = selection()["settings"]
     base.update(a=witness >= 0)
     # Reuse the exact same three exported images as the original design.
     folder = model("source_list_" + name, seed, w, base, "full" if phase in HELD else "tune")

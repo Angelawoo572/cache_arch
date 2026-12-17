@@ -1,12 +1,12 @@
-# Run the frozen indicator
+# Reproduce the original scalar Indicator
 
-Use this [manifest](indicator.json) and [weight image](weights.txt) for the address experiments. The scalar MLP has 21 inputs, four hidden units and two output scores. The integer gate admits a queried event to the issuer when utility ≥ 1 and future gap risk ≥ 32 on the 0–255 scale. Admission still depends on available capacity. The fixed seed of 811 identifies the fit. No random generator or training step runs at inference time.
+The original address experiments used this [weight image](weights.txt). The current gem5 system uses separate local and producer permissions. The scalar MLP has 21 inputs, four hidden units and two output scores. The integer gate admits a queried event to the issuer when utility ≥ 1 and future gap risk ≥ 32 on the 0–255 scale. Admission still depends on available capacity. The fixed seed of 811 identifies the fit. No random generator or training step runs at inference time.
 
 [How we selected it](../flat/README.md) · [Runner](../../../analysis/frozen_indicator.py) · [Online state](../../../analysis/indicator_state.cc) · [Integer model](../../../analysis/neural_infer.cc) · [Reservations](../../../analysis/frozen_schedule.cc)
 
 ## Inspect on either machine
 
-From `cache/gem5_neural_prefetch`, these commands verify the bundle and read the published later counts for that one fit. Python 3.11 works without training packages.
+From `cache/gem5_neural_prefetch`, these commands verify the bundle and read the published later counts for that one fit. Use Python 3.11 with NumPy.
 
 ~~~sh
 python3 analysis/frozen_indicator.py
@@ -14,7 +14,7 @@ python3 analysis/flat_report.py --frozen
 python3 analysis/flat_report.py --frozen --no-pr
 ~~~
 
-The manifest digest begins with `3370bf15ea41`. It pins the weight image, feature order, input files, seven C++ sources, state configuration, timing, thresholds and output fingerprints. Full hashes are in [indicator.sha256](indicator.sha256) and [indicator.json](indicator.json).
+The manifest digest begins with `3370bf15ea41`. It pins the weight image, feature order, input files, seven C++ sources, state configuration, timing, thresholds and output fingerprints. The runner rebuilds the settings in memory from [selection](../flat/selection.csv), [thresholds](../flat/thresholds.csv) and the [measured stream audit](../flat/stream_audit.csv). It checks the result against the [address experiment](../../address/predictor.json).
 
 ## Reuse existing schedules on Sacramento
 

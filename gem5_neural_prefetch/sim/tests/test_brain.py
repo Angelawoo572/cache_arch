@@ -43,6 +43,27 @@ class CommitPath(unittest.TestCase):
                 (d / f"fifo_{entries}").write_text(
                     (d / "position_return").read_text().strip() + f" packets1 {entries}\n"
                 )
+            for order in range(5):
+                (d / f"schedule_{order}").write_text(
+                    (d / "list_yes").read_text().strip()
+                    + f" route1 1 0 1 0 off 0 off 0 off 0 return1 schedule1 64 {order} 0\n"
+                )
+            (d / "pressure").write_text(
+                (d / "list_no").read_text().strip()
+                + " route1 1 0 1 0 off 0 off 0 off 0 return1 schedule1 8 0 2\n"
+            )
+            (d / "pressure_head").write_text(
+                "route1 8 1 1 2 5 2\n0 1 2 3 4 5 6 7\n0 2 0 0 0 0 0 0 0\n0 1\n"
+            )
+            (d / "relax").write_text(
+                (d / "list_no").read_text().strip()
+                + " route1 1 0 1 0 off 0 off 0 off 0 return1 schedule1 8 0 0 pressure1 1 pressure_head\n"
+            )
+            for pre in range(3):
+                (d / f"pre_{pre}").write_text(
+                    (d / "schedule_2").read_text().strip().replace(" 0 4 list1", " 0 1 list1")
+                    + f" stream1 {pre} 1 1\n"
+                )
             (d / "mask").write_text("route1 1 1 1 2 5 7\n6\n0 1\n0 1\n")
             (d / "child").write_text(
                 (d / "list_yes").read_text().strip() + " route1 1 0 1 2 off 0 mask 7 off 0\n"

@@ -1,0 +1,61 @@
+{
+  "price": "low",
+  "variants": {
+    "timely": {
+      "label": "timely",
+      "features": "no_time",
+      "hidden": 8,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending": {
+      "label": "pending",
+      "features": "spatial",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "same_shape_timely": {
+      "label": "timely",
+      "features": "spatial",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending_current": {
+      "label": "pending",
+      "features": "current",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending_spatial": {
+      "label": "pending",
+      "features": "spatial",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending_no_source": {
+      "label": "pending",
+      "features": "no_source",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending_no_time": {
+      "label": "pending",
+      "features": "no_time",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    },
+    "pending_all": {
+      "label": "pending",
+      "features": "all",
+      "hidden": 2,
+      "lr": 0.01,
+      "epochs": 12
+    }
+  }
+}

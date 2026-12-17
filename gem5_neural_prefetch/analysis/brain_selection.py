@@ -1,12 +1,12 @@
 """Check independent timing and summarize the three early screens."""
 
-import json
 from math import isclose
 from statistics import geometric_mean as geo
 
 from address_charts import COBALT, DIM, INK, TEAL, sheet
 from brain_charts import frame, save
 from brain_results import ROOT, group, number, rows, write
+from brain_runs import selection
 
 
 def aggregate():
@@ -18,7 +18,7 @@ def aggregate():
         and r["arm"] == "m9_fast_d64_h2_w4_b2"
     }
     result = []
-    chosen = json.loads((ROOT / "lock.json").read_text())
+    chosen = selection()
     for phase, file in [("screen", "candidates"), ("steady", "warm_rank"), ("tune", "finalists")]:
         scores = rows(file + ".csv")
         data = rows(phase + ".csv")

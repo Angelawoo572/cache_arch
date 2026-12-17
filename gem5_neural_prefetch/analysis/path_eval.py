@@ -9,11 +9,12 @@ from itertools import product
 from plan_io import EARLY, FROZEN, LATER, ROOT, SEEDS, compile_source
 from plan_io import OUT as PRIOR
 from plan_run import execute, task, weights
+from plan_select import selection
 
 OUT = PRIOR.parent / "routing"
 OUT.mkdir(exist_ok=True, parents=True)
 ORIGINAL = FROZEN["gate"]
-LOCK = json.loads((PRIOR / "lock.json").read_text())["joint"]["options"]
+LOCK = selection()["joint"]["options"]
 
 
 def rows(name):

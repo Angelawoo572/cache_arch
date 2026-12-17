@@ -77,36 +77,101 @@ struct Offer {
     }
 };
 struct Net {
+    static constexpr I MaxHeads=4;
+    struct Projection {
+        Byte q[Features][Dim]{},k[Features][Dim]{},null[Dim]{};
+    };
+    struct Cost {I macs,ii,latency;};
     int d=0,cut=0;
-    Byte q[Features][Dim]{},k[Features][Dim]{},null[Dim]{};
-    void read(std::istream &in){
-        int x=0;
-        const int count=std::min(d,int(Dim));
-        for(auto m:{q,k})for(I j=0;j<Features;j++)for(int i=0;i<count;i++){
-            in>>x;
-            m[j][i]=Byte(x);
+    I heads=1;
+    std::array<Projection,MaxHeads> weights{};
+    std::array<uint8_t,128> lut{};
+
+    void read(std::istream &in,bool multi){
+        heads=1;
+        if(multi){
+            if(!(in>>heads) || (heads!=2 && heads!=4))
+                throw std::runtime_error("bad producer head count");
+            for(auto &entry:lut){
+                unsigned x;
+                if(!(in>>x) || x>255)throw std::runtime_error("bad producer exp table");
+                entry=uint8_t(x);
+            }
+            if(!lut[0])throw std::runtime_error("empty producer exp peak");
         }
-        for(int i=0;i<count;i++){in>>x;null[i]=Byte(x);}
+        auto weight=[&](){
+            int x;
+            if(!(in>>x) || x<-128 || x>127)
+                throw std::runtime_error("bad producer weight");
+            return Byte(x);
+        };
+        for(I h=0;h<heads;h++){
+            auto &w=weights[h];
+            for(auto m:{w.q,w.k})for(I j=0;j<Features;j++)
+                for(int i=0;i<d;i++)m[j][i]=weight();
+            for(int i=0;i<d;i++)w.null[i]=weight();
+        }
     }
+
+    // One query and n keys need projection. The learned null contributes
+    // another dot product but its key is already in projection space.
+    Cost cost(I n) const {
+        if(!n)return {0,0,0};
+        const I k=n+1,rank=k*d,project=rank*Features;
+        I rounds=(project+31)/32+(rank+31)/32;
+        if(heads>1){
+            // Serialize heads. Peak tree, LUT startup and one read per score,
+            // eleven parallel shift/subtract steps for Q10, then accumulate.
+            rounds+=bits(n)+1+k+11+1;
+        }
+        const I ii=heads*rounds;
+        return {heads*(project+rank),ii,ii+1};
+    }
+
     int dot(const Vec &x,const Byte m[][Dim],int d0) const {
         int v=0;
         for(I j=0;j<Features;j++)v+=x[j]*m[j][d0];
-        return (v+16)>>5;
+        const int z=(v+16)>>5;
+        // Archived single-head models use unsaturated projections.
+        return heads==1?z:std::clamp(z,-127,127);
     }
-    int rank(const Offer &f,int &margin) const {
+    using Scores=std::array<int,History+1>;
+    void logits(const Offer &f,const Projection &w,Scores &s) const {
         int z[Dim],none=0;
         for(int i=0;i<d;i++){
-            z[i]=dot(f.q,q,i);
-            none+=z[i]*null[i];
+            z[i]=dot(f.q,w.q,i);
+            none+=z[i]*w.null[i];
         }
-        int ix=-1,best=INT32_MIN;
         for(I j=0;j<f.n;j++){
-            int s=0;
-            for(int i=0;i<d;i++)s+=z[i]*dot(f.keys[j].key,k,i);
-            if(s>best){ix=int(j);best=s;}
+            int value=0;
+            for(int i=0;i<d;i++)value+=z[i]*dot(f.keys[j].key,w.k,i);
+            s[j]=value;
         }
-        margin=best-none;
-        return margin>=cut?ix:-1;
+        s[f.n]=none;
+    }
+    int rank(const Offer &f,int &margin) const {
+        if(!f.n){margin=0;return -1;}
+        Scores score{};
+        if(heads==1){
+            logits(f,weights[0],score);
+        }else{
+            // Normalize over this offer's valid keys and null separately
+            // for each head. Summing votes preserves one concrete operand.
+            Scores s{};
+            for(I h=0;h<heads;h++){
+                logits(f,weights[h],s);
+                const int peak=*std::max_element(s.begin(),s.begin()+f.n+1);
+                int sum=0;
+                for(I j=0;j<=f.n;j++){
+                    s[j]=lut[std::min(127,(peak-s[j]+32)>>6)];
+                    sum+=s[j];
+                }
+                for(I j=0;j<=f.n;j++)score[j]+=((s[j]<<10)+sum/2)/sum;
+            }
+        }
+        const auto best=std::max_element(score.begin(),score.begin()+f.n);
+        margin=*best-score[f.n];
+        return margin>=cut?int(best-score.begin()):-1;
     }
 };
 
@@ -182,6 +247,7 @@ struct Learner {
     std::deque<Update> updates;
     Net net;
     int mode=0;
+    U multiKey=0,rankChanged=0;
     I h=0,required=0,distance=0,leads[Transforms]{};
     U queries=0,discards=0,fast=0,full=0,accepted=0,rejected=0;
     void load(const std::string &file){
@@ -189,9 +255,11 @@ struct Learner {
         std::string tag;
         in>>tag>>h>>net.d>>net.cut>>required;
         for(auto &d:leads)in>>d;
-        if(!in || tag!="typed1" || !h || h>History || net.d<1 || net.d>int(Dim) || !required)
+        const bool multi=tag=="typedmulti1";
+        if(!in || (!multi && tag!="typed1") || !h || h>History ||
+           net.d<1 || net.d>int(Dim) || !required)
             throw std::runtime_error("bad typed B model "+file);
-        net.read(in);
+        net.read(in,multi);
         if(!in)throw std::runtime_error("incomplete typed B model "+file);
     }
     static I set(U pc){return ((pc^(pc>>5)^(pc>>11))&3)*4;}
@@ -323,13 +391,19 @@ struct Learner {
             margin=int(seen->e.margin);
         }else{
             if(mode!=1){
-                I projections=(f.n+1)*Features*net.d,rank=(f.n+1)*net.d;
-                I rounds=(projections+31)/32+(rank+31)/32;
-                ready=reserve(at,projections+rank,rounds,rounds+1);
+                const auto work=net.cost(f.n);
+                ready=reserve(at,work.macs,work.ii,work.latency);
                 if(ready==UINT32_MAX){++discards;return out;}
             }
             pick=(mode==1 || mode==3)?f.geometric():net.rank(f,margin);
             if(pick<0){++rejected;return out;}
+            // Matched rank swap keeps the neural abstention decision.
+            if(f.n>1 && (mode==0 || mode==4)){
+                ++multiKey;
+                const int other=f.geometric();
+                rankChanged+=other!=pick;
+                if(mode==4)pick=other;
+            }
         }
         if(updates.size()==Pending){++full;return out;}
         const auto &v=f.keys[pick];

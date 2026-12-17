@@ -1,6 +1,19 @@
 # Where can a neural prefetcher help?
 
-**[Latest results on routing, local attention and load wait](routing/README.md)** · [Figures](routing/Routing-and-Wait.pdf) · [Methods and commands](routing/methods.md) · [Discussion](routing/discussion.md)
+**[Selected Indicator, A and B](admission/README.md)** · [Online datapath](schedule/path.pdf) · [Graph measurements](groups/fixed_system.csv)
+
+On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. Against rules using the same paths and modeled compute delays it gave up 0.32% IPC and reduced traffic by 3.54%. The transfer and delayed-load tests use this same neural policy.
+
+
+**[B scheduling and pressure](schedule/README.md)** · [Whole-window Fast and Slow experiments](transfer/README.md) · [All results](producer/comparison_dual.csv)
+
+**[Neural decisions, producer heads and list width](producer/README.md)** · [Load readiness and retirement](critical/README.md)
+
+**[Observed address overlap and measured ROB stalls](groups/README.md)** · [Figures](groups/Fast-Slow-and-Retirement.pdf) · [Methods](groups/methods.md)
+
+**[Paired consumer forecasting and a smaller local Indicator](dual/README.md)** · [Figures](dual/Consumer-Forecasts.pdf) · [Methods](dual/methods.md) · [Discussion](dual/discussion.md)
+
+**[Earlier results on routing, local attention and load wait](routing/README.md)** · [Figures](routing/Routing-and-Wait.pdf) · [Methods and commands](routing/methods.md) · [Discussion](routing/discussion.md)
 
 **[Follow-up with multiple consumers and cache placement](lists/README.md)** · [Updated figures](lists/Address-Lists.pdf) · [Reproduction](lists/methods.md)
 
@@ -163,7 +176,7 @@ The first system screen included 16 joint configurations plus Fast on eight earl
 
 Fixed 1,024 won by only 0.25% IPC over adaptive 1,024. The fixed version therefore charges all six output scores but ignores the predicted timing class when determining reuse. The experiment supports reuse more strongly than any particular rule for expiration. Selection used the initial training seed and all early windows. The five later seeds measure sensitivity after that choice.
 
-[Protocol and changes](protocol.md) · [All screens](selection.csv) · [Final ranking](finalists.csv) · [Frozen settings](lock.json) · [Per-run fingerprints](runs.csv)
+[Protocol and changes](protocol.md) · [All screens](selection.csv) · [Early ranking and settings](finalists.csv) · [Measured early runs](tune.csv) · [Per-run fingerprints](runs.csv)
 
 ## Pressure and physical cost
 

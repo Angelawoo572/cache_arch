@@ -1,13 +1,11 @@
 """Redraw the comparison from the checked-in replay and frozen parameters."""
 
-import json
-
 import matplotlib as mpl
 
 mpl.use("Agg")
 import numpy as np
 from flat_report import DATA, models, only, rows
-from frozen_indicator import BUNDLE
+from frozen_indicator import load
 from matplotlib import pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
@@ -37,7 +35,7 @@ def panel(f, x, title, unit):
 
 
 def render(pdf, subset):
-    params = json.loads((BUNDLE / "indicator.json").read_text())
+    params, _ = load()
     spec = models()
     name = params["name"]
     labels = {

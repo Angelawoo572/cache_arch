@@ -1,6 +1,6 @@
 # Hardware budget for the joint prefetcher
 
-The [locked configuration](lock.json) uses **31,219 B (30.49 KiB)** above the always-on Fast pair with packed addresses and clocks. The wide estimate is **36,510 B (35.65 KiB)**. Both estimates include waiting operands, decision reuse, delayed evidence, physical ownership, translation jobs and the shared issue path. Both retain all three learned paths.
+The [top early configuration](finalists.csv) uses **31,219 B (30.49 KiB)** above the always-on Fast pair with packed addresses and clocks. The wide estimate is **36,510 B (35.65 KiB)**. Both estimates include waiting operands, decision reuse, delayed evidence, physical ownership, translation jobs and the shared issue path. Both retain all three learned paths.
 
 These settings use depth 2, up to 4 A lines, 4-cycle launch spacing, passive anchors 0, router `neural` and decision lifetime `fixed` with a 1024-cycle base. The same storage stays provisioned across bypasses and issue clamps. Removing the decision cache physically saves 1,808 B. Setting lifetime to zero only bypasses reuse in the provisioned design.
 

@@ -1,0 +1,71 @@
+{
+  "winner": "exposed_gate",
+  "rules": {
+    "control": {},
+    "exposed_gate": {
+      "gate": true
+    },
+    "shared": {
+      "decoder": {
+        "family": "shared",
+        "heads": 0,
+        "width": 4,
+        "goal": "residual",
+        "lr": 0.01,
+        "epoch": 12,
+        "mode": "sum",
+        "pairs_only": true
+      }
+    },
+    "one": {
+      "decoder": {
+        "family": "one",
+        "heads": 1,
+        "width": 4,
+        "goal": "residual",
+        "lr": 0.005,
+        "epoch": 6,
+        "mode": "max",
+        "pairs_only": true
+      }
+    },
+    "two": {
+      "decoder": {
+        "family": "two",
+        "heads": 2,
+        "width": 4,
+        "goal": "exposed",
+        "lr": 0.01,
+        "epoch": 12,
+        "mode": "max",
+        "pairs_only": false
+      }
+    },
+    "split": {
+      "decoder": {
+        "family": "two",
+        "heads": 2,
+        "width": 4,
+        "goal": "exposed",
+        "lr": 0.01,
+        "epoch": 12,
+        "mode": "max",
+        "pairs_only": false
+      },
+      "split": true
+    },
+    "joint": {
+      "decoder": {
+        "family": "two",
+        "heads": 2,
+        "width": 4,
+        "goal": "exposed",
+        "lr": 0.01,
+        "epoch": 12,
+        "mode": "max",
+        "pairs_only": false
+      },
+      "gate": true
+    }
+  }
+}

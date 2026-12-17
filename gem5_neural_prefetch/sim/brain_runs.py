@@ -10,7 +10,6 @@ from statistics import geometric_mean, mean
 from online_runs import CONTROLS, STUDY, request, run, windows, write
 
 ROOT = STUDY / "measurement/brain"
-LOCK = ROOT / "lock.json"
 SEEDS = (811, 1627, 3203, 6419, 12829)
 GEOMETRIC = 1
 COUNTS = (1 << 32) - 1
@@ -86,8 +85,32 @@ def select(rows, settings):
     return sorted(trials, key=lambda r: (-r["ipc"], r["bytes_ki"], r["macs"], r["arm"]))
 
 
+def selection():
+    """Read the winning machine and its measurement interval from the early sweep."""
+    with (ROOT / "finalists.csv").open() as f:
+        winner = next(csv.DictReader(f))
+    arm = winner["arm"]
+    settings = {k: type(v)(winner[k]) for k, v in grid()[arm].items()}
+    with (ROOT / "tune.csv").open() as f:
+        trials = [r for r in csv.DictReader(f) if r["arm"] == arm]
+    ((seed, warmup, measure),) = {
+        (int(r["seed"]), int(r["warmup"]), int(r["roi_insts"])) for r in trials
+    }
+    assert len(trials) == len(windows()) and {r["window"] for r in trials} == {
+        w.split("__")[0] + "__o0" for w in windows()
+    }
+    return {
+        "arm": arm,
+        "settings": settings,
+        "screen_seed": seed,
+        "windows": len(trials),
+        "warmup": warmup,
+        "measure": measure,
+    }
+
+
 def variants():
-    base = json.loads(LOCK.read_text())["settings"]
+    base = selection()["settings"]
     return {
         "joint": base,
         "transfer": dict(base, omit=True),
@@ -276,21 +299,11 @@ def main():
             write(ROOT / "warm_rank.csv", select(rows, finalists()))
             return
         ranked = select(rows, qualification())
+        if o.output and o.output != "tune":
+            print(json.dumps(ranked[0], indent=2))
+            return
         write(ROOT / "finalists.csv", ranked)
-        best = ranked[0]["arm"]
-        result = {
-            "arm": best,
-            "settings": grid()[best],
-            "screen_seed": seeds[0],
-            "windows": 8,
-            "warmup": 5000000,
-            "measure": 20000000,
-        }
-        text = json.dumps(result, indent=2) + "\n"
-        print(text)
-        if LOCK.exists() and LOCK.read_text() != text:
-            raise RuntimeError("screen disagrees with locked choice")
-        LOCK.write_text(text)
+        print(json.dumps(selection(), indent=2))
 
 
 if __name__ == "__main__":

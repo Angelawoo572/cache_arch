@@ -4,8 +4,8 @@ import json
 import subprocess
 import unittest
 
-from plan_io import EARLY, LATER, OUT, RAW, SEEDS, compile_source, read
-from plan_select import candidates
+from plan_io import EARLY, LATER, RAW, SEEDS, compile_source, read
+from plan_select import candidates, selection
 
 
 class PlanStudy(unittest.TestCase):
@@ -18,13 +18,19 @@ class PlanStudy(unittest.TestCase):
         )
         subprocess.run([RAW / "test_plan_engine"], check=True)
 
-    def test_lock(self):
-        lock = json.loads((OUT / "lock.json").read_text())
-        self.assertEqual(lock["joint"]["options"], candidates()[lock["joint"]["key"]])
+    def test_selection(self):
+        options = candidates()
+        contrasts = {r["variant"]: json.loads(r["config"]) for r in read("contrasts")}
+        selected = selection()
+        self.assertEqual(set(selected), {"joint", "reference", "routed", "autonomous", "full"})
+        for name, row in selected.items():
+            self.assertEqual(row["options"], options[row["key"]])
+            if name != "reference":
+                self.assertEqual(row["options"], contrasts[name])
         dev = read("dev")
         self.assertEqual({r["window"] for r in dev}, set(EARLY))
         self.assertTrue(set(EARLY).isdisjoint(LATER))
-        self.assertEqual(len(dev), len(EARLY) * len(SEEDS) * len(candidates()))
+        self.assertEqual(len(dev), len(EARLY) * len(SEEDS) * len(options))
         self.assertTrue(all(int(r["different"]) == 0 for r in read("parity")))
 
     def test_pairing(self):

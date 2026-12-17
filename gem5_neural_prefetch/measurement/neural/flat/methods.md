@@ -1,6 +1,6 @@
 # How the flat comparison works
 
-[Findings](README.md) · [Previous indicator study](../README.md) · [Frozen parameters](../frozen/indicator.json) · [Five-seed summary](summary.csv)
+[Findings](README.md) · [Previous indicator study](../README.md) · [Frozen parameters](../frozen/README.md) · [Five-seed summary](summary.csv)
 
 The earlier [broad search](../search.csv) included flat history in a single-seed diagnostic. Its highest-scoring flat models had additional raw features, different targets and much larger query costs. They had not gone through the five-seed dual-head replay. This comparison uses the same dual-head objective, state, scalar inputs, quantization and calibration method throughout.
 
@@ -39,6 +39,6 @@ python analysis/flat_replay.py --jobs 8
 python analysis/flat_report.py --write
 ~~~
 
-[Export](../../../analysis/flat_freeze.py) is separate from inference. The exporter writes a new candidate directory and refuses to overwrite an existing snapshot. The [runner](../../../analysis/frozen_indicator.py) never imports the trainer. It uses the checked-in manifest and weights, recompiles the pinned integer path on replay and compares the new streams with the published fingerprints. Re-running a sweep cannot silently replace the selected indicator.
+[Export](../../../analysis/flat_freeze.py) is separate from inference. The exporter writes a new candidate directory and refuses to overwrite an existing snapshot. The [runner](../../../analysis/frozen_indicator.py) reconstructs the settings from the early selection and compares the weight and stream fingerprints with the original address experiment. Re-running a sweep cannot silently replace the selected indicator.
 
 On either machine, `python3 analysis/flat_report.py --no-pr` reads the checked-in tables. `python3 analysis/flat_charts.py` rebuilds the plots with NumPy and Matplotlib.

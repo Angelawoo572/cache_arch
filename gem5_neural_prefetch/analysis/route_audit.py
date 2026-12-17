@@ -22,13 +22,14 @@ from route_trials import (
     windows,
     write,
 )
+from trace_io import read_trace
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def validate(row):
+def validate(row, warmup=5_000_000, measure=20_000_000):
     ident = {k: row[k] for k in ("arm", "seed", "window")}
     path = STUDY / row["run"]
     body = (path / "complete.json").read_bytes()
@@ -73,11 +74,11 @@ def validate(row):
         return int(row.get(k) or 0)
 
     if row["arm"] in CONTROLS:
-        assert val("warmup") == 5_000_000 and val("roi_insts") == 20_000_000
+        assert val("warmup") == warmup and val("roi_insts") == measure
         assert val("online_ticks") == val("period") * float(row["cycles"])
         assert math.isclose(float(row["ipc"]) * float(row["cycles"]), val("roi_insts"))
     else:
-        verify(row)
+        verify(row, measure, warmup)
     assert val("load_commits") == sum(
         val("load_" + k + "_returns") for k in ("cache", "fallback", "missing")
     )
@@ -116,11 +117,11 @@ def validate(row):
     }
 
 
-def sample(row):
-    r = validate(row)
+def sample(row, warmup=5_000_000, measure=20_000_000):
+    r = validate(row, warmup, measure)
     d = STUDY / row["run"] / "m5out"
     n = int(row["load_commits"])
-    wait = np.memmap(d / "head_wait.bin", dtype="<u8", mode="r")
+    wait = read_trace(d / "head_wait.bin", "<u8")
     assert len(wait) == n
     assert int(wait.sum()) == int(row["load_wait_ticks"])
     r["wait_sha256"] = digest(wait)

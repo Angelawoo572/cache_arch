@@ -35,11 +35,11 @@ inline unsigned lg(U v){return scale(31-__builtin_clz(1+unsigned(std::min<U>(409
 class C {
     struct Entry {
         U pc=0,line=0;
-        I at=0,lastGap=0,interval=0,service=0;
+        I at=0,lastGap=0,interval=0,service=0,exposure=0;
         unsigned count=0,run=0,gaps=0,late=0,stride=0,spp=0,local=0,linked=0;
         int step=0;
     };
-    struct Write {U pc,line; I at,ready,service; unsigned flags;};
+    struct Write {U pc,line; I at,ready,service; unsigned flags; I exposure=0;};
     std::array<Entry,Slots> entries{};
     std::array<Write,Writes> pending{};
     I head=0,size=0,free=0,delay=3,shift=2;
@@ -73,6 +73,10 @@ class C {
             e.late=((e.late<<1)|bool(u.flags&2))&255;
             e.stride=((e.stride<<1)|bool(u.flags&4))&255;
             e.spp=((e.spp<<1)|bool(u.flags&8))&255;
+            // Optional sibling arbitration. Use the same strict publication
+            // order and smoothing factor as the service history. Zero is data.
+            e.exposure=e.count ? int(e.exposure)+(int(u.exposure)-int(e.exposure))/int(1u<<shift)
+                               : u.exposure;
             e.at=u.at;e.line=u.line;e.service=smooth(e.service,u.service);
             e.count=std::min(8u,e.count+1);
             head=(head+1)%Writes;--size;
@@ -105,13 +109,17 @@ class C {
         }
         return x;
     }
+    I exposure(U pc)const{
+        const auto &e=entries[slot(pc)];
+        return e.pc==pc?e.exposure:0;
+    }
     unsigned consumerNeed(I t,U pc){
         publish(t);
         const auto &e=entries[slot(pc)];
         return e.pc==pc?__builtin_popcount(e.gaps):0;
     }
     Input observe(I t,U pc,U va,unsigned width,unsigned service,
-                  unsigned flags,bool rescued,const Edge &edge,bool linkedUse=false){
+                  unsigned flags,bool rescued,const Edge &edge,bool linkedUse=false,I exposure=0){
         publish(t);
         Input x{};
         x[0]=32*bool(edge.consumer);x[1]=32*bool((flags&3)||rescued);
@@ -136,7 +144,8 @@ class C {
         else{
             I start=std::max(t,free);free=start+1;
             pending[(head+size)%Writes]={pc,va>>6,t,start+delay,service,
-                                        (flags&15u)|(unsigned(rescued)<<4)|(unsigned(linkedUse)<<5)};
+                                        (flags&15u)|(unsigned(rescued)<<4)|(unsigned(linkedUse)<<5),
+                                        std::min(4095u,exposure)};
             ++size;
         }
         return x;

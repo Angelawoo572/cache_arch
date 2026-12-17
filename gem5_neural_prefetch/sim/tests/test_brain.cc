@@ -180,10 +180,14 @@ void sharedRoot(const std::string &config,bool allow){
     for(Word i=0;i<3;i++){
         Word id=5+i*19;
         r.load(0x4125,root+4*i,id); r.step(24);
+        r.path.retired(r.mem.now-1);
         r.load(0x4373,base+4*id,0); r.step(24);
+        r.path.retired(r.mem.now-6);
         r.load(0x4499,2*base+8*id,0); r.step(24);
     }
-    Word predicted=root+4*(3+8);
+    bool fast=config.find("pre_")==0;
+    bool scheduled=config.find("schedule_")==0 || fast;
+    Word predicted=root+4*(3+(scheduled?64:8));
     r.mem.data[predicted]=123;
     r.load(0x4125,root+12,99);
     r.step(96);
@@ -202,7 +206,39 @@ void sharedRoot(const std::string &config,bool allow){
     }
     assert(r.get("authorized_links")==2 && r.get("list_children")==1);
     assert((r.mem.reads==V{predicted}));
-    assert((r.mem.translations==V{predicted,base+4*123,2*base+8*123}));
+    if(config=="pressure")assert(r.get("sched_relax_commit")==1);
+    if(scheduled){
+        assert(r.get("sched_child_link_first")==2);
+        assert(r.get("sched_child_link_launch_retry")==!fast);
+        assert(r.get("sched_child_link_wait_cycles")==Word(fast?0:4));
+    }
+    if(fast || config=="schedule_2" || config=="schedule_4"){
+        assert(r.get("sched_reversed")==1);
+        assert((r.mem.translations==V{predicted,2*base+8*123,base+4*123}));
+    }else assert((r.mem.translations==V{predicted,base+4*123,2*base+8*123}));
+}
+void pressureGate(){
+    Fixture r("relax");
+    for(unsigned i=0;i<256;i++){
+        r.path.pressureSample(true);
+        r.load(1,root,0);
+        r.step(4);
+    }
+    assert(r.get("pressure_queries")==1 && r.get("pressure_open")==1);
+    assert(r.get("pressure_macs")==9 && r.get("mac_indicator")==9);
+    ::route::Pressure gate;
+    gate.configure(4,"pressure_head");
+    std::map<std::string,Word> count;
+    for(unsigned t=0;t<2048;t++){
+        gate.limited=t<1024;
+        gate.observe(t,0,0,false,0,false,[=](unsigned mac,unsigned ii,unsigned latency){
+            assert(mac==9 && ii==2);
+            return t+latency;
+        },count);
+        assert(gate.grant(t)==(t>1030));
+    }
+    assert(gate.grant(2054) && !gate.grant(2055));
+    assert(count["pressure_open"]==1 && count["pressure_queries"]==2);
 }
 void localGate(){
     Fixture r("local");
@@ -292,6 +328,9 @@ int main(){
     }
     producerPosition(false);producerPosition(true);spatial();sharedRoot("list_yes",true);sharedRoot("list_no",false);
     sharedRoot("child",true);localGate();
+    for(unsigned i=0;i<5;i++)sharedRoot("schedule_"+std::to_string(i),true);
+    sharedRoot("pressure",true);pressureGate();
+    for(unsigned i=0;i<3;i++)sharedRoot("pre_"+std::to_string(i),true);
     for(unsigned mode:{2,3,4})declinedObservation(mode);
     Fixture temporal("temporal");
     temporal.load(1,root,0);

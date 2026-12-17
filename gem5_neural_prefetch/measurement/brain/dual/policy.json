@@ -1,0 +1,32 @@
+{
+  "shared": {
+    "family": "shared",
+    "heads": 0,
+    "width": 4,
+    "goal": "residual",
+    "lr": 0.01,
+    "epoch": 12,
+    "mode": "sum",
+    "pairs_only": true
+  },
+  "one": {
+    "family": "one",
+    "heads": 1,
+    "width": 4,
+    "goal": "residual",
+    "lr": 0.005,
+    "epoch": 6,
+    "mode": "max",
+    "pairs_only": true
+  },
+  "two": {
+    "family": "two",
+    "heads": 2,
+    "width": 4,
+    "goal": "exposed",
+    "lr": 0.01,
+    "epoch": 12,
+    "mode": "max",
+    "pairs_only": false
+  }
+}

@@ -1,0 +1,2 @@
+spmv nnz 6289976 sum 0x1.10e38848p+10 checksum 01f9c24310c22325
+stencil steps 4 sum 0x1.fe4d4d13b9ap+21 checksum d20ff06cce222325

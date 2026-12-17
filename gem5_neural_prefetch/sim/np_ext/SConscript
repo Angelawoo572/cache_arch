@@ -7,3 +7,12 @@ if env['CONF']['BUILD_ISA']:
     Source('np_spp_guard.cc')
     SimObject('NpM9.py', sim_objects=['NpM9Cache', 'NpM9Stride', 'NpM9Spp', 'NpM9Sink', 'NpM9'])
     Source('np_m9.cc')
+    # The pinned Linux x86 O3 LSQ hands a completed load to IEW here.
+    # Keep the backend perturbation out of normal builds.
+    import os
+    if os.getenv('NP_HOLD_BUILD') == '1':
+        symbol = '_ZN4gem52o33IEW12instToCommitERKNS_14RefCountingPtrINS0_7DynInstEEE'
+        env.Append(LINKFLAGS=['-Wl,--wrap=' + symbol])
+        Source('brain_hold.cc')
+    else:
+        Source('brain_hold_off.cc')

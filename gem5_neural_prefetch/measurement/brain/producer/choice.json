@@ -1,0 +1,65 @@
+{
+  "winner": "no_root_gate",
+  "arms": {
+    "replay": {},
+    "no_gate": {
+      "bypass": [
+        1,
+        1
+      ]
+    },
+    "no_local_gate": {
+      "bypass": [
+        1,
+        0
+      ]
+    },
+    "no_root_gate": {
+      "bypass": [
+        0,
+        1
+      ]
+    },
+    "quick_rules": {
+      "bypass": [
+        1,
+        1
+      ],
+      "counts": true
+    },
+    "single": {
+      "list": [
+        1,
+        1
+      ]
+    },
+    "store4": {
+      "list": [
+        4,
+        2
+      ]
+    },
+    "three": {
+      "list": [
+        4,
+        3
+      ]
+    },
+    "four": {
+      "list": [
+        4,
+        4
+      ]
+    },
+    "h2": {
+      "heads": 2
+    },
+    "h4": {
+      "heads": 4
+    },
+    "both_heads": {
+      "heads": 2,
+      "local": "attention2"
+    }
+  }
+}

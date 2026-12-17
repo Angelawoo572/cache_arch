@@ -37,7 +37,7 @@ def main():
     p.add_argument("--jobs", type=int, default=8)
     p.add_argument("--summary-only", action="store_true")
     opt = p.parse_args()
-    if not (ROOT / "lock.json").exists() and not opt.summary_only:
+    if not (ROOT / "finalists.csv").exists() and not opt.summary_only:
         subprocess.run(
             [sys.executable, "sim/brain_runs.py", "tune", "--jobs", str(opt.jobs)], check=True
         )

@@ -1,6 +1,7 @@
-"""Inspect or reproduce the one frozen gate. The replay uses no training code or labels."""
+"""Reproduce the historical gate from its measured selection without fitting it again."""
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -41,11 +42,40 @@ def verify(path, expected):
         raise ValueError(f"Content differs from the frozen indicator: {path}")
 
 
+def historical():
+    """Recover the original replay inputs from the calibration results and stream audit."""
+    from flat_freeze import DATA, parameters
+
+    data, _ = parameters()
+    data["windows"] = []
+    with (DATA / "stream_audit.csv").open() as f:
+        for row in csv.DictReader(f):
+            name = row["window"]
+            data["windows"].append(
+                {
+                    "window": name,
+                    "period": int(row["period"]),
+                    "enable_tick": int(row["enable_tick"]),
+                    "input_sha256": {k: row[k] for k in inputs(name)},
+                    "output_sha256": {k: row[k] for k in FILES},
+                    "counts": {k: int(row[k]) for k in COUNTS},
+                }
+            )
+    key = json.loads((STUDY / "measurement/address/predictor.json").read_text())["gate"]
+    encoded = (json.dumps(data, indent=2) + "\n").encode()
+    if hashlib.sha256(encoded).hexdigest() != key:
+        raise ValueError("The replay settings or stream fingerprints differ from the address study")
+    return data, key
+
+
 def load(path=BUNDLE):
-    manifest = path / "indicator.json"
-    key = (path / "indicator.sha256").read_text().split()[0]
-    verify(manifest, key)
-    data = json.loads(manifest.read_text())
+    if path == BUNDLE:
+        data, key = historical()
+    else:
+        manifest = path / "indicator.json"
+        key = (path / "indicator.sha256").read_text().split()[0]
+        verify(manifest, key)
+        data = json.loads(manifest.read_text())
     verify(path / "weights.txt", data["weights_sha256"])
     for filename, checksum in data["source_sha256"].items():
         verify(SOURCE / filename, checksum)

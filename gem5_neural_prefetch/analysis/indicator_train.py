@@ -6,7 +6,6 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from indicator_data import OUT, RAW, read, save, windows
-from sklearn.tree import DecisionTreeRegressor
 
 CFG = json.loads((OUT / "design.json").read_text())
 NAMES = [
@@ -153,6 +152,8 @@ def tree_data(model, cols):
 
 
 def trial(job, verify=None):
+    from sklearn.tree import DecisionTreeRegressor
+
     name, group, target, depth, tag, holdout = job
     cols = SETS[group]
     folds = sorted({kernel(w) for w in CACHE}) if holdout else ["all"]

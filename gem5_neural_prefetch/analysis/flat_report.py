@@ -1,4 +1,4 @@
-"""Recompute the published comparison from seed-level CSVs using the standard library."""
+"""Recompute the published comparison from seed-level CSVs and the verified historical fit."""
 
 import argparse
 import csv

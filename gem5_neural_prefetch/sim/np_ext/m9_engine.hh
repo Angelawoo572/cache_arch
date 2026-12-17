@@ -117,7 +117,10 @@ struct Request {
 
 class Engine {
     enum Op { Observe, Feedback, Root, Tap, Link, Translate, Probe, Read, Wait, Authorize };
-    struct Observation {bool cross=false, probed=false, active=false;};
+    struct Observation {
+        bool cross=false, probed=false, active=false;
+        Word firstLink=Never; // Diagnostic only, one timestamp per marked proposal.
+    };
     using Mark=std::shared_ptr<Observation>;
     using Chain = std::array<Relation,2>;
     struct Branch {
@@ -146,6 +149,56 @@ class Engine {
         Mark mark{}; // simulator attribution only
         unsigned slots() const {return siblings?1+siblings->n:1;}
     };
+    // Simulator counters only. One failed enqueue counts once even for a
+    // multi-slot root. Keep Link launch spacing separate from the transform
+    // pipeline (linkFree) and the output FIFO (issue_full).
+    struct Schedule {
+        std::array<Word,Authorize+1> full{};
+        Word issueFull=0, retryFull=0, first=0, retry=0, busy=0, busyFirst=0;
+        Word denied=0, launch=0, launchRetry=0, waitCycles=0;
+        Word expiredFirst=0, expiredLaunch=0, expiredRetry=0, atDeadline=0;
+        Word busyTransform=0, busyTranslate=0, busyProbe=0, busyRead=0, busyOther=0;
+        void busyExpiry(Op op) {
+            if (op==Link) ++busyTransform;
+            else if (op==Translate) ++busyTranslate;
+            else if (op==Probe || op==Wait) ++busyProbe;
+            else if (op==Read) ++busyRead;
+            else ++busyOther;
+        }
+    };
+    bool tracingSchedule=false;
+    std::array<Schedule,4> schedules{};
+    Schedule &scheduleCounts(unsigned source) {
+        return schedules[source==PointerPlan?0:source==ChildPlan?1:source==LocalPlan?2:3];
+    }
+    enum class Visit { Busy, Denied, Launch };
+    void countLink(Word now,const Job &j,Visit result) {
+        auto &s=scheduleCounts(j.source);
+        // Every learned Link has its own proposal mark. Conventional links
+        // skip the launch meter and have no retries.
+        const bool retry=j.mark && j.mark->firstLink!=Never;
+        if (retry) ++s.retry;
+        else {
+            if (j.mark) j.mark->firstLink=now;
+            ++s.first;
+            s.expiredFirst+=now>j.expires;
+        }
+        if (result==Visit::Busy) {
+            ++s.busy;
+            s.busyFirst+=!retry;
+        } else if (result==Visit::Denied) {
+            ++s.denied;
+        } else {
+            ++s.launch;
+            s.expiredLaunch+=now>j.expires;
+            s.atDeadline+=now==j.expires;
+            if (retry) {
+                ++s.launchRetry;
+                s.expiredRetry+=now>j.expires;
+                s.waitCycles+=now-j.mark->firstLink;
+            }
+        }
+    }
     struct Stream {
         Word pc=0, va=0, ppn=0, delta=0;
         unsigned bytes=0;
@@ -253,7 +306,14 @@ class Engine {
         port.trace(stage,reason,j.id,j.seq,physical ? j.pa : j.va,physical);
     }
     bool enqueue(Word due, Job j) {
-        if (occupied+j.slots()>Slots) { ++stats.jobs_full; return false; }
+        if (occupied+j.slots()>Slots) {
+            if (tracingSchedule) {
+                auto &s=scheduleCounts(j.source);
+                ++s.full[j.op];
+                if (j.op==Link && j.mark && j.mark->firstLink!=Never) ++s.retryFull;
+            }
+            ++stats.jobs_full; return false;
+        }
         occupied+=j.slots();
         if (j.mark) j.mark->active=true;
         jobs.emplace(due,j);
@@ -266,7 +326,11 @@ class Engine {
     bool schedule(Word now, Job j, Op op, Word &free, unsigned latency) {
         const Word start=std::max(now,free);
         j.op=op;
-        if (start+latency>j.expires) { ++stats.expired; return false; }
+        if (start+latency>j.expires) {
+            if (tracingSchedule && now+latency<=j.expires)
+                scheduleCounts(j.source).busyExpiry(op);
+            ++stats.expired; return false;
+        }
         if (!enqueue(start+latency,j)) return false;
         free=start+1;
         return true;
@@ -382,7 +446,11 @@ class Engine {
             const auto &chain=i?j.siblings->entries[i-1].chain:j.chain;
             if (!allow(now,chain[0])) continue;
             const Word start=std::max(now,linkFree);
-            if (start+LinkCycles>j.expires) {++stats.expired;continue;}
+            if (start+LinkCycles>j.expires) {
+                if (tracingSchedule && now+LinkCycles<=j.expires)
+                    scheduleCounts(ChildPlan).busyExpiry(Link);
+                ++stats.expired;continue;
+            }
             linkFree=start+1;
             ready=start+LinkCycles;
             lanes[n++]={chain[0].apply(value),chain};
@@ -537,6 +605,7 @@ class Engine {
             }
             ++stats.duplicates; log(j,2,3,true);
         } else if (out.size()>=planQueue) {
+            if (tracingSchedule) ++scheduleCounts(j.source).issueFull;
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
             out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal});
@@ -568,9 +637,14 @@ class Engine {
           case Tap: tap(now,j); break;
           case Link:
             if(j.source>=LocalPlan && now<nextPlan){
+                if (tracingSchedule) countLink(now,j,Visit::Busy);
                 enqueue(nextPlan,j);break;
             }
-            if(j.source>=LocalPlan && !permitLaunch(now)){++stats.trigger_drops;break;}
+            if(j.source>=LocalPlan && !permitLaunch(now)){
+                if (tracingSchedule) countLink(now,j,Visit::Denied);
+                ++stats.trigger_drops;break;
+            }
+            if (tracingSchedule) countLink(now,j,Visit::Launch);
             request(now,j); break;
           case Translate: {
             auto result=port.translate(j.va,j.pc,j.pa);
@@ -591,6 +665,8 @@ class Engine {
             if (now<probeFree) {
                 ++stats.probe_busy;
                 if (probeFree>j.expires) {
+                    if (tracingSchedule && now<=j.expires)
+                        scheduleCounts(j.source).busyExpiry(j.op);
                     ++stats.expired;
                     if (j.op==Probe) log(j,2,8,false);
                 } else {
@@ -652,7 +728,55 @@ class Engine {
             !c.distance || c.distance>128 || !c.lifetime || c.starts>15)
             throw std::invalid_argument("invalid M9 traversal limits");
     }
+    // Enable before warmup. Reset only the totals at the ROI boundary.
+    // A warmup survivor can retry in the ROI. Its first visit remains dated
+    // to warmup and its entire wait is credited at launch.
+    void traceSchedule() {tracingSchedule=true;}
+    void resetSchedule() {schedules={};}
+    void reportSchedule(std::map<std::string,Word> &fields) const {
+        if (!tracingSchedule) return;
+        static constexpr const char *sources[]={"root","child","local","other"};
+        static constexpr const char *stages[]={"observe","feedback","root","tap","link",
+                                                "translate","probe","read","wait","authorize"};
+        for (unsigned i=0;i<schedules.size();++i) {
+            const auto &s=schedules[i];
+            const auto p=std::string("sched_")+sources[i]+"_";
+            Word full=0;
+            for (unsigned k=0;k<s.full.size();++k) {
+                full+=s.full[k];
+                fields[p+"jobs_full_"+stages[k]]=s.full[k];
+            }
+            fields[p+"jobs_full"]=full;
+            fields[p+"issue_full"]=s.issueFull;
+            fields[p+"link_retry_full"]=s.retryFull; // Subset of jobs_full_link.
+            // Every visit has one outcome (busy, denied or launch). A launch
+            // enters request() before address checks or translation. Waiting
+            // time counts once per launched job, across all its busy visits.
+            fields[p+"link_first"]=s.first;
+            fields[p+"link_retry"]=s.retry;
+            fields[p+"link_busy"]=s.busy;
+            fields[p+"link_busy_first"]=s.busyFirst;
+            fields[p+"link_denied"]=s.denied;
+            fields[p+"link_launch"]=s.launch;
+            fields[p+"link_launch_retry"]=s.launchRetry;
+            fields[p+"link_wait_cycles"]=s.waitCycles;
+            // Strictly past expiry. At equality even one translation cycle
+            // cannot fit, so those launches get their own disjoint count.
+            fields[p+"link_expired_first"]=s.expiredFirst;
+            fields[p+"link_expired_launch"]=s.expiredLaunch;
+            fields[p+"link_expired_retry"]=s.expiredRetry;
+            fields[p+"link_at_deadline"]=s.atDeadline;
+            // Only resource conflicts that turn an in-time stage into a
+            // deadline rejection. Probe includes repeat line checks.
+            fields[p+"busy_expired_transform"]=s.busyTransform;
+            fields[p+"busy_expired_translate"]=s.busyTranslate;
+            fields[p+"busy_expired_probe"]=s.busyProbe;
+            fields[p+"busy_expired_read"]=s.busyRead;
+            fields[p+"busy_expired_other"]=s.busyOther;
+        }
+    }
     void wakePlan(Word due) {port.wake(due);}
+    static constexpr unsigned jobCapacity() {return Slots;}
     static constexpr unsigned packetCapacity() {return Queue;}
     void learnedLimits(unsigned spacing,unsigned capacity,unsigned budget) {
         planInterval=spacing;planQueue=capacity;planLimit=budget;

@@ -42,7 +42,7 @@ def record(row, params, temp, reference):
     }
 
 
-def export(path, jobs):
+def parameters():
     # The historical reference seed predates all model selection. Never rank seeds.
     seed = CFG["seed"]
     (name,) = [r["name"] for r in read(DATA / "selection.csv") if r["selected"] == "1"]
@@ -82,6 +82,12 @@ def export(path, jobs):
         "weights_sha256": digest(model),
         "source_sha256": {k: digest(SOURCE / k) for k in SOURCES},
     }
+    return params, model
+
+
+def export(path, jobs):
+    params, model = parameters()
+    name, seed = params["name"], params["seed"]
     reference = {
         r["window"]: r
         for r in read(DATA / "windows.csv")

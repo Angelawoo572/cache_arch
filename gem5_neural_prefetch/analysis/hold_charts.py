@@ -1,0 +1,196 @@
+"""Illustrate the measured backend intervention and paired cycle changes."""
+
+import argparse
+import csv
+from pathlib import Path
+
+import numpy as np
+from address_charts import AMBER, COBALT, DIM, GRID, INK, TEAL, plt, sheet
+from list_charts import PURPLE, label
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import FancyBboxPatch
+from matplotlib.ticker import MaxNLocator
+
+OUT = Path(__file__).resolve().parents[1] / "measurement/brain/critical"
+MODEL = "root_broad"
+
+
+def draw(f, stem, pdf=None):
+    f.texts[0].set_text("GEM5    /    LOAD READINESS")
+    f.canvas.draw()
+    for t in f.texts:
+        box = t.get_window_extent(f.canvas.get_renderer())
+        assert box.x0 >= 0 and box.x1 < f.bbox.xmax, t.get_text()
+    f.savefig(OUT / (stem + ".png"), dpi=144)
+    if pdf:
+        pdf.savefig(f)
+    plt.close(f)
+
+
+def method(pdf):
+    f = sheet(
+        "01    /    INTERVENTION",
+        "Does earlier data let the core finish sooner?",
+        "Follow the same retired loads in both executions. Only the test harness sees the recorded timing difference.",
+        "All instructions still execute. The prefetcher sees the actual cache response. The injected delay holds no memory queue entry.",
+    )
+    a = f.add_axes([0.043, 0.122, 0.914, 0.633])
+    a.set(xlim=(0, 1), ylim=(0, 1))
+    a.axis("off")
+
+    def box(x, y, w, title, detail, c):
+        a.add_patch(
+            FancyBboxPatch(
+                (x, y),
+                w,
+                0.154,
+                boxstyle="round,pad=0.005,rounding_size=0.012",
+                facecolor=c + "0C",
+                edgecolor=c,
+                linewidth=1.1,
+            )
+        )
+        a.text(
+            x + w / 2, y + 0.101, title, ha="center", size=12.5, color=c, weight="bold", va="center"
+        )
+        a.text(x + w / 2, y + 0.045, detail, ha="center", size=10.7, color=INK, va="center")
+
+    def arrow(x, y, x1, y1):
+        a.annotate(
+            "",
+            xy=(x1, y1),
+            xytext=(x, y),
+            arrowprops={"arrowstyle": "-|>", "lw": 1.3, "color": DIM, "mutation_scale": 15},
+        )
+
+    a.text(
+        0.006,
+        0.941,
+        "1    Select the loads and measure the delay",
+        weight="bold",
+        size=15,
+        color=INK,
+    )
+    box(0.008, 0.719, 0.287, "Fast late or missed", "Neither D32 nor ML was timely", TEAL)
+    box(0.352, 0.719, 0.287, "Match the load", "Same ordinal, PC and byte address", COBALT)
+    box(0.696, 0.719, 0.296, "Measure each service time", "First issue to data arrival", PURPLE)
+    arrow(0.301, 0.795, 0.346, 0.795)
+    arrow(0.645, 0.795, 0.690, 0.795)
+    a.text(
+        0.006,
+        0.606,
+        "2    Rerun gem5 and delay result visibility on the faster side",
+        weight="bold",
+        size=15,
+        color=INK,
+    )
+    box(0.008, 0.384, 0.188, "Data returns", "Normal cache path", TEAL)
+    box(0.254, 0.384, 0.203, "Delay notification", "Service advantage", AMBER)
+    box(0.519, 0.384, 0.203, "Writeback", "Wake dependents", COBALT)
+    box(0.782, 0.384, 0.210, "Retirement", "Observe ROB stalls", PURPLE)
+    for x, y in ((0.202, 0.248), (0.463, 0.513), (0.728, 0.776)):
+        arrow(x, 0.462, y, 0.462)
+    a.text(
+        0.005,
+        0.258,
+        "3    Compare each rerun with its own original execution",
+        weight="bold",
+        size=15,
+        color=INK,
+    )
+    box(0.008, 0.037, 0.287, "Target loads", "Extra cycles at the ROB head", TEAL)
+    box(0.352, 0.037, 0.287, "Dependent loads", "Change in issue time after return", COBALT)
+    box(0.696, 0.037, 0.296, "Measured window", "Change in elapsed CPU cycles", PURPLE)
+    draw(f, "intervention", pdf)
+
+
+def table(stem):
+    with (OUT / (stem + ".csv")).open() as fp:
+        data = list(csv.DictReader(fp))
+    assert {r["model"] for r in data} == {MODEL}
+    return {(r["case"], r["scope"]): r for r in data}
+
+
+def axis(f, left, name, ws):
+    a = f.add_axes([left, 0.198, 0.352, 0.471])
+    a.set_title(name, loc="left", size=14, pad=14, weight="bold")
+    a.set_yticks(range(len(ws)), [label(w) for w in ws])
+    a.set_ylim(len(ws) - 0.5, -0.5)
+    a.axvline(0, color=DIM, lw=1)
+    a.axhline(len(ws) - 1.5, color=GRID, lw=1)
+    a.grid(axis="x", color=GRID, lw=0.8)
+    a.tick_params(length=0, pad=7, labelsize=10.3)
+    a.xaxis.set_major_locator(MaxNLocator(5))
+    a.set_axisbelow(True)
+    return a
+
+
+def asymmetric(pdf, t, ws):
+    f = sheet(
+        "02    /    SENSITIVITY",
+        "What happens when a load gives up its timing advantage?",
+        "Delay the earlier result in each comparison between the broad neural root gate and conventional D32.",
+        "Each intervention has its own baseline and load set. The difference describes sensitivity and cannot be added to the original IPC gain.",
+    )
+    for i, (field, title) in enumerate(
+        (("elapsed", "Elapsed CPU cycles"), ("delta_zero", "Cycles with no retirement"))
+    ):
+        a = axis(f, 0.121 + 0.477 * i, title, ws)
+        for j, (k, name, c) in enumerate(
+            (("restore", "Delay ML", TEAL), ("reverse", "Delay D32", PURPLE))
+        ):
+            r = [t[k, w] for w in ws]
+            v = np.array([float(x[field]) for x in r]) / 1e6
+            e = np.array([float(x[field + "_sd"]) for x in r]) / 1e6
+            a.errorbar(
+                v,
+                np.arange(len(ws)) + (0.14 if j else -0.14),
+                xerr=e,
+                fmt="o",
+                capsize=2.5,
+                color=c,
+                ms=5.7,
+                label=name,
+            )
+        a.set_xlabel("Change in millions of cycles, mean ± SD", labelpad=10)
+        if not i:
+            a.legend(loc="lower left", bbox_to_anchor=(-0.24, 1.10), frameon=False, ncol=2)
+    draw(f, "sensitivity", pdf)
+
+
+def pairs(pdf, t, ws):
+    f = sheet(
+        "03    /    MATCHED LOADS",
+        "Does a prior stall identify a more sensitive load?",
+        "Match the planned dose for two groups. Did delaying loads that stalled retirement under Fast cost ML more time?",
+        "The first training seed supplies this diagnostic. Match by PC and service bins. One-cycle perturbations can shift later queueing.",
+    )
+    for i, (case, title) in enumerate(
+        (
+            ("exposed_minus_hidden", "Matched service differences"),
+            ("exposed_one_minus_hidden_one", "One cycle per target"),
+        )
+    ):
+        a = axis(f, 0.121 + 0.477 * i, title, ws)
+        v = np.array([float(t[case, w]["elapsed"]) for w in ws]) / 1000
+        a.scatter(v, np.arange(len(ws)), color=TEAL, s=36)
+        a.set_xlabel("Exposed minus hidden (thousand CPU cycles)", labelpad=10)
+    draw(f, "matched", pdf)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--method-only", action="store_true")
+    if p.parse_args().method_only:
+        method(None)
+        return
+    changes = table("changes")
+    ws = sorted({w for _, w in changes if w != "all"}) + ["all"]
+    with PdfPages(OUT / "Load-Readiness.pdf") as pdf:
+        method(pdf)
+        asymmetric(pdf, changes, ws)
+        pairs(pdf, table("paired"), ws)
+
+
+if __name__ == "__main__":
+    main()

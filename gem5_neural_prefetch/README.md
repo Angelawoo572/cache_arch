@@ -1,6 +1,21 @@
 # Prefetching dependent memory accesses in gem5
 
-**[Latest gem5 results](measurement/brain/routing/README.md)** · [Figures](measurement/brain/routing/Routing-and-Wait.pdf) · [Methods](measurement/brain/routing/methods.md) · [Discussion](measurement/brain/routing/discussion.md)
+**[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/groups/fixed_system.csv)
+
+On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP** and **7.47% over D32**. It used 22.63% more DRAM traffic per instruction than D32. Against rules using the same paths and modeled compute delays it gave up 0.32% IPC and reduced traffic by 3.54%. The transfer and delayed-load tests use this same neural policy.
+
+
+**[Fixed neural design, conventional baselines and internal rule controls](measurement/brain/groups/neural_vs_rules.md)** · [IPC by workload](measurement/brain/groups/baselines.csv) · [Accuracy, coverage, timeliness and costs](measurement/brain/groups/fixed_system.csv)
+
+**[B launch timing and the pressure Indicator](measurement/brain/schedule/README.md)** · [Whole-window tests and additional workloads](measurement/brain/transfer/README.md) · [One table across designs](measurement/brain/producer/comparison_dual.csv)
+
+**[Fast, A and B in gem5](measurement/brain/groups/README.md)** · [Address replay and ROB figures](measurement/brain/groups/Fast-Slow-and-Retirement.pdf) · [Two-consumer forecasts](measurement/brain/dual/README.md) · [Neural architecture](measurement/brain/dual/architecture.png) · [Discussion](measurement/brain/dual/discussion.md)
+
+[Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md)
+
+## Earlier routing and timing study
+
+**[Routing and timing results](measurement/brain/routing/README.md)** · [Figures](measurement/brain/routing/Routing-and-Wait.pdf) · [Methods](measurement/brain/routing/methods.md) · [Discussion](measurement/brain/routing/discussion.md)
 
 The neural Indicator observes selected declines to keep the local predictor active. Its producer gate considers both consumers before granting a shared read. A predicts nearby lines and can also choose a future index position. B uses the returned value to generate consumer addresses. The early-selected wait MLP improved IPC by **39.78% over Stride plus SPP and 3.78% over conventional D32** across eight later windows and five seeds. It beat D32 in five windows and used 21.40% more DRAM traffic. Keeping the three neural components and using a fixed lead at producer completion gained 6.76% over D32 and won six windows. Matching D32's 32 output slots brought that gain to 6.89% with the same six wins. [Design](measurement/brain/routing/producer_path.png) · [Per-window results](measurement/brain/routing/scorecard.png)
 

@@ -1,0 +1,4 @@
+heads,dim,parameters,lut_bytes,scratch_bytes,bytes,divider_lanes,macs_1,ii_1,latency_1,macs_2,ii_2,latency_2,macs_8,ii_8,latency_8
+1,4,68,0,108,176,0,72,3,4,108,4,5,324,11,12
+2,4,136,128,128,393,9,144,38,39,216,44,45,648,74,75
+4,4,272,128,128,529,9,288,76,77,432,88,89,1296,148,149
