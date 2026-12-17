@@ -8,7 +8,7 @@ from brain_results import group, means
 from group_audit import check_by_window
 from group_trials import STUDY, read, write
 from hold_design import audit, stream
-from hold_trials import CONTROL, OUT, keys
+from hold_trials import CONTROL, OUT, REPLICA, keys
 from list_results import exact
 from trace_io import read_trace
 
@@ -75,8 +75,7 @@ def request_changes(row, src):
 def observe(job):
     row, src = job
     stamp = audit(row)
-    # The observer run reproduced the archived ROB, demand and fill hashes.
-    # Compare each intervention against that same unperturbed executable.
+    # Each intervention uses its own host’s undelayed observer as the baseline.
     assert src["case"] == "observe"
     assert src["arm"] == (CONTROL if row["case"] == "reverse" else row["model"])
     assert src["arm"] == row["arm"] and src["window"] == row["window"]
@@ -185,6 +184,11 @@ def main():
         idx = exact(
             read(OUT / "observe.csv") + (read(OUT / "repeat.csv") if o.phase == "confirm" else [])
         )
+        if REPLICA:
+            for phase in ("observe", "repeat") if o.phase == "confirm" else ("observe",):
+                for stamp in read(OUT / (phase + "_audit.csv")):
+                    original = idx[stamp["arm"], stamp["seed"], stamp["window"]]
+                    assert original["run"].endswith(stamp["manifest"][:16])
         data = read(OUT / (o.phase + ".csv"))
         expected = set(keys(o.phase))
         assert (

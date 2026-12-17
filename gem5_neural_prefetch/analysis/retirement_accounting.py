@@ -9,9 +9,9 @@ import matplotlib.pyplot as plt
 from admission_report import ARM, label
 from group_trials import OUT as GROUPS
 from group_trials import SEEDS, read, windows, write
+from hold_trials import OUT, REPLICA
 from list_results import exact
 
-OUT = GROUPS.parent / "critical"
 STALL = ("pending", "preissue", "returned", "nonload", "orphan")
 CATEGORIES = ("cycles", *STALL, "retiring", "other")
 
@@ -37,8 +37,12 @@ def checked(folder, stem, arm):
 
 
 def differences():
-    fast = checked(GROUPS, "head", "fast")
-    ml = checked(GROUPS.parent / "dual", "later", ARM)
+    if REPLICA:
+        fast = checked(OUT, "observe", "fast")
+        ml = checked(OUT, "observe", ARM) | checked(OUT, "repeat", ARM)
+    else:
+        fast = checked(GROUPS, "head", "fast")
+        ml = checked(GROUPS.parent / "dual", "later", ARM)
     assert len(fast) == len(windows()) and len(ml) == len(SEEDS) * len(windows())
     detail = []
     for s in SEEDS:

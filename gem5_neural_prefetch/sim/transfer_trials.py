@@ -50,7 +50,8 @@ def installed(seed, arm):
     return RAW / "frozen" / str(seed) / (arm + ".txt")
 
 
-def install(seed):
+def install_from_template(seed, tokens):
+    """Apply the calibrated root cutoff and emit the three transfer policies."""
     # Resolve the broad end of the grant-price curve on the early reservoirs.
     # The smaller grant cost gives recall priority when the scores are tied.
     prior = OUT.parent / "dual"
@@ -58,7 +59,7 @@ def install(seed):
     curve = [r for r in read(prior / "root_screen.csv") if int(r["seed"]) == seed]
     (selected,) = [r for r in curve if float(r["price"]) == price]
     assert int(selected["targets"]) == max(int(r["targets"]) for r in curve)
-    fields = list(template(seed, "fixed"))
+    fields = list(tokens)
     assert fields[4:7] == ["neural", "fixed", "0"] and fields[-1] == "return1"
     # The local-only intervention never reads the root score. Preserve the
     # earlier A-only descriptor byte for byte so its audited results can be reused.
@@ -79,6 +80,11 @@ def install(seed):
     linked[1] = linked[linked.index("route1") + 5] = "off"
     for a, line in [(FULL, fields), ("b_only", linked), ("a_only", local)]:
         publish(installed(seed, a), " ".join(line) + "\n")
+
+
+def install(seed):
+    install_from_template(seed, template(seed, "fixed"))
+    prior = OUT.parent / "dual"
     # Check all archived full executions. File paths can differ across windows,
     # but each threshold, timing setting, model image and switch must match.
     expected = signature(installed(seed, FULL))

@@ -99,3 +99,50 @@ python -B analysis/hold_charts.py
 ```
 
 The first block observes eight Fast and eight neural executions, then runs six interventions on each window. The second block observes the other four neural fits and runs both primary interventions for each. Finish the pair analysis before the confirmation analysis, which combines both phases. The [figure generator](../../../analysis/hold_charts.py) plots elapsed and zero-retirement cycle changes alongside the two matched comparisons.
+
+## Repeating the experiment on Tacoma
+
+The [model exporter](../../../sim/restore_models.py) rebuilds the five neural fits from the recorded code, calibration and weights. It checks the three model descriptors and their constituent images against the [original hashes](../transfer/descriptors.csv). The procedure involves no training or parameter selection. Sacramento and Tacoma have separate storage.
+
+We first rebuilt the simulator and the GAP programs on Tacoma. The system linker initially placed the BC index load at `0x403581` instead of `0x4043e1`. Address checks rejected all eight windows. The [GAP build](../../../workloads/gap/setup.sh) now uses the BFD 2.40 linker when its local package is available. We discarded the mismatched inputs and took fresh checkpoints. No addresses were remapped.
+
+**Match instructions across hosts and measure timing within one host.** After relinking, all eight dynamic load address hashes matched. Three of the eight original NoPF L2 miss masks still differed. Some observed cycle counts also differed. We therefore repeat all five fits on Tacoma with new NoPF references, Fast executions and intervention plans on that machine. We retain the comparison of the two hosts' hashes in the output. An original miss, its service time, its assigned delay, the paired execution and its untreated baseline always come from the same experiment.
+
+The [input audit](replica/inputs.csv) compares 49,991,121 retired loads. The NoPF miss count changed from 7,895,041 to 7,894,869. The changes were +1 in BFS Kron, +19 in BFS Urand and −192 in SSSP Kron. These are differences in totals. The miss identities can also change. `same_values` compares load values in Tacoma NoPF with those in the archived Sacramento Fast run. The two BFS windows differ on this check, as they did [between NoPF and Fast on Sacramento](../../warnings/failure_windows.csv). We align on the load PC, virtual address, size and order. Each execution uses its own live values.
+
+* [Input checks](../../../sim/restore_inputs.py) require the original PC and virtual-address sequence hash, retired load count and window boundaries. They record the local NoPF mask, its digest and the original digest. During analysis every load must match the local reference by ordinal, PC and virtual address.
+* [Observation checks](../../../analysis/hold_design.py) bind each job to its actual executable, checkpoints and model images, record changes relative to Sacramento and verify the per-load totals. For both the undelayed run and its interventions, the current manifest must match the entire request. The labelling procedure and timing thresholds are unchanged.
+* The [delay analysis](../../../analysis/hold_results.py) checks each treated load against its local plan. The same dynamic load must receive its intended delay or be recorded as missed. It compares elapsed time, stalled retirement, consumer issue and traffic against the matching local baseline.
+
+Run from `gem5_neural_prefetch` with the [build dependencies](../../../sim/README.md#rebuilding-on-tacoma) and the pinned gem5 source checked out. The replica writes under `measurement/brain/critical/replica`. The original study retains its own directory. The job counts below control host parallelism. They have no effect on simulated timing.
+
+```bash
+set -e
+source sim/env.sh
+export PYTHONPATH="$PWD/analysis:$PWD/sim"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+export MPLCONFIGDIR="$CACHE_ROOT/.runtime/mpl"
+mkdir -p "$CACHE_ROOT/.runtime/brain"
+bash workloads/gap/setup.sh 20
+export NP_HOLD_BUILD=1
+bash sim/build_gem5.sh 32
+image="$CACHE_ROOT/.runtime/brain/hold.opt"
+if [ ! -e "$image" ]; then cp "$GEM5_BIN" "$image"; fi
+export GEM5_BIN="$image" NP_HOLD_REPLICA=1
+python -Bu sim/restore_models.py
+python -Bu sim/restore_inputs.py checkpoint --jobs 8
+python -Bu sim/restore_inputs.py nopf --jobs 8
+python -Bu sim/hold_trials.py observe --jobs 12
+python -Bu sim/hold_trials.py repeat --jobs 18
+python -Bu analysis/hold_design.py observe --jobs 5
+python -Bu analysis/hold_design.py repeat --jobs 5
+python -Bu analysis/retirement_accounting.py
+python -Bu analysis/retirement_cohorts.py
+python -Bu sim/hold_trials.py pair --jobs 13
+python -Bu sim/hold_trials.py confirm --jobs 16
+python -Bu analysis/hold_results.py pair --jobs 4
+python -Bu analysis/hold_results.py confirm --jobs 5
+python -Bu analysis/hold_charts.py
+```
+
+Use fresh checkpoints and NoPF captures after changing the benchmark, graph or simulator. A completion file can cause the runner to reuse an earlier capture even when a file has changed at the same path. With existing NoPF captures, `python -Bu sim/restore_inputs.py verify --jobs 6` recreates the address references without simulating the workloads again. A changed binary needs a new snapshot path to keep previous manifests valid.

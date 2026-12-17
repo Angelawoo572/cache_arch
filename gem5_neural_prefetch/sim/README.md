@@ -1,6 +1,6 @@
-# Simulator side: build, checkpoint, run
+# Building and running the simulator
 
-gem5 lives only on Sacramento, in `/home/qianruw/cache/external/gem5`. The repository pins it as a git submodule at the official `v26.0.0.0` tag (commit `fed0e07`) and keeps no copy on the Mac. Everything in this folder is the study's own code. No upstream gem5 file is edited.
+The study builds gem5 under `/home/qianruw/cache/external/gem5` on Sacramento and Tacoma. The repository pins it as a git submodule at the official `v26.0.0.0` tag (commit `fed0e07`) and keeps no copy on the Mac. Everything in this folder is the study's own code. No upstream gem5 file is edited.
 
 ## Environment
 
@@ -13,6 +13,12 @@ gem5 lives only on Sacramento, in `/home/qianruw/cache/external/gem5`. The repos
 | Workload compiler | The system GCC 8.5.0, dynamically linked. No static C library is installed |
 
 `source sim/env.sh` sets all of it. gem5's build reads `PYTHON_CONFIG` from the environment; without it the build picks the Python 3.6 tool and stops.
+
+### Rebuilding on Tacoma
+
+The machines have separate home directories. Tacoma uses the [same compiler version](env.sh) extracted into `$CACHE_ROOT/.runtime/compiler` from the signed AlmaLinux 8 AppStream packages `gcc-toolset-13-gcc`, `gcc-toolset-13-gcc-c++` and `gcc-toolset-13-libstdc++-devel`, release `13.3.1-2.2.el8_10.x86_64`. The compiler test and the build run without system package changes. The graph programs still use `/usr/bin/g++` from [the GAP setup](../workloads/gap/setup.sh). Extract `gcc-toolset-13-binutils-2.40-21.el8.x86_64` into `$CACHE_ROOT/.runtime/binutils` for that step. The setup uses its BFD linker when present. Build the benchmarks in a fresh checkout when changing linkers. Existing make targets can otherwise retain their previous layout.
+
+The study's Python 3.11 environment on Tacoma uses SCons 4.9.1, NumPy 2.2.6, Matplotlib 3.11.2, pydot 4.0.1 and zstandard 0.26.0. The command-line `zstd` tool compresses simulator logs. The [reproduction procedure](../measurement/brain/critical/methods.md#repeating-the-experiment-on-tacoma) pairs timing measurements with baselines on the same host and checks the load streams against the earlier study.
 
 ## Build
 

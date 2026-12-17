@@ -17,9 +17,13 @@ from hold_trials import (
     CONTROL,
     LEARNED,
     OUT,
+    REPLICA,
     SEEDS,
     archive,
+    job,
     keys,
+    one,
+    records,
     plan,
     windows,
 )
@@ -41,8 +45,14 @@ def eligible(r):
 
 def audit(r):
     obs = r["case"] == "observe"
-    # Below, check the actual source job and its five digests for each arm.
-    checks = verify(r, reproduce=False)
+    ref = None
+    if REPLICA:
+        from restore_inputs import reference
+
+        ref, _ = reference(r["window"])
+        trial = json.loads((STUDY / r["run"] / "complete.json").read_text())
+        assert trial == job(r["model"], r["seed"], r["window"], r["case"]), r["run"]
+    checks = verify(r, reproduce=False, reference=ref)
     data = stream(r, "hold", 4)
 
     def val(k):
@@ -65,33 +75,45 @@ def audit(r):
     assert (data[treated, 1] >= data[treated, 0].astype("u8") + data[treated, 2]).all()
     if obs:
         assert not val("scheduled") and not val("planned")
-        base, prev, original = archive(r["arm"], r["seed"], r["window"])
-        trial = json.loads((STUDY / r["run"] / "complete.json").read_text())
-        assert trial["hold"] == "observe"
-        assert trial["args"] == original["args"] and trial["sha256"] == original["sha256"]
-        for k in (
-            "period",
-            "warmup",
-            "roi_insts",
-            "online_ticks",
-            "load_commits",
-            "load_wait_ticks",
-            "dram_bytes",
-            "issued_btu",
-            "used_btu",
-            "rob_zero",
-            "rob_pending",
-        ):
-            assert int(base[k]) == int(r[k]), (k, base["run"], r["run"])
-        for k in ("wait_sha256", "rob_sha256", "outcome_sha256", "demand_sha256", "fills_sha256"):
-            assert prev[k] == checks[k], (k, r["run"])
+        if REPLICA:
+            # Only require identical work across hosts. Compare the dynamic
+            # stream against this host's NoPF, and publish timing differences.
+            base, prev = records(r["arm"])[r["seed"], r["window"]]
+            for k in ("period", "warmup", "roi_insts", "load_commits"):
+                assert int(base[k]) == int(r[k]), k
+            checks["original_cycles"] = base["cycles"]
+            checks["cycle_difference"] = float(r["cycles"]) - float(base["cycles"])
+            for k in ("wait_sha256", "rob_sha256", "outcome_sha256", "demand_sha256", "fills_sha256"):
+                checks["same_" + k] = int(checks[k] == prev[k])
+        else:
+            base, prev, original = archive(r["arm"], r["seed"], r["window"])
+            trial = json.loads((STUDY / r["run"] / "complete.json").read_text())
+            assert trial["hold"] == "observe"
+            assert trial["args"] == original["args"] and trial["sha256"] == original["sha256"]
+            for k in (
+                "period",
+                "warmup",
+                "roi_insts",
+                "online_ticks",
+                "load_commits",
+                "load_wait_ticks",
+                "dram_bytes",
+                "issued_btu",
+                "used_btu",
+                "rob_zero",
+                "rob_pending",
+            ):
+                assert int(base[k]) == int(r[k]), (k, base["run"], r["run"])
+            for k in ("wait_sha256", "rob_sha256", "outcome_sha256", "demand_sha256", "fills_sha256"):
+                assert prev[k] == checks[k], (k, r["run"])
         checks.update(archived_execution=base["run"], archived_manifest=prev["manifest"])
     else:
         path = plan(r["model"], r["seed"], r["window"], r["case"])
         targets = np.fromfile(path, "<u8").reshape(-1, 4)
         idx = targets[:, 0].astype("i8")
         assert np.array_equal(idx, np.flatnonzero(has(8)))
-        ref = source(r["window"], len(data))
+        if ref is None:
+            ref = source(r["window"], len(data))
         assert np.array_equal(ref[idx, :2], targets[:, 1:3])
         dose = targets[:, 3]
         assert np.array_equal(data[idx, 2], dose * treated[idx])
@@ -144,10 +166,18 @@ def make(job):
     w = ml["window"]
     model, s = ml["arm"], ml["seed"]
     n = int(ml["load_commits"])
-    ref = source(w, n)
-    archive = np.fromfile(DATA / (w + ".u8"), "u1")
-    gap = ((archive & 32) > 0) & np.isin(archive & 3, [1, 2])
-    a, f = live(ml, ref), live(fast, ref)
+    if REPLICA:
+        from restore_inputs import reference
+
+        ref, original = reference(w)
+        f = live(fast, ref)
+        gap = original & np.isin(f, [1, 2])
+    else:
+        ref = source(w, n)
+        archive = np.fromfile(DATA / (w + ".u8"), "u1")
+        gap = ((archive & 32) > 0) & np.isin(archive & 3, [1, 2])
+        f = live(fast, ref)
+    a = live(ml, ref)
     neither = gap & (a != 0) & (f != 0)
     msvc, mok = eligible(ml)
     fsvc, fok = eligible(fast)
@@ -223,7 +253,15 @@ def main():
     }
     idx = exact(data)
     first = phase == "observe"
-    if not first:
+    if not first and REPLICA:
+        # Reuse completed Fast runs while the first neural fit is still running.
+        # Summary-only lookup refuses a different manifest or incomplete run.
+        for w in ws:
+            prior = one((CONTROL, 0, w, "observe"), summary=True)
+            row = {k: str(v) for k, v in prior.items()}
+            audit(row)
+            idx[CONTROL, "0", w] = row
+    elif not first:
         idx.update(exact(read(OUT / "observe.csv")))
     tasks = [
         (idx[a, str(s), w], idx[CONTROL, "0", w], first)

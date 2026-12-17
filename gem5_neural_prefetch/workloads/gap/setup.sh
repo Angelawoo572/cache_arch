@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fetch, patch and build the GAP benchmark suite on Sacramento, then generate
+# Fetch, patch and build the GAP benchmark suite, then generate
 # the graph inputs. Usage: setup.sh [scale ...]   default scale: 20
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,8 +19,16 @@ python "$here/np_patch.py" "$gap"
 
 # The system compiler and -O2 without vectorisation: dynamically linked x86-64
 # baseline code that gem5's syscall emulation runs with the host C library.
-make --quiet SERIAL=1 CXX=/usr/bin/g++ \
-  CXX_FLAGS="-std=c++11 -O2 -march=x86-64 -mtune=generic -fno-tree-vectorize -Wall" \
+# Keep the original BFD linker layout when the toolset is installed locally.
+# The older system linker moves load PCs and changes the predictor inputs.
+linker=()
+tools="$CACHE_ROOT/.runtime/binutils/opt/rh/gcc-toolset-13/root/usr/bin"
+if [ -x "$tools/ld.bfd" ]; then
+  export LD_LIBRARY_PATH="${tools%/bin}/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  linker=("-B$tools/" -fuse-ld=bfd)
+fi
+git show "$pin:Makefile" | make -f - --quiet SERIAL=1 CXX=/usr/bin/g++ \
+  CXX_FLAGS="-std=c++11 -O2 -march=x86-64 -mtune=generic -fno-tree-vectorize -Wall ${linker[*]}" \
   bfs pr cc bc sssp converter
 
 for scale in "${@:-20}"; do
@@ -30,4 +38,4 @@ for scale in "${@:-20}"; do
   [ -f "$graphs/urand$scale.wsg" ] || ./converter -u "$scale" -k 16 -w -b "$graphs/urand$scale.wsg"
 done
 ls -l "$graphs"
-echo "gapbs $(git rev-parse HEAD), patched benchmark.h, built with $(/usr/bin/g++ --version | head -1)"
+echo "gapbs $pin, patched benchmark.h, built with $(/usr/bin/g++ --version | head -1)"

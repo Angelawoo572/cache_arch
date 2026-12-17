@@ -26,6 +26,11 @@ from online_runs import digest
 
 RAW = WORK.parent / "critical"
 OUT = GROUPS.parent / "critical"
+REPLICA = os.environ.get("NP_HOLD_REPLICA") == "1"
+if REPLICA:
+    # A different simulator build can change timing even with the same
+    # instruction stream. Give each host its own baselines and delay plans.
+    RAW, OUT = RAW / "replica", OUT / "replica"
 LEARNED = ("root_broad",)
 CONTROL = "fast"
 PRIMARY = ("restore", "reverse")
@@ -83,6 +88,10 @@ def archive(arm, seed, w):
 
 
 def observed_job(arm, seed, w):
+    if REPLICA:
+        from transfer_trials import build
+
+        return build(w, arm, int(seed))
     if arm == CONTROL:
         # Use the same Fast configuration as the original observer.
         return prepare("head", arm, 0, w)
@@ -139,6 +148,10 @@ def main():
     p.add_argument("--pilot", action="store_true", help="Run one window with identical manifest")
     args = p.parse_args()
     os.environ.update(NP_LOG_ROB="1", NP_LOG_OUTCOMES="1")
+    if REPLICA:
+        from transfer_trials import verify_design
+
+        verify_design()
     todo = list(keys(args.phase))
     if args.pilot:
         todo = [k for k in todo if k[2] == windows()[0]]

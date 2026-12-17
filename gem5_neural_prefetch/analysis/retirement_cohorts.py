@@ -6,7 +6,8 @@ from brain_overlap import live
 from brain_results import group, means
 from group_trials import read, write
 from hold_design import stream
-from hold_trials import CONTROL, LEARNED, OUT, SEEDS, archive, windows
+from hold_trials import CONTROL, LEARNED, OUT, REPLICA, SEEDS, archive, windows
+from list_results import exact
 from route_audit import digest
 
 CATEGORIES = ("recovered", "both_late_or_miss", "other_unresolved", "lost", "outside")
@@ -27,8 +28,20 @@ def partition(original, fast, ml):
     )
 
 
+def record(arm, seed, window):
+    if not REPLICA:
+        row, stamp, _ = archive(arm, seed, window)
+        return row, stamp
+    stage = "observe" if seed in (0, SEEDS[0]) else "repeat"
+    key = arm, str(seed), window
+    row = exact(read(OUT / (stage + ".csv")))[key]
+    stamp = exact(read(OUT / (stage + "_audit.csv")))[key]
+    assert row["run"].endswith(stamp["manifest"][:16])
+    return row, stamp
+
+
 def observation(arm, seed, window, ref):
-    row, stamp, _ = archive(arm, seed, window)
+    row, stamp = record(arm, seed, window)
     y = live(row, ref)
     rob = stream(row, "rob_head", 8)
     assert digest(y) == stamp["outcome_sha256"] and digest(rob) == stamp["rob_sha256"]
@@ -42,12 +55,18 @@ def count(indices, weights=None):
 
 def measure(window):
     (model,) = LEARNED
-    base, _, _ = archive(CONTROL, 0, window)
-    ref = source(window, int(base["load_commits"]))
-    original = (ref[:, 9] & 32) != 0
+    if REPLICA:
+        from restore_inputs import reference
+
+        ref, original = reference(window)
+    else:
+        base, _ = record(CONTROL, 0, window)
+        ref = source(window, int(base["load_commits"]))
+        original = (ref[:, 9] & 32) != 0
     fast, head = observation(CONTROL, 0, window, ref)
-    archived = np.fromfile(DATA / (window + ".u8"), "u1")
-    assert np.array_equal(archived & 3, fast) and np.array_equal(archived & 32, ref[:, 9] & 32)
+    if not REPLICA:
+        archived = np.fromfile(DATA / (window + ".u8"), "u1")
+        assert np.array_equal(archived & 3, fast) and np.array_equal(archived & 32, ref[:, 9] & 32)
 
     # A producer with several consumers counts once. Zero denotes no predecessor.
     links = np.zeros(len(ref) + 1, bool)
@@ -89,7 +108,10 @@ def main():
     for k, cases in by_key.items():
         assert {r["cohort"] for r in cases} == set(CATEGORIES)
         assert sum(r["fewer_pending"] for r in cases) == checks[k]
-    for p in read(OUT / "observe_plans.csv"):
+    plans = read(OUT / "observe_plans.csv")
+    if REPLICA:
+        plans += read(OUT / "repeat_plans.csv")
+    for p in plans:
         if p["case"] == "restore":
             cases = by_key[int(p["seed"]), p["window"]]
             subset = [r for r in cases if r["cohort"] in CATEGORIES[1:3]]

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import os
 from pathlib import Path
 
 import numpy as np
@@ -12,11 +13,15 @@ from matplotlib.patches import FancyBboxPatch
 from matplotlib.ticker import MaxNLocator
 
 OUT = Path(__file__).resolve().parents[1] / "measurement/brain/critical"
+REPLICA = os.environ.get("NP_HOLD_REPLICA") == "1"
+if REPLICA:
+    OUT = OUT / "replica"
 MODEL = "root_broad"
 
 
 def draw(f, stem, pdf=None):
-    f.texts[0].set_text("GEM5    /    LOAD READINESS")
+    suffix = "    /    TACOMA" if REPLICA else ""
+    f.texts[0].set_text("GEM5    /    LOAD READINESS" + suffix)
     f.canvas.draw()
     for t in f.texts:
         box = t.get_window_extent(f.canvas.get_renderer())
@@ -71,7 +76,7 @@ def method(pdf):
         size=15,
         color=INK,
     )
-    box(0.008, 0.719, 0.287, "Fast late or missed", "ML also missed the deadline", TEAL)
+    box(0.008, 0.719, 0.287, "Fast late or missed", "No timely ML outcome", TEAL)
     box(0.352, 0.719, 0.287, "Match the load", "Same ordinal, PC and byte address", COBALT)
     box(0.696, 0.719, 0.296, "Measure each service time", "First issue to data arrival", PURPLE)
     arrow(0.301, 0.795, 0.346, 0.795)
