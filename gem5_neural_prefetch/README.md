@@ -16,6 +16,23 @@ Against our full-line Fast + IMP implementation with 96 training slots, full ML 
 
 [Which decisions require ML?](measurement/brain/producer/README.md) · [Load readiness and retirement](measurement/brain/critical/README.md)
 
+## Which experiments shaped the current design?
+
+[Prefetch timing and misses](measurement/traversal/README.md) · [Neural model review](measurement/traversal/models.md) · [Prediction opportunities](measurement/warnings/level3.md) · [Trigger study](measurement/triggers/README.md)
+
+| Question | Evidence and design decision |
+|---|---|
+| What should the Indicator learn? | [Input and label tests](measurement/indicator/README.md), [tree and causal TCN](measurement/neural/README.md) and [flat versus scalar MLP](measurement/neural/flat/README.md) evaluated earlier gates. The [current Indicator](measurement/brain/admission/README.md) has separate local and producer MLPs. Both may pass on one trigger. We train offline and update history online. |
+| Should B admit fewer requests under pressure? | [108 offline settings and 16 live tests](measurement/brain/schedule/README.md) found less than 0.001% aggregate IPC difference between using and masking the pressure inputs on the early windows. We kept the two existing gates. The B gate admits 99.76% of eligible decisions. Its independent value remains open. |
+| Which requests should A add? | [Offset and timing tests](measurement/address/README.md) and [distance feedback](measurement/feedback/README.md) led to a [local gate targeting gaps left by Fast and B](measurement/brain/routing/methods.md). A spatial CNN ranks nearby lines. Adding A to B helped in [16 of 40 graph pairs](measurement/brain/transfer/README.md), including all five BFS Urand fits. |
+| Does attention improve address prediction? | We tested [one and two heads on A and one, two or four on B](measurement/brain/producer/README.md). Running two heads on each with separate weights and shared compute reduced early IPC by [3.29%](measurement/brain/producer/early_rank.csv). The earlier [delta memory experiment](measurement/plan/b/README.md) measured reach in replay. The installed B uses single-head cross-attention and validates candidate relations against subsequent accesses. |
+| Can one returned index serve several loads? | [Address lists](measurement/brain/lists/README.md) and [fanout tests](measurement/brain/producer/README.md) support two consumers. The [position decoder](measurement/brain/dual/README.md) and [launch timing experiments](measurement/brain/schedule/README.md) led us to retain a lead of 32 producer strides for scaled relations. The output queue has eight slots. |
+| Where should packets go? | The [L2, LLC and mixed-placement comparison](measurement/brain/lists/README.md#where-should-ml-prefetch) selected L2 on early windows. In that design, sending all supplemental lines to LLC reduced later IPC by 2.50% relative to L2. |
+| Can Fast handle a regular stream? | [Varying work between accesses](measurement/brain/transfer/README.md#a-regular-stream-with-a-measurable-fast-benefit) found two rates at which Fast accelerated execution and full ML tied it. At four rounds per load, ML raised coverage and lost 1.04% IPC. |
+| Which loads affect retirement? | [Comparisons with IMP](measurement/brain/imp/README.md#where-do-the-cycles-change) locate changes in stall cycles by load PC. [Delaying selected results in gem5](measurement/brain/critical/README.md) tests how sensitive execution is to data availability under Fast and ML. |
+
+The eight graph windows informed development. They cover five algorithms. The seven additional kernels test transfer with the same weights and settings. Each timing result refers to the design and hardware budget used in that study. Changing a component can change memory traffic, so the individual gains cannot be added together.
+
 ## Earlier routing and timing study
 
 **[Routing and timing results](measurement/brain/routing/README.md)** · [Figures](measurement/brain/routing/Routing-and-Wait.pdf) · [Methods](measurement/brain/routing/methods.md) · [Discussion](measurement/brain/routing/discussion.md)

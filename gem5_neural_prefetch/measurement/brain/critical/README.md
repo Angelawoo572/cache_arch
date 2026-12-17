@@ -39,9 +39,22 @@ A prefetch can arrive after the demand issues and still bring the data back soon
 
 For each load, measure service from issue to data return in both unperturbed executions. The experiment holds back the earlier value after the response arrives. It records consumer wakeup, the time spent at the ROB head, the effect on other instructions and any change in the prefetch stream. A change in one load's readiness can alter subsequent overlap or request order. The original wait alone cannot establish how many execution cycles the load cost.
 
+### Five fits reproduce the original executions
+
+The [first 16 observations](observe.csv) and [remaining 32](repeat.csv) repeated Fast once and all five neural fits on each of eight windows with the delay instrument enabled and no delays requested. For each execution the checksums matched the archived load waits, ROB records, prefetch outcomes, demand accesses and fills. [First checks](observe_audit.csv) · [Remaining checks](repeat_audit.csv)
+
+| Original Fast gaps with no timely ML outcome | Mean load count per fit | Fast minus ML pending cycles, millions | Planned delay, millions of cycles |
+|---|---:|---:|---:|
+| Shorter service under ML | 2,071,657 | +48.31 | 421.28 on ML |
+| Shorter service under Fast | 775,919 | −45.69 | 88.14 on Fast |
+| Equal service | 161,297 | −0.37 | 0 |
+| All | 3,008,874 | +2.25 | Separate interventions |
+
+The net stall count hides two large opposing effects. On the loads that completed service sooner under ML, the total service advantage was 421.28 million cycles. Much of that time can overlap another miss or work in the core. Some of those loads never reached the ROB head while waiting. We test the effect by delaying each earlier result by its own measured service advantage. [First fit plans](observe_plans.csv) · [Four additional fits](repeat_plans.csv)
+
 ### Matched loads for the first fit
 
-The [16 unperturbed runs](observe.csv) reproduced the [original per-load records](observe_audit.csv). For fit 811 the delay experiment covers 3,008,992 Fast gaps without a timely ML outcome, including the *other* category above. ML service was shorter on 2,070,069 loads, longer on 776,878, and unchanged on 162,045. The two directions account for 48.08 million fewer and 45.80 million more pending cycles respectively. Loads with equal service account for the remaining 0.36 million increase. A load can reach the ROB head at different times even with the same service.
+For fit 811 there were 3,008,992 original Fast gaps without a timely ML outcome, including the *other* category above. ML service was shorter on 2,070,069 loads, longer on 776,878, and unchanged on 162,045. A load can reach the ROB head at different times even with the same service.
 
 The [delay plans](observe_plans.csv) match 458,462 loads that blocked retirement under Fast with the same number that did not. Each group receives 108,116,490 planned delay cycles in one test and 458,462 in the one-cycle test. Planned delays can overlap. Only measured execution time shows how much delay reaches the CPU.
 
