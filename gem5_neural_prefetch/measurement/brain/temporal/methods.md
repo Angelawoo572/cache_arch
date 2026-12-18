@@ -59,6 +59,7 @@ python -B analysis/temporal_reference.py
 g++ -O3 -std=c++17 analysis/temporal_probe.cc -o raw/brain/temporal/probe
 python -B analysis/temporal_fit.py --jobs 6
 python -B analysis/temporal_audit.py --jobs 2
+python -B analysis/temporal_audit.py --walk-rates
 python -B analysis/temporal_rank.py --jobs 5
 python -B analysis/temporal_rank.py --transfer
 python -B analysis/temporal_rank.py --compact

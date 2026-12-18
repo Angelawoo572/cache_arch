@@ -129,6 +129,33 @@ def effects():
     return results
 
 
+def compare_compact():
+    """Paired changes relative to the eight-unit pending ranker at fixed gate."""
+    full = {(r["name"], r["seed"]): r for r in read("live") if r["arm"] == "pending"}
+    checks = read("compact")
+    small = {(r["name"], r["seed"]): r for r in checks if r["arm"] == "compact"}
+    assert len(small) == 15
+    for r in checks:
+        if r["arm"] == "b_only":
+            p = full[r["name"], r["seed"]]
+            assert float(p["cycles"])+float(p["cycles_saved"]) == float(r["cycles"])
+    summary = []
+    for name in sorted({n for n, s in small}):
+        pairs = [(full[k], q) for k, q in small.items() if k[0] == name]
+        assert len(pairs) == 5
+        deltas = [100*(float(p["cycles"])/float(q["cycles"])-1) for p,q in pairs]
+        item = dict(name=name, ipc_vs_pending_pct=mean(deltas), sd_pp=stdev(deltas),
+                    wins=sum(x>0 for x in deltas), ties=sum(x==0 for x in deltas))
+        for i, arm in enumerate(("pending", "compact")):
+            for key in ("ipc_vs_b_pct", "dram_vs_b_pct", "pending_saved", "net", "learned_local_sent",
+                        "learned_jump_grants", "learned_mac_a", "macs_per_load"):
+                values = [float(pair[i][key]) for pair in pairs if pair[i][key] != ""]
+                # A resident working set can have zero reference DRAM bytes.
+                item[arm+"_"+key] = mean(values) if values else ""
+        summary.append(item)
+    emit("compact_summary", summary)
+
+
 def chart_live(results):
     fig, (l, r) = plt.subplots(1, 2, figsize=(11.5, 6), gridspec_kw={"width_ratios":[1, 1.44]})
     fig.subplots_adjust(top=.75, bottom=.21, left=.14, right=.96, wspace=.37)
@@ -181,3 +208,4 @@ if __name__ == "__main__":
     chart_ranks(summarize_ranks())
     if not opts.ranks_only:
         chart_live(effects())
+        compare_compact()

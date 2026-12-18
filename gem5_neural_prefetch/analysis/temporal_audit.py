@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from online_runs import write
-from temporal_fit import HORIZON, INVALID, score, target
+from temporal_fit import HORIZON, INVALID, RATES, score, target
 from temporal_trials import NAMES, OUT, RAW, TRAIN
 
 
@@ -86,11 +86,34 @@ def analyze(name):
     return diag, results
 
 
+def walk_rates():
+    """Post-selection diagnosis only. Do not use to refit either policy."""
+    with (OUT / "selected.csv").open() as f:
+        parent = next(csv.DictReader(f))
+    result = []
+    for name in ("walk_train", "walk_test", "walk_small", "list"):
+        folder = RAW / name
+        path = folder / "rates.bin"
+        for rate in RATES:
+            info = json.loads(subprocess.check_output(
+                [RAW / "probe", folder / "trace.bin", path, parent["slots"], str(rate), str(HORIZON)]))
+            x = np.fromfile(path, "<u8").reshape(-1, 3, 21)
+            n, stall = available(x, int(parent["min_cycles"]))
+            result.append(dict(name=name, slots=int(parent["slots"]), rate=rate, **info,
+                               distinct=n, pending=stall))
+        path.unlink()
+    write(OUT / "walk_rates.csv", result)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--names", nargs="+", choices=NAMES, default=NAMES)
     p.add_argument("--jobs", type=int, default=3)
+    p.add_argument("--walk-rates", action="store_true")
     opt = p.parse_args()
+    if opt.walk_rates:
+        walk_rates()
+        return
     with ProcessPoolExecutor(opt.jobs) as pool:
         data = list(pool.map(analyze, opt.names))
     if set(opt.names) == set(NAMES):
