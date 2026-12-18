@@ -28,9 +28,19 @@ struct Walker {
     };
     std::array<Choice,128> decisions{};
     unsigned decisionCount=0;
+    bool project=false;
+    std::array<Byte,7> bitIndex{};
     Choice *decision(const Offer &q){
         if(!decisionCount)return nullptr;
-        // Fold the four-bit tokens through a fixed XOR network. Collisions
+        if(project){
+            unsigned slot=0;
+            for(unsigned b=0;(1u<<b)<decisionCount;++b){
+                unsigned ix=bitIndex[b];
+                slot|=((q.tokens[ix/56][(ix/4)%14]>>(ix%4))&1u)<<b;
+            }
+            return &decisions[slot];
+        }
+        // Initial diagnostic. Fold the four-bit tokens through a fixed XOR network. Collisions
         // cause replacement, not false reuse, because the full tag is checked.
         unsigned index=q.n;
         for(unsigned j=0;j<q.n;++j){
@@ -46,7 +56,7 @@ struct Walker {
     struct Event {U due,seq,pc,va,value;unsigned width,service;};
     std::deque<Event> updates;
     bool active()const{return slots!=0;}
-    void load(std::istream &in,bool reuse){
+    void load(std::istream &in,bool reuse,bool projected){
         std::string fieldFile,gateFile;
         if(!(in>>fieldFile>>gateFile>>history.jump>>history.rows>>slots>>bound>>forced) ||
             history.jump>=Stages || history.rows>history.anchors.size() ||
@@ -56,6 +66,14 @@ struct Walker {
         if(reuse && (!(in>>decisionCount) || !decisionCount ||
            decisionCount>decisions.size() || (decisionCount&(decisionCount-1))))
             throw std::runtime_error("Invalid query decision capacity");
+        if(projected){
+            project=true;
+            for(auto &b:bitIndex){
+                unsigned x;
+                if(!(in>>x) || x>=224)throw std::runtime_error("Invalid selector bit");
+                b=Byte(x);
+            }
+        }
         std::ifstream f(fieldFile),g(gateFile);
         selector.load(f);gate.load(g);
     }

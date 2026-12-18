@@ -90,3 +90,38 @@ python -B sim/query_runs.py test --arms q_cross --jobs 10
 python -B analysis/query_results.py --arms q_cross --jobs 3
 python -B analysis/query_plots.py design selector screen runtime traffic
 ```
+
+## Follow-up diagnostics
+
+After observing variation across fits we ran two additional tests. Their test inputs had already been inspected. They are exploratory comparisons on the same inputs. The original results and fitting choices remain unchanged.
+
+**One credit per future query.** Variations in predicted lead can cause two source queries to target the same later key. The [recalibration](../../../analysis/query_unique.py) repeats the 120 initial fits, checks their old scores and selected images, and changes the calibration objective. A launch at ordinal i with lead d contributes to the group and destination ordinal i+d. Retain the maximum estimated timely gain for each destination while charging the cost of every launch. The same early split selects model width, training settings and cutoff. [Validation table](unique.csv) includes the raw credit, unique credit, number of duplicates and uncovered ordinals. The candidate range extends 16 positions beyond the final source in each group. A nonzero number of uncovered boundary keys can remain even under perfectly regular scheduling. [Forced lead](lead_effects.csv) uses the best constant lead from the original early screen in the selected geometry. [Recalibrated gate](unique_effects.csv) uses the original cross-attention selector.
+
+**Memoizing a field decision.** Several consecutive observations may have identical input tokens. The [reuse experiment](../../../sim/np_ext/query_path.hh) caches only the winning position for a full input. It stores all 56 four-bit features, count and chosen position packed into a control byte, and a 64-bit publication time. All input bits and count must match, with publication strictly before lookup. A collision can evict an older decision. A match saves neural execution. The current candidate position and the actual read supply the pointer. Both hits and misses pay three extra cycles. Lookups use already published features at the time a pointer returns. On misses the lookup cost is included in the handoff latency and the compute unit is reserved immediately. This is a timing model and leaves open the implementation cost of tag comparisons.
+
+The [initial XOR projection](reuse_screen.csv) folded 14 nibbles per field into seven bits. With replicated query features, the inputs collapsed onto one index in each validation program. The exact tags kept logits correct, but the pilot had very few hits. We preserved the pilot, stopped its follow-on evaluation and changed the indexing before further evaluation. The [new projection](../../../analysis/query_bits.py) greedily selects input bits that minimize squared bucket mass over training snapshots. This uses no performance labels. [Replay](index.csv) shows the effect of indexing without modeling in-flight computations. Then [live gem5](bits_screen.csv) chooses between 16, 32, 64 and 128 rows on the two early programs. Seven bytes store the bit positions. The selector and the independent MLP share the same chosen geometry in the [four input comparison](reuse_effects.csv). This experiment does not combine the new gate calibration and decision reuse. The original query, recompiled with reuse disabled, must reproduce cycles, ROB totals, issued packets, MACs and timing counts on both training windows.
+
+### Commands for the additional diagnostics
+
+Use the environment of the main study. For a fresh rebuild, the final binary can execute all three variants. The archived builds are query.opt, qsaved.opt for the initial fold, and qbits.opt for the selected projection.
+
+```bash
+python -B analysis/query_lead.py
+python -B sim/query_runs.py test --names $cases --arms q_lead --jobs 4
+python -B analysis/query_results.py --names $cases --arms q_lead --prefix lead_
+python -B analysis/query_unique.py --jobs 3
+python -B analysis/query_gate_plan.py
+python -B sim/query_runs.py test --names $cases --arms q_unique --jobs 5
+python -B analysis/query_results.py --names $cases --arms q_unique --prefix unique_
+for option in reuse bits
+do
+    python -B analysis/query_$option.py prepare
+    labels=$(python -B analysis/query_$option.py labels)
+    python -B sim/query_runs.py train --arms $labels q_cross --seeds 811 --jobs 5
+    python -B analysis/query_$option.py select
+    python -B analysis/query_results.py --names key_train4 key_train2 --arms $labels q_cross --seeds 811 --prefix ${option}_train_
+done
+python -B sim/query_runs.py test --names $cases --arms reuse_cross reuse_mlp --jobs 7
+python -B analysis/query_results.py --names $cases --arms reuse_cross reuse_mlp --prefix reuse_
+python -B analysis/query_summary.py
+```

@@ -1,4 +1,4 @@
-"""Independent keys, layouts, strides and fan-outs. Only register workloads here."""
+"""Independent keys, layouts, permutations and fan-outs. Only register workloads here."""
 from concurrent.futures import ThreadPoolExecutor
 import np_runs
 import retain_transfer

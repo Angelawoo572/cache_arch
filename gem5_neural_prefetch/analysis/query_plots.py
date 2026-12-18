@@ -92,7 +92,7 @@ def selector():
     ax.grid(axis="x",color=RULE)
     fig.text(.659,.79,"■ Original key",color=BLUE,weight="bold")
     fig.text(.79,.79,"■ Random key",color=RED,weight="bold")
-    fig.text(.045,.118,"Left   ·   Mean of the two training programs over five fits. The correct field was present. The 61,099 validation events contain only 68 distinct feature snapshots.",fontsize=9.5,color=MUTE)
+    fig.text(.045,.118,"Left   ·   Mean of the two training programs over five fits. The correct field was present. The 61,099 validation events contain only 208 distinct feature snapshots.",fontsize=9.5,color=MUTE)
     fig.text(.045,.078,"Right   ·   Keep addresses and pointer observations unchanged. Replace candidate keys with independent random bits and rebuild the associations from scratch.",fontsize=9.5,color=MUTE)
     save(fig,"key","These replay tests measure information and discovery. Live gem5 tests measure the effect of execution cost, contention and the changing demand schedule.")
 
@@ -135,6 +135,71 @@ def screen():
     fig.text(.045,.098,"Each bar varies one setting from the reference with 256 prefix rows at depth 4, eight concurrent searches and a 24-level cap. Green marks the selected geometry.",
              color=MUTE,fontsize=9.5)
     save(fig,"screen","The reference geometry uses single-head cross-attention. Forced choices keep the cost of scoring all leads. The right panel uses a geometric mean over the two windows.")
+
+def runs(prefix):
+    return {(r["name"],r["arm"],int(r["seed"])):r for r in read(OUT/(prefix+"live.csv"))}
+
+
+def runtime():
+    rows=runs("transfer_")
+    cost={r["kind"]:r for r in read(OUT/"hardware.csv")}
+    fig=plt.figure(figsize=(14.5,8.25))
+    header(fig,"Which network gets the pointer to the CPU in time?",
+           "Measured IPC over Fast+B with the previous temporal A. Each field selector uses the same Gate A, discovered candidates and issue resources.")
+    keys=list(NAMES)
+    for j,k in enumerate(keys):
+        fig.text([.072,.202,.334,.451,.574,.788][j],.797,"● "+NAMES[k],color=COLORS[j],weight="bold")
+    scale=0
+    for n in LABELS:
+        for k in keys:
+            scale=max(scale,max(1+float(rows[n,"q_"+k,s]["ipc_vs_old_pct"])/100 for s in SEEDS))
+    for i,(n,name) in enumerate(LABELS.items()):
+        ax=fig.add_axes([.069+i*.235,.402,.197,.30])
+        ax.set_title(name,size=11.5)
+        ax.set_xlim(-.6,len(keys)-.4)
+        ax.set_ylim(0,scale*1.19)
+        ax.axhline(1,lw=1,ls="--",color=MUTE)
+        ax.grid(axis="y",color=RULE)
+        ax.set_xticks([])
+        if i:ax.set_yticklabels([])
+        else:ax.set_ylabel("IPC ratio")
+        for j,k in enumerate(keys):
+            vals=[1+float(rows[n,"q_"+k,s]["ipc_vs_old_pct"])/100 for s in SEEDS]
+            ax.bar(j,mean(vals),color=COLORS[j],width=.78,zorder=2)
+            ax.scatter(j+np.linspace(-.18,.18,5),vals,s=10,color=INK,zorder=4,edgecolors="white",linewidths=.35)
+            ax.text(j,max(vals)+.035*scale,f"{mean(vals):.2f}",fontsize=8.4,color=INK,ha="center")
+    left=.057
+    pos=[.34,.441,.54,.637,.75,.899]
+    for j,k in enumerate(keys):
+        fig.text(pos[j],.29,NAMES[k],color=COLORS[j],weight="bold",ha="center",size=10.1)
+    for i,(metric,caption) in enumerate([("two_cycles","Two fields   /   cycles"),("four_cycles","Four fields   /   cycles"),("four_macs","Four fields   /   MACs"),("added_bytes","Extra state and weights   /   B")]):
+        y=.247-i*.043
+        fig.text(left,y,caption,color=MUTE,size=10)
+        for j,k in enumerate(keys):
+            fig.text(pos[j],y,f"{int(cost[k][metric]):,}",ha="center",size=10)
+    save(fig,"runtime","Bars show mean IPC ratios. Dots show individual fits. Latencies charge the shared inference unit per field decision. Total time also includes translation, queueing and memory.")
+
+
+def traffic():
+    data={(r["name"],r["arm"]):r for r in read(OUT/"transfer_effects.csv")}
+    fig=plt.figure(figsize=(14.5,7.5))
+    header(fig,"Timely coverage and the cost of the added traffic",
+           "Five-fit means on the four branching inputs. Packet first uses and demand coverage count different events.")
+    models=[("old","Previous A",SLATE),("q_cross","Query cross-attention",JADE),("q_mlp","Query MLP",GOLD)]
+    for x,(_,label,color) in zip([.065,.25,.515],models):
+        fig.text(x,.794,"■  "+label,color=color,weight="bold")
+    for i,(metric,title) in enumerate([("accuracy","Packet accuracy  (%)"),("timeliness","First-use timeliness  (%)"),
+                                        ("coverage","Timely NoPF miss coverage  (%)"),("dram_vs_old_pct","DRAM bytes per instruction change  (%)"),
+                                        ("controller_avg_read_queue","Mean DRAM read queue"),("macs_per_load","System MACs per load")]):
+        ax=fig.add_axes([.069+(i%3)*.316,.471-(i//3)*.315,.259,.215])
+        ax.set_title(title,fontsize=11)
+        ax.grid(axis="y",color=RULE)
+        ax.axhline(0,color=MUTE,lw=.7)
+        ax.set_xticks(range(4),["New 4","New 2","Trie +32","Trie +0"],fontsize=9)
+        for j,(arm,_,color) in enumerate(models):
+            vals=[data[n,arm][metric] for n in LABELS]
+            ax.bar(np.arange(4)+(j-1)*.245,[float(v) if v else np.nan for v in vals],width=.224,color=color,zorder=3)
+    save(fig,"traffic","New 4 and New 2 change the order of key bits, node allocation and pointer offsets. The two earlier tries read their first word at different byte offsets. Blank ratios are undefined.")
 
 
 if __name__=="__main__":
