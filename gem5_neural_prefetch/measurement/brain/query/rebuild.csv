@@ -1,0 +1,7 @@
+name,arm,seed,loads,cycles,outcome_diff,pending_diff,before,after
+unseen_tree,b_only,811,556461,16818229.0,0,0,raw/online/relay_admission/micro_unseen_tree__o0__b_only/b4afb49aa30ac736,raw/online/query_live/micro_unseen_tree__o0__b_only/8b814053b0996138
+unseen_tree,old,811,556461,16730768.0,0,0,raw/online/retain_live/micro_unseen_tree__o0__mlp/820516010fa21584,raw/online/query_live/micro_unseen_tree__o0__mlp/275996f679306176
+csr,b_only,811,568056,5629828.0,0,0,raw/online/relay_live/micro_csr__o0__b_only/9b408e899b81101b,raw/online/query_live/micro_csr__o0__b_only/198cb1bb85e5af66
+csr,old,811,568056,5629828.0,0,0,raw/online/retain_live/micro_csr__o0__mlp/d952ab82b77f707d,raw/online/query_live/micro_csr__o0__mlp/22211b3b6990a5d3
+key_train2,b_only,811,296611,11283198.0,0,0,raw/online/temporal_control/micro_key_train2__o0__b_only/83d36b0e96438dc6,raw/online/query_live/micro_key_train2__o0__b_only/b2e6de1d89c7af30
+key_train4,b_only,811,255214,6092336.0,0,0,raw/online/temporal_control/micro_key_train4__o0__b_only/1648e0a4e19a018a,raw/online/query_live/micro_key_train4__o0__b_only/9e2122f93519a4ef

@@ -1,0 +1,1 @@
+queryA measurement/brain/query/models/3203/encdec.txt measurement/brain/query/models/3203/gate.txt 4 256 16 24 -1

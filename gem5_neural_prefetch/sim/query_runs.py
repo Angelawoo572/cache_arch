@@ -85,7 +85,7 @@ def build(name, arm, seed):
     plan = OUT / "plans" / str(seed) / (arm + ".txt")
     line, = plan.read_text().strip().splitlines()
     extension, field, gate, *_ = line.split()
-    assert extension == "queryA"
+    assert extension in ("queryA", "queryReuse")
     text = cfg.read_text().rstrip() + "\n" + line + "\n"
     folder = RAW / "configs" / str(seed)
     folder.mkdir(exist_ok=True, parents=True)

@@ -1,0 +1,1 @@
+queryA measurement/brain/query/models/811/attention1.txt measurement/brain/query/models/811/gate.txt 4 256 16 24 -1

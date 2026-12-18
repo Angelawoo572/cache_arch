@@ -96,6 +96,46 @@ def selector():
     fig.text(.045,.078,"Right   ·   Keep addresses and pointer observations unchanged. Replace candidate keys with independent random bits and rebuild the associations from scratch.",fontsize=9.5,color=MUTE)
     save(fig,"key","These replay tests measure information and discovery. Live gem5 tests measure the effect of execution cost, contention and the changing demand schedule.")
 
+def screen():
+    rows={r["arm"]:r for r in read(OUT/"screen.csv")}
+    fig=plt.figure(figsize=(13.7,6.9))
+    header(fig,"How much lead and how much memory does a search need?",
+           "Early gem5 selection windows. IPC is relative to Fast+B with the previous temporal A. All three comparisons use the same network fit.")
+    ax=fig.add_axes([.085,.259,.37,.439])
+    leads=[0,1,2,4,8,16]
+    x=np.arange(len(leads))
+    for name,c,label in [("key_train4",JADE,"4-way"),("key_train2",BLUE,"2-way")]:
+        a=[1+float(rows["lead"+str(k)][name])/100 for k in leads]
+        ax.plot(x,a,marker="o",lw=2.4,color=c,label=label)
+        ax.axhline(1+float(rows["geom_base"][name])/100,ls="--",lw=1.5,color=c)
+    ax.set_title("Override the gate's lead   /   8 walks")
+    ax.set_xticks(x,leads)
+    ax.set_yticks([1,1.5,2,2.5,3,3.5])
+    ax.set_ylim(.88,3.55)
+    ax.set_xlabel("Queries ahead")
+    ax.set_ylabel("IPC ratio")
+    ax.grid(axis="y",color=RULE)
+    ax=fig.add_axes([.661,.222,.277,.51])
+    choose=["root","small","middle","fold","base","deeper","narrow","wide","short","medium"]
+    names=["Root only","Depth 2  ·  16 rows","Depth 3  ·  64","Depth 4  ·  64","Depth 4  ·  256","Depth 6  ·  256","4 active walks","16 active walks","Depth cap 8","Depth cap 16"]
+    vals=[1+float(rows["geom_"+z]["ipc_vs_old_pct"])/100 for z in choose]
+    colors=[JADE if rows["geom_"+z]["chosen"]=="1" else (BLUE if z=="base" else SLATE) for z in choose]
+    ax.set_title("Learned lead   /   mean IPC ratio")
+    bars=ax.barh(range(len(names)),vals,height=.63,color=colors,zorder=3)
+    ax.bar_label(bars,labels=[f"{v:.2f}×" for v in vals],padding=3,fontsize=9)
+    ax.set_xlim(0,3.32)
+    ax.set_yticks(range(len(names)),names,fontsize=10)
+    ax.invert_yaxis()
+    ax.grid(axis="x",color=RULE)
+    fig.text(.084,.784,"●  4-way",color=JADE,weight="bold")
+    fig.text(.19,.784,"●  2-way",color=BLUE,weight="bold")
+    fig.text(.287,.784,"- -   Learned lead",color=MUTE,weight="bold")
+    fig.text(.66,.804,"■  Reference",color=BLUE,weight="bold")
+    fig.text(.807,.804,"■  Selected",color=JADE,weight="bold")
+    fig.text(.045,.098,"Each bar varies one setting from the reference with 256 prefix rows at depth 4, eight concurrent searches and a 24-level cap. Green marks the selected geometry.",
+             color=MUTE,fontsize=9.5)
+    save(fig,"screen","The reference geometry uses single-head cross-attention. Forced choices keep the cost of scoring all leads. The right panel uses a geometric mean over the two windows.")
+
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()

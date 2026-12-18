@@ -537,8 +537,8 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
-            if(extension=="queryA"){
-                query.load(f);
+            if(extension=="queryA" || extension=="queryReuse"){
+                query.load(f,extension=="queryReuse");
                 port.queryResult=[this](U now,unsigned token,U value){
                     query.result(now,token,value,port,count,queryEngine());
                 };

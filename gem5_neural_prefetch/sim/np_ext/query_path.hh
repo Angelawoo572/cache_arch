@@ -19,17 +19,43 @@ struct Walker {
     };
     std::array<Walk,16> walks{};
     unsigned slots=0,bound=0,generation=0;
+    // Only exact inputs can substitute for neural work. The row carries a
+    // position in the candidate array, never a pointer or a node address.
+    struct Choice {
+        qfield::Tokens input{};
+        U published=0;
+        unsigned n=0,slot=0;
+    };
+    std::array<Choice,128> decisions{};
+    unsigned decisionCount=0;
+    Choice *decision(const Offer &q){
+        if(!decisionCount)return nullptr;
+        // Fold the four-bit tokens through a fixed XOR network. Collisions
+        // cause replacement, not false reuse, because the full tag is checked.
+        unsigned index=q.n;
+        for(unsigned j=0;j<q.n;++j){
+            for(unsigned i=0;i<14;++i){
+                unsigned shift=(14*j+i)%7;
+                unsigned x=unsigned(q.tokens[j][i]);
+                index^=(x<<shift)^(x>>(7-shift));
+            }
+        }
+        return &decisions[index&(decisionCount-1)];
+    }
     int forced=-1;
     struct Event {U due,seq,pc,va,value;unsigned width,service;};
     std::deque<Event> updates;
     bool active()const{return slots!=0;}
-    void load(std::istream &in){
+    void load(std::istream &in,bool reuse){
         std::string fieldFile,gateFile;
         if(!(in>>fieldFile>>gateFile>>history.jump>>history.rows>>slots>>bound>>forced) ||
             history.jump>=Stages || history.rows>history.anchors.size() ||
             (history.rows && (history.rows&(history.rows-1))) ||
             !slots || slots>walks.size() || !bound || bound>Stages)
             throw std::runtime_error("Invalid queryA layout");
+        if(reuse && (!(in>>decisionCount) || !decisionCount ||
+           decisionCount>decisions.size() || (decisionCount&(decisionCount-1))))
+            throw std::runtime_error("Invalid query decision capacity");
         std::ifstream f(fieldFile),g(gateFile);
         selector.load(f);gate.load(g);
     }
@@ -53,7 +79,14 @@ struct Walker {
             w.until=0;return;
         }
         unsigned chosen=0;
-        if(q.n>1){
+        auto *cached=q.n>1?decision(q):nullptr;
+        if(cached && cached->published && cached->published<now &&
+            cached->n==q.n && cached->input==q.tokens){
+            ++stats["query_reused"];
+            chosen=cached->slot;
+            ready+=3;
+        }else if(q.n>1){
+            if(cached)ready+=3;
             unsigned mac=selector.macs(q.n),cycles=selector.latency(q.n);
             // Projection and softmax keep the same MAC unit busy. Wait
             // for both the upstream result and the shared reservation.
@@ -62,6 +95,7 @@ struct Walker {
             ready+=end-now;
             auto z=selector.score(q.tokens,q.n);
             chosen=std::max_element(z.begin(),z.begin()+q.n)-z.begin();
+            if(cached)*cached={q.tokens,ready,q.n,chosen};
             ++stats["query_scored"];
             stats["query_field_macs"]+=mac;
         }
