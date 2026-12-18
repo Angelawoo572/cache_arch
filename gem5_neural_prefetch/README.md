@@ -1,5 +1,7 @@
 # Prefetching dependent memory accesses in gem5
 
+[Temporal A for lists and hash chains](measurement/brain/temporal/README.md) · [MLP, CNN and attention](measurement/brain/temporal/rank.png) · [Effect of removing spatial A](measurement/brain/temporal/removing_spatial.csv)
+
 **[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/producer/comparison_dual.csv)
 
 On the eight later graph windows, the full system gained **44.75% IPC over Stride + SPP**. DRAM bytes per instruction rose by **27.07%**. The transfer and delayed-load tests use this same neural policy.

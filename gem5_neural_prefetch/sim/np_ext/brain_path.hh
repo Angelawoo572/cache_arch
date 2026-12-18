@@ -10,6 +10,7 @@
 #include "../../analysis/route_attention.hh"
 #include "../../analysis/route_position.hh"
 #include "../../analysis/dual_plan.hh"
+#include "../../analysis/successor.hh"
 
 namespace brain {
 using U=uint64_t;
@@ -128,6 +129,13 @@ class Path final : public online::Interface {
     std::string router,ttl;
     I depth=0,passive=0,limit=1,minLocal=0,byNeed=0;
     bool runA=false,runB=false;
+    successor::Model jump;
+    struct Jump {
+        U at,seq,pc,va;
+        successor::Proposal path;
+        enum { LookupDone, GateDone, RankDone } stage=LookupDone;
+    };
+    std::multimap<U,Jump> jumping;
     dist::Recent recent;
     std::array<dist::Entry,32> bank{};
     std::array<Prev,32> previous{};
@@ -160,7 +168,7 @@ class Path final : public online::Interface {
         return start+cycles;
     }
     void schedule(I due,const Work &w){
-        if(queue.size()>=Queue){++count["decision_drops"];return;}
+        if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
         queue.emplace(due,w);
         port.wakePlan(base+due);
     }
@@ -502,6 +510,13 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="successor1"){
+                std::string image;
+                if(runA || !runB || !earlyReturn || !(f>>image))
+                    throw std::runtime_error("temporal A requires Fast+B "+path);
+                jump.load(image);
+                continue;
+            }
             if(extension=="schedule1"){
                 if(!(f>>scaledSteps>>order>>slackQuarters) || timingStudy ||
                    !earlyReturn || limit!=2 || positionA.n || decoder.net.n ||
@@ -591,6 +606,50 @@ class Path final : public online::Interface {
         outputCapacity=packets;
         port.learnedLimits(unpaced?0:spacing,packets,0);
     }
+    void demand(U now,U seq,U pc,U va,unsigned bytes,bool miss) override{
+        if(!jump.history.active() || !ordinal || !miss || !seq || !bytes ||
+           (va&63)+bytes>64)return;
+        ++count["jump_lookups"];
+        Jump w{now,seq,pc,va,{}};
+        if(!jump.history.read(now,pc,va,w.path))return;
+        ++count["jump_hits"];
+        if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
+        jumping.emplace(now+Lookup,w);
+        port.wakePlan(now+Lookup);
+    }
+    void advanceJump(U now,Jump w){
+        using namespace successor;
+        const auto &q=w.path;
+        if(w.stage==Jump::RankDone){
+            std::array<std::pair<int,unsigned>,Ways> orderByScore;
+            for(unsigned i=0;i<Ways;++i)
+                orderByScore[i]={-jump.rank.score(q.features[i]),i};
+            std::sort(orderByScore.begin(),orderByScore.end());
+            unsigned proposed=0;
+            for(auto [negative,i]:orderByScore){
+                if(-negative<jump.rank.cut || proposed==jump.degree)break;
+                U line=q.lines[i];
+                if(line==(w.va>>6) ||
+                   std::find(q.lines.begin(),q.lines.begin()+i,line)!=q.lines.begin()+i)continue;
+                ++proposed;
+                ++count["jump_proposed"];
+                port.predict(w.at,now+proposed,w.pc,line<<6,w.seq,false);
+            }
+            return;
+        }
+        bool gate=w.stage==Jump::LookupDone;
+        if(!gate){
+            if(jump.gate.score(q.features[0])<jump.gate.cut)return;
+            ++count["jump_grants"];
+        }
+        const auto &unit=gate?jump.gate:jump.rank;
+        unsigned n=gate?1:Ways;
+        I ready=reserve(time(now),unit.macs(n),unit.rounds(n),unit.latency(n),
+                        gate?"mac_indicator":"mac_a");
+        if(ready==UINT32_MAX)return;
+        w.stage=gate?Jump::GateDone:Jump::RankDone;
+        jumping.emplace(base+ready,w);
+    }
     void tick(U now) override{
         while(!queue.empty() && base+queue.begin()->first<=now){
             auto w=queue.begin()->second;
@@ -598,10 +657,17 @@ class Path final : public online::Interface {
             route(time(now),w);
         }
         if(!queue.empty())port.wakePlan(base+queue.begin()->first);
+        while(!jumping.empty() && jumping.begin()->first<=now){
+            auto w=jumping.begin()->second;
+            jumping.erase(jumping.begin());
+            advanceJump(now,w);
+        }
+        if(!jumping.empty())port.wakePlan(jumping.begin()->first);
     }
     void reset() override{
         if(timingStudy)port.resetSchedule();
         b.multiKey=0;
+        jump.history.drops=jump.history.collisions=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
         if(bypassLocal)count["bypass_local"]=0;
         if(bypassRoot)count["bypass_root"]=count["bypass_publish"]=0;
@@ -679,6 +745,7 @@ class Path final : public online::Interface {
         if(r.source!=m9::PointerPlan)recent.push(r.va>>6);
         if(r.source==m9::LocalPlan){
             ++count["local_sent"];
+            if(jump.history.active())return;
             auto &q=anchors[r.seq%anchors.size()];
             auto &e=bank[a.bank.index(q.pc)];
             if(q.seq==r.seq && e.pc==q.pc && e.saved[q.index].at==q.at){
@@ -702,6 +769,7 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
+        if(jump.history.active() && width)jump.history.retire(now,pc,va,service);
         d.align(va);
         I flags=d.flags&15,frag=(d.flags>>4)&3,rescued=d.rescued,rescuedB=d.rescuedB;
         I issue=issuedAt>=base && issuedAt<=now?time(issuedAt):0;
@@ -840,6 +908,10 @@ class Path final : public online::Interface {
         probe.finish();
         pressure.finish();
         port.stats.overlap(count);
+        if(jump.history.active()){
+            count["jump_write_drops"]=jump.history.drops;
+            count["jump_read_conflicts"]=jump.history.collisions;
+        }
         count["list_reads"]=port.stats.list_reads;
         count["list_children"]=port.stats.list_children;
         count["list_duplicates"]=port.stats.list_duplicates;
