@@ -1,5 +1,7 @@
 # Starting a pointer traversal from a future query
 
+**[Follow-up on all 21 inputs](../compare/README.md)** · [Revised Gate A + MLP](joint_scope.png) · [Matched gate and field choices](joint_factorial.png) · [Register keys on binary search trees](../compare/design.png)
+
 [Architecture](architecture.png) · [Methods and commands](methods.md) · [Discovery code](../../../analysis/qdiscover.hh) · [Live walk](../../../sim/np_ext/query_path.hh) · [Six field selectors](transfer_effects.csv) · [Wider evaluation](effects.csv) · [Hardware](hardware.csv)
 
 The earlier A could jump ahead on a repeated list. On a four-way trie it often knew where the last query went while the next query took a different branch. Only [14.8% of repeated departures](../retain/transfer.md) from a parent in the residual set chose the same child. The new A learns which bits of a possible query value are associated with each outgoing pointer. It can then fetch a future query and start walking before the CPU reaches it.
