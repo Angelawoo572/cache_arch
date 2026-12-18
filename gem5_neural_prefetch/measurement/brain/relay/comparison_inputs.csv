@@ -1,0 +1,5 @@
+name,queries,query_loads,residual,matched_comparisons,linked_residual,source_miss,query_retired,distinct_nonnull_other,query_pc,root_pc,node_pc
+branch_train,7643,3822,56529,87528,22730,22446,22446,20178,0x4007c3,0x4007cc,0x4007e0
+tree,7104,3552,75263,88555,32420,32087,32087,29771,0x4007ab,0x4007b4,0x4007c8
+branch_test,7447,3724,66270,87743,27534,27221,27221,24893,0x4007c3,0x4007cc,0x4007e0
+tree_confirm,7232,3616,72136,88532,30956,30663,30663,28281,0x4007c3,0x4007cc,0x4007e0

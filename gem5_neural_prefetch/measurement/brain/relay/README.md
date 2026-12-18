@@ -1,6 +1,6 @@
 # How much can A add beyond Fast and B?
 
-[Design](architecture.png) · [Methods and reproduction](methods.md) · [Per-fit runs](admission_live.csv) · [Means and SD](admission_effects.csv) · [Fresh tree](confirm_effects.csv) · [Online data path](../../../sim/np_ext/brain_path.hh)
+[Why a different A may help](redesign.md) · [Design](architecture.png) · [Methods and reproduction](methods.md) · [Per-fit runs](admission_live.csv) · [Means and SD](admission_effects.csv) · [Fresh tree](confirm_effects.csv) · [Online data path](../../../sim/np_ext/brain_path.hh)
 
 A uses two sources of addresses. The first jumps down a previously observed chain. The second reads a pointer from a returning cache line. On the three large repeated walks, adding this A to Fast+B raised IPC by **1.01% to 2.02%**. On the tree generated after both choices were fixed, the gain was **0.49%**. On first traversals A found no additional timely loads. The extra scoring work and late requests are expensive relative to the IPC increase.
 
