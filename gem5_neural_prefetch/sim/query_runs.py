@@ -1,8 +1,8 @@
 """Full-window gem5 runs. Extend the frozen MLP path with one query plan per fit.
 
-    python -B sim/query_runs.py train --arms b_only old cross --seeds 811 --jobs 8
-    python -B sim/query_runs.py test --arms b_only old cross --jobs 8
-    python -B analysis/query_results.py --arms cross
+    python -B sim/query_runs.py train --arms b_only old q_cross --seeds 811 --jobs 8
+    python -B sim/query_runs.py test --arms b_only old q_cross --jobs 8
+    python -B analysis/query_results.py --arms q_cross
 """
 
 import argparse

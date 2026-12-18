@@ -124,4 +124,5 @@ done
 python -B sim/query_runs.py test --names $cases --arms reuse_cross reuse_mlp --jobs 7
 python -B analysis/query_results.py --names $cases --arms reuse_cross reuse_mlp --prefix reuse_
 python -B analysis/query_summary.py
+python -B analysis/query_followups.py
 ```

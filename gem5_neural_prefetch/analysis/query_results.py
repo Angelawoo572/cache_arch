@@ -1,7 +1,7 @@
 """Audit the committed load stream before comparing each query model with its own fit.
 
-    python -B analysis/query_results.py --names key_train2 key_train4 --arms cross --seeds 811
-    python -B analysis/query_results.py --arms cross
+    python -B analysis/query_results.py --names key_train2 key_train4 --arms q_cross --seeds 811
+    python -B analysis/query_results.py --arms q_cross
 """
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product
