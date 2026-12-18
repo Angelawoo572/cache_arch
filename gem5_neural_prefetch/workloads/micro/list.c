@@ -17,7 +17,11 @@ int main(int argc, char **argv)
 
     struct node *nodes = np_alloc(n * sizeof(struct node));
     uint64_t *order = np_alloc(n * sizeof(uint64_t));
+#ifdef NP_SHUFFLE_SEED
+    uint64_t seed = np_arg(argc, argv, 3, 88172645463325252ULL);
+#else
     uint64_t seed = 88172645463325252ULL;
+#endif
     for (uint64_t i = 0; i < n; i++)
         order[i] = i;
     for (uint64_t i = n - 1; i > 0; i--) {

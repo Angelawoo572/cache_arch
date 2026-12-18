@@ -1,7 +1,8 @@
 // Probe the same bounded history as gem5, with offline labels kept separate.
 // Usage: probe trace.bin examples.bin slots rate horizon
-#include "successor.hh"
+#include "path_memory.hh"
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 
@@ -92,11 +93,20 @@ int main(int argc, char **argv) try {
         verify(argv[2],argv[3],argv[4]);
         return 0;
     }
-    if (argc != 6) throw std::runtime_error("probe trace.bin examples.bin slots rate horizon");
+    if (argc != 6 && argc != 10) throw std::runtime_error("probe trace.bin examples.bin slots rate horizon");
     successor::History history;
     auto slots=std::stoul(argv[3]), rate=std::stoul(argv[4]);
     Ideal ideal(rate);
-    if (slots) history.setup(slots, rate);
+    pathmem::Memory paths;
+    unsigned length=successor::Ways;
+    if(argc==10){
+        pathmem::Config cfg;
+        std::istringstream stream(std::string(argv[3])+" "+argv[6]+" "+argv[7]+" "+
+                                  argv[8]+" "+argv[4]+" "+argv[9]);
+        cfg.read(stream);
+        paths.setup(cfg);
+        length=cfg.length;
+    }else if (slots) history.setup(slots, rate);
     const U horizon = std::stoull(argv[5]);
     std::ifstream input(argv[1], std::ios::binary | std::ios::ate);
     const std::streamoff bytes = input.tellg();
@@ -125,26 +135,34 @@ int main(int argc, char **argv) try {
     U retired = 0, hits = 0, masked = 0;
     auto retire = [&]() {
         const auto &r = loads[retired++];
-        if (slots) history.retire(r.commit, r.pc, r.va, r.service);
+        if(paths.active()) paths.retire(r.commit,r.pc,r.va,r.value,r.service);
+        else if (slots) history.retire(r.commit, r.pc, r.va, r.service);
         else ideal.retire(r);
     };
     for (U id : misses) {
         const auto &src = loads[id];
         while (retired < loads.size() && loads[retired].commit < src.callback)
             retire();
-        successor::Proposal proposal;
-        const bool hit=slots?history.read(src.callback,src.pc,src.va,proposal)
-                            :ideal.read(src,proposal);
+        pathmem::Snapshot proposal;
+        bool hit;
+        if(paths.active())hit=paths.read(src.callback,src.pc,src.va,proposal);
+        else{
+            successor::Proposal old;
+            hit=slots?history.read(src.callback,src.pc,src.va,old):ideal.read(src,old);
+            proposal.n=successor::Ways;
+            std::copy(old.lines.begin(),old.lines.end(),proposal.lines.begin());
+            std::copy(old.features.begin(),old.features.end(),proposal.features.begin());
+        }
         if (!hit) continue;
         ++hits;
         const auto &lines = proposal.lines;
-        for (unsigned k = 0; k < successor::Ways; ++k) {
+        for (unsigned k = 0; k < length; ++k) {
             // Preserve the query prefix even if the first key is masked.
             Row row{id + 1, src.callback};
             const auto &x = proposal.features[k];
             std::copy(x.begin(), x.end(), row.begin() + 7);
             const auto end = lines.begin() + k;
-            if (lines[k] == (src.va >> 6) || std::find(lines.begin(), end, lines[k]) != end) {
+            if (k>=proposal.n || lines[k] == (src.va >> 6) || std::find(lines.begin(), end, lines[k]) != end) {
                 row[2] = UINT64_MAX;
                 ++masked;
             } else {
@@ -157,8 +175,10 @@ int main(int argc, char **argv) try {
     out.close();
     std::cout << "{\"loads\":" << loads.size() << ",\"misses\":" << misses.size()
               << ",\"hits\":" << hits << ",\"masked\":" << masked
-              << ",\"collisions\":" << history.collisions
-              << ",\"drops\":" << history.drops << "}\n";
+              << ",\"collisions\":" <<(history.collisions+paths.collisions)
+              << ",\"updates\":"<<paths.updates<<",\"retained\":"<<paths.retained
+              << ",\"overflow\":"<<paths.overflow
+              << ",\"drops\":" << (history.drops+paths.drops) << "}\n";
     return 0;
 } catch (const std::exception &e) {
     std::cerr << e.what() << '\n';

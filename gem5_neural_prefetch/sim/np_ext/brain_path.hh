@@ -10,7 +10,7 @@
 #include "../../analysis/route_attention.hh"
 #include "../../analysis/route_position.hh"
 #include "../../analysis/dual_plan.hh"
-#include "../../analysis/successor.hh"
+#include "../../analysis/path_memory.hh"
 
 namespace brain {
 using U=uint64_t;
@@ -130,9 +130,10 @@ class Path final : public online::Interface {
     I depth=0,passive=0,limit=1,minLocal=0,byNeed=0;
     bool runA=false,runB=false;
     successor::Model jump;
+    pathmem::Memory paths;
     struct Jump {
         U at,seq,pc,va;
-        successor::Proposal path;
+        pathmem::Snapshot path;
         enum { LookupDone, GateDone, RankDone } stage=LookupDone;
     };
     std::multimap<U,Jump> jumping;
@@ -510,6 +511,20 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="path1"){
+                std::string file;
+                if(runA || !runB || !earlyReturn || !(f>>file))
+                    throw std::runtime_error("path A requires Fast+B "+path);
+                std::ifstream image(file);
+                pathmem::Config cfg;
+                cfg.read(image);
+                paths.setup(cfg);
+                if(!(image>>jump.degree) || !jump.degree || jump.degree>cfg.length)
+                    throw std::runtime_error("invalid path degree");
+                jump.gate.load(image,successor::Q);
+                jump.rank.load(image,successor::D);
+                continue;
+            }
             if(extension=="successor1"){
                 std::string image;
                 if(runA || !runB || !earlyReturn || !(f>>image))
@@ -607,27 +622,38 @@ class Path final : public online::Interface {
         port.learnedLimits(unpaced?0:spacing,packets,0);
     }
     void demand(U now,U seq,U pc,U va,unsigned bytes,bool miss) override{
-        if(!jump.history.active() || !ordinal || !miss || !seq || !bytes ||
+        if(!(jump.history.active() || paths.active()) || !ordinal || !miss || !seq || !bytes ||
            (va&63)+bytes>64)return;
         ++count["jump_lookups"];
         Jump w{now,seq,pc,va,{}};
-        if(!jump.history.read(now,pc,va,w.path))return;
+        if(paths.active()){
+            if(!paths.read(now,pc,va,w.path))return;
+        }else{
+            successor::Proposal old;
+            if(!jump.history.read(now,pc,va,old))return;
+            w.path.n=successor::Ways;
+            std::copy(old.lines.begin(),old.lines.end(),w.path.lines.begin());
+            std::copy(old.features.begin(),old.features.end(),w.path.features.begin());
+        }
         ++count["jump_hits"];
         if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
-        jumping.emplace(now+Lookup,w);
-        port.wakePlan(now+Lookup);
+        // Decode four signed offsets per cycle following lookup.
+        U due=now+Lookup+(paths.active()?(w.path.n+3)/4:0);
+        jumping.emplace(due,w);
+        port.wakePlan(due);
     }
     void advanceJump(U now,Jump w){
         using namespace successor;
         const auto &q=w.path;
         if(w.stage==Jump::RankDone){
-            std::array<std::pair<int,unsigned>,Ways> orderByScore;
-            for(unsigned i=0;i<Ways;++i)
+            std::array<std::pair<int,unsigned>,pathmem::Max> orderByScore;
+            for(unsigned i=0;i<q.n;++i)
                 orderByScore[i]={-jump.rank.score(q.features[i]),i};
+            for(unsigned i=q.n;i<pathmem::Max;++i)orderByScore[i]={INT32_MAX,i};
             std::sort(orderByScore.begin(),orderByScore.end());
             unsigned proposed=0;
             for(auto [negative,i]:orderByScore){
-                if(-negative<jump.rank.cut || proposed==jump.degree)break;
+                if(i>=q.n || -negative<jump.rank.cut || proposed==jump.degree)break;
                 U line=q.lines[i];
                 if(line==(w.va>>6) ||
                    std::find(q.lines.begin(),q.lines.begin()+i,line)!=q.lines.begin()+i)continue;
@@ -643,7 +669,7 @@ class Path final : public online::Interface {
             ++count["jump_grants"];
         }
         const auto &unit=gate?jump.gate:jump.rank;
-        unsigned n=gate?1:Ways;
+        unsigned n=gate?1:q.n;
         I ready=reserve(time(now),unit.macs(n),unit.rounds(n),unit.latency(n),
                         gate?"mac_indicator":"mac_a");
         if(ready==UINT32_MAX)return;
@@ -667,6 +693,7 @@ class Path final : public online::Interface {
     void reset() override{
         if(timingStudy)port.resetSchedule();
         b.multiKey=0;
+        paths.reset();
         jump.history.drops=jump.history.collisions=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
         if(bypassLocal)count["bypass_local"]=0;
@@ -745,7 +772,7 @@ class Path final : public online::Interface {
         if(r.source!=m9::PointerPlan)recent.push(r.va>>6);
         if(r.source==m9::LocalPlan){
             ++count["local_sent"];
-            if(jump.history.active())return;
+            if(jump.history.active() || paths.active())return;
             auto &q=anchors[r.seq%anchors.size()];
             auto &e=bank[a.bank.index(q.pc)];
             if(q.seq==r.seq && e.pc==q.pc && e.saved[q.index].at==q.at){
@@ -769,6 +796,7 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
+        if(paths.active() && width)paths.retire(now,pc,va,value,service);
         if(jump.history.active() && width)jump.history.retire(now,pc,va,service);
         d.align(va);
         I flags=d.flags&15,frag=(d.flags>>4)&3,rescued=d.rescued,rescuedB=d.rescuedB;
@@ -908,6 +936,14 @@ class Path final : public online::Interface {
         probe.finish();
         pressure.finish();
         port.stats.overlap(count);
+        if(paths.active()){
+            count["jump_write_drops"]=paths.drops;
+            count["jump_read_conflicts"]=paths.collisions;
+            count["path_retained"]=paths.retained;
+            count["path_considered"]=paths.considered;
+            count["path_updates"]=paths.updates;
+            count["path_overflow"]=paths.overflow;
+        }
         if(jump.history.active()){
             count["jump_write_drops"]=jump.history.drops;
             count["jump_read_conflicts"]=jump.history.collisions;
