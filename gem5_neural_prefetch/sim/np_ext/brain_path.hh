@@ -3,6 +3,7 @@
 #pragma once
 #include "online_path.hh"
 #include "query_path.hh"
+#include "bst_path.hh"
 #include "../../analysis/bitmap_a.hh"
 #include "../../analysis/typed_b.hh"
 #include "../../analysis/brain_c.hh"
@@ -136,6 +137,7 @@ class Path final : public online::Interface {
     bool runA=false,runB=false;
     successor::Model jump;
     qwalk::Walker query;
+    cmpwalk::Walker cmp;
     auto queryEngine(){
         return [this](U now,unsigned mac,unsigned cycles,bool gate)->U{
             I done=reserve(time(now),mac,cycles,cycles,gate?"mac_indicator":"mac_a");
@@ -537,10 +539,16 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="compareA"){
+                if(!query.active())throw std::runtime_error("compareA needs query field port");
+                cmp.load(f);
+                continue;
+            }
             if(extension=="queryA" || extension=="queryReuse" || extension=="queryBitReuse"){
                 query.load(f,extension!="queryA",extension=="queryBitReuse");
                 port.queryResult=[this](U now,unsigned token,U value){
-                    query.result(now,token,value,port,count,queryEngine());
+                    if(token>>31)cmp.result(now,~token,value,port,count);
+                    else query.result(now,token,value,port,count,queryEngine());
                 };
                 continue;
             }
@@ -831,6 +839,13 @@ class Path final : public online::Interface {
         if(bypassRoot)count["bypass_root"]=count["bypass_publish"]=0;
         b.queries=b.discards=b.fast=b.full=b.accepted=b.rejected=c.drops=0;
     }
+    bool watchesComparisons()const override{return cmp.active();}
+    void observeInteger(U seq,unsigned tag,U value,bool memory) override{
+        cmp.writeReg(seq,tag,value,memory);
+    }
+    void observeComparison(U now,U pc,unsigned a,unsigned b) override{
+        cmp.compare(now,pc,a,b,port,count,queryEngine());
+    }
     void pressureSample(bool blocked) override{pressure.limited=blocked;}
     void retired(U now) override{if(order==4 || pressure.active())previousRetire=now;}
     void complete(U seq,U now) override{lookup(seq).complete=now;}
@@ -931,6 +946,7 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
+        if(cmp.active() && width)cmp.state.load(seq,va,value,width,service);
         if(query.active() && width){
             query.queue(now,seq,pc,va,value,width,service,count);
             if(!query.updates.empty())port.wakePlan(std::max(now+1,query.updates.front().due));

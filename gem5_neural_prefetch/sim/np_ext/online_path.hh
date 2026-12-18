@@ -48,6 +48,9 @@ struct Interface {
     virtual void response(U,U,const uint8_t*,U,unsigned) {}
     virtual void complete(U,U)=0;
     virtual void returned(U,U,U,U,unsigned) {}
+    virtual bool watchesComparisons() const {return false;}
+    virtual void observeInteger(U,unsigned,U,bool) {}
+    virtual void observeComparison(U,U,unsigned,unsigned) {}
     virtual void retired(U) {}
     virtual void pressureSample(bool) {}
     virtual void mark(U,unsigned)=0;

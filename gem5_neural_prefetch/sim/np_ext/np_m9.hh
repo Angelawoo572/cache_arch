@@ -28,6 +28,7 @@ namespace brain {class Rob;}
 
 namespace gem5 {
 
+class RegOperands;
 class NpM9;
 class NpM9Cache : public Cache {
   public:
@@ -121,6 +122,7 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
     std::shared_ptr<::brain::Outcomes> outcomes;
     ::brain::LoadTiming timing;
     std::shared_ptr<::brain::Rob> robLog;
+    std::shared_ptr<RegOperands> operandLog;
     std::ofstream demandTrace,fillTrace;
     void onStall(const Inst &inst);
     ::online::FeedbackDirectory feedbackTags;

@@ -19,6 +19,7 @@
 #include "cpu/o3/cpu.hh"
 #include "cpu/o3/dyn_inst.hh"
 #include "np_ext/brain_rob.hh"
+#include "np_ext/reg_operands.hh"
 #include "cpu/thread_context.hh"
 #include "mem/cache/mshr.hh"
 #include "mem/cache/tags/base.hh"
@@ -201,6 +202,7 @@ NpM9::NpM9(const NpM9Params &p)
     l1->observer=l2->observer=this;
     stride->owner=this;
     spp->owner=this;
+    if (std::getenv("NP_LOG_OPERANDS")) operandLog=std::make_shared<RegOperands>();
     if (std::getenv("NP_LOG_ROB")) robLog=std::make_shared<::brain::Rob>(dir);
     if (!p.neural_config.empty()) {
         fatal_if(p.starts, "Select one traversal policy per simulation");
@@ -370,6 +372,30 @@ NpM9::onCommit(const Inst &inst)
         begin();
     hold::commit(inst);
     if (robLog) robLog->commit(inst,curTick());
+    if (operandLog) operandLog->commit(inst,curTick());
+    if (learned && learned->watchesComparisons()) {
+        // Resolve committed sources before the destination overwrites them.
+        bool writesFlags=false;
+        for (size_t i=0;i<inst->numDestRegs();++i)
+            writesFlags |= inst->destRegIdx(i).is(CCRegClass);
+        if (writesFlags) {
+            unsigned reg[2]={}, n=0;
+            for (size_t i=0;i<inst->numSrcRegs();++i) {
+                auto src=inst->srcRegIdx(i);
+                if (!src.is(IntRegClass)) continue;
+                if (n<2) reg[n]=src.index();
+                ++n;
+            }
+            if (n==2 && reg[0]!=reg[1])
+                learned->observeComparison(cycle(),inst->pcState().instAddr(),reg[0],reg[1]);
+        }
+        for (size_t i=0;i<inst->numDestRegs();++i) {
+            auto dst=inst->destRegIdx(i);
+            if (!dst.is(IntRegClass)) continue;
+            auto v=inst->cpu->getArchReg(inst->flattenedDestIdx(i),inst->threadNumber);
+            learned->observeInteger(inst->seqNum,dst.index(),v,inst->isLoad());
+        }
+    }
     const Word wait=timing.commit(inst->seqNum,curTick(),roi && inst->isLoad(),
                                   inst->isLoad()?inst->firstIssue:0);
     if (inst->isLoad()) {
@@ -419,6 +445,7 @@ NpM9::onToCommit(const Inst &inst)
 {
     if (!done) hold::writeback(inst);
     if (!done && robLog) robLog->writeback(inst,curTick());
+    if (!done && operandLog) operandLog->writeback(inst,curTick());
     // Store-forwarded loads may have no DataAccessComplete notification.
     if (!done && inst->isLoad()) timing.complete(inst->seqNum,curTick(),false);
 }
@@ -761,6 +788,7 @@ NpM9::begin()
     roiStart=curTick();
     timing.begin(roiStart);
     hold::begin(dir);
+    if (operandLog) operandLog->begin(dir);
     if (robLog) {
         robLog->begin(roiStart);
         demandTrace.open(dir+"/demands.bin",std::ios::binary);
@@ -822,6 +850,7 @@ NpM9::report()
     fields["online_ticks"]=curTick()-roiStart;
     timing.report(fields);
     hold::report(fields);
+    if (operandLog) operandLog->report(fields);
     if (robLog) {
         robLog->report(fields);
         demandTrace.close();
