@@ -17,7 +17,11 @@ int main(int argc, char **argv)
     const uint64_t lookups = np_arg(argc, argv, 2, 4u << 20);
 
     struct node *nodes = np_alloc(n * sizeof(struct node));
+#ifdef NP_TREE_SEED
+    uint64_t seed = np_arg(argc, argv, 3, 88172645463325252ULL);
+#else
     uint64_t seed = 88172645463325252ULL;
+#endif
     struct node *root = NULL;
     for (uint64_t i = 0; i < n; i++) {
         struct node *fresh = &nodes[i];
@@ -32,7 +36,11 @@ int main(int argc, char **argv)
 
     np_marker();
     uint64_t found = 0, depth = 0;
+#ifdef NP_TREE_SEED
+    uint64_t probe = np_arg(argc, argv, 4, 1442695040888963407ULL);
+#else
     uint64_t probe = 1442695040888963407ULL;
+#endif
     for (uint64_t q = 0; q < lookups; q++) {
         /* Half the probes are keys that exist, half are random. */
         uint64_t key = (q & 1) ? nodes[np_next(&probe) % n].key

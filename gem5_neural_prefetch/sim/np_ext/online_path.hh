@@ -41,6 +41,11 @@ struct Interface {
     virtual void tick(U)=0;
     virtual void reset()=0;
     virtual void demand(U,U,U,U,unsigned,bool) {}
+    virtual void request(U now,U seq,U pc,U va,U,unsigned bytes,bool miss){
+        demand(now,seq,pc,va,bytes,miss);
+    }
+    virtual bool relayAt(unsigned) const {return false;}
+    virtual void response(U,U,const uint8_t*,U,unsigned) {}
     virtual void complete(U,U)=0;
     virtual void returned(U,U,U,U,unsigned) {}
     virtual void retired(U) {}

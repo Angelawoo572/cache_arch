@@ -113,6 +113,7 @@ struct Request {
     unsigned hop, source;
     Word va=0;
     bool terminal=false;
+    unsigned follow=0; // local-only field mask and remaining continuation count
 };
 
 class Engine {
@@ -608,7 +609,8 @@ class Engine {
             if (tracingSchedule) ++scheduleCounts(j.source).issueFull;
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
-            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal});
+            out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal,
+                           j.source==LocalPlan?unsigned(j.displacement):0u});
             stats.max_queue=std::max<Word>(stats.max_queue,out.size());
             log(j,3,0,true);
             port.packetReady(now+1);

@@ -225,6 +225,12 @@ NpM9::regProbeListeners()
     connectListener<ProbeListenerArg<NpM9,Inst>>(this,"ToCommit",&NpM9::onToCommit);
     connectListener<ProbeListenerArg<NpM9,Data>>(
         this,"DataAccessComplete",&NpM9::onComplete);
+    if (!sink && learned && learned->relayAt(3)) {
+        // Observe the actual returning packet only. The issuer remains at L2.
+        auto *pm=l3->getProbeManager();
+        listeners.push_back(pm->connect<ProbeListenerArgFunc<CacheAccessProbeArg>>(
+            "Fill",[this](const CacheAccessProbeArg &arg){access(3,4,arg);}));
+    }
     for (int level=1;level<=(sink?3:2);++level) {
         ProbeManager *pm=(level==1?l1:level==2?l2:l3)->getProbeManager();
         for (unsigned stage:{1u,2u,4u}) {
@@ -596,6 +602,13 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
     auto pkt=arg.pkt;
     if (pkt->isSecure() || pkt->req->isInstFetch()) return;
     const Addr pa=m9::line(pkt->getAddr());
+    if (!done && stage==4 && learned && learned->relayAt(level) &&
+        pkt->isResponse() && !pkt->isError() && pkt->hasData() &&
+        pkt->getSize()==64 && pkt->getAddr()==pa && !pkt->req->isUncacheable()) {
+        const auto extra=(pkt->headerDelay+pkt->payloadDelay+l2->clockPeriod()-1)/l2->clockPeriod();
+        learned->response(cycle(),pa,pkt->getConstPtr<uint8_t>(),extra,level);
+    }
+    if (level==3 && !sink) return;
     auto &q=outstanding[level];
     auto it=q.find(pa);
     auto &credit=credits[(pa>>6)%credits.size()];
@@ -648,7 +661,7 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
                       !pkt->req->isCacheMaintenance();
     if (!done && learned && level==1 && demand && pkt->isRead() && !pkt->isWrite()
         && pkt->req->hasPC() && pkt->req->hasVaddr())
-        learned->demand(cycle(),sequence(pkt),pkt->req->getPC(),pkt->req->getVaddr(),
+        learned->request(cycle(),sequence(pkt),pkt->req->getPC(),pkt->req->getVaddr(),pa,
                         pkt->req->getSize(),stage==2);
     if (!done && level==2 && stage==2 && demand && pkt->isRead() && !pkt->isWrite())
         timing.miss(sequence(pkt),curTick());

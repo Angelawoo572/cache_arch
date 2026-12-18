@@ -1,0 +1,16 @@
+seed,name,scores,min,max
+811,walk_train,499977,1248,2400
+811,bucket_train,204523,576,2400
+811,branch_train,202608,0,2400
+1627,walk_train,499977,-165,4318
+1627,bucket_train,204523,-165,4318
+1627,branch_train,202608,-880,3429
+3203,walk_train,499977,889,2794
+3203,bucket_train,204523,889,3429
+3203,branch_train,202608,0,2794
+6419,walk_train,499977,-254,0
+6419,bucket_train,204523,-762,0
+6419,branch_train,202608,-6731,0
+12829,walk_train,499977,0,0
+12829,bucket_train,204523,0,0
+12829,branch_train,202608,0,0

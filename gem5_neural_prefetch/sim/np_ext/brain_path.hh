@@ -11,6 +11,8 @@
 #include "../../analysis/route_position.hh"
 #include "../../analysis/dual_plan.hh"
 #include "../../analysis/path_memory.hh"
+#include "../../analysis/relay.hh"
+#include <cstring>
 
 namespace brain {
 using U=uint64_t;
@@ -131,9 +133,11 @@ class Path final : public online::Interface {
     bool runA=false,runB=false;
     successor::Model jump;
     pathmem::Memory paths;
+    relay::Relay field;
     struct Jump {
         U at,seq,pc,va;
         pathmem::Snapshot path;
+        int follow=0;
         enum { LookupDone, GateDone, RankDone } stage=LookupDone;
     };
     std::multimap<U,Jump> jumping;
@@ -511,6 +515,11 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="relay1"){
+                if(!paths.active() || field.active())throw std::runtime_error("relay needs path A");
+                field.load(f);
+                continue;
+            }
             if(extension=="path1"){
                 std::string file;
                 if(runA || !runB || !earlyReturn || !(f>>file))
@@ -621,11 +630,53 @@ class Path final : public online::Interface {
         outputCapacity=packets;
         port.learnedLimits(unpaced?0:spacing,packets,0);
     }
-    void demand(U now,U seq,U pc,U va,unsigned bytes,bool miss) override{
+    bool relayAt(unsigned level) const override{
+        return field.active() && level>=2 && level<=field.level;
+    }
+    void response(U now,U pa,const uint8_t* data,U delay,unsigned level) override{
+        auto w=field.take(now,pa);
+        if(!w.mask)return;
+        ++count[level==3?"relay_llc":"relay_l2"];
+        ++count[w.fromDemand?"relay_demand":"relay_seed"];
+        // Consume only a watched field of the responding, translated line.
+        // One extraction per cycle. Do not recursively fan out at a fork.
+        const bool branch=w.mask&(w.mask-1);
+        for(unsigned m=w.mask;m;m&=m-1){
+            U value=0;
+            std::memcpy(&value,data+8*__builtin_ctz(m),8);
+            U start=std::max({now+delay,w.ready,field.portFree});
+            field.portFree=start+1;
+            if(value<4096 || value>=(U(1)<<47) || (value&7)){
+                ++count["relay_invalid"];continue;
+            }
+            int follow=branch?0:relay::Relay::hint(w.mask,w.left-1);
+            if(port.predict(now,start+2,0,value,w.seq,false,follow))
+                ++count["relay_proposals"];
+        }
+    }
+    void request(U now,U seq,U pc,U va,U pa,unsigned bytes,bool miss) override{
         if(!(jump.history.active() || paths.active()) || !ordinal || !miss || !seq || !bytes ||
            (va&63)+bytes>64)return;
         ++count["jump_lookups"];
         Jump w{now,seq,pc,va,{}};
+        relay::Decision decision{};
+        if(field.active()){
+            auto q=field.history.read(now,pc,va);
+            if(q.n){
+                ++count["relay_queries"];
+                auto &net=field.net;
+                I ready=reserve(time(now),net.macs(q.n),net.rounds(q.n),
+                                Lookup+net.latency(q.n),"mac_a");
+                if(ready!=UINT32_MAX){
+                    decision={field.choose(q),base+ready};
+                    if(decision.mask){
+                        ++count["relay_grants"];
+                        if(decision.mask&(decision.mask-1))++count["relay_forks"];
+                        field.arm(now,pa,seq,decision,field.depth,true);
+                    }
+                }
+            }
+        }
         if(paths.active()){
             if(!paths.read(now,pc,va,w.path))return;
         }else{
@@ -635,10 +686,14 @@ class Path final : public online::Interface {
             std::copy(old.lines.begin(),old.lines.end(),w.path.lines.begin());
             std::copy(old.features.begin(),old.features.end(),w.path.features.begin());
         }
+        if(decision.mask && field.jumpDepth){
+            w.follow=relay::Relay::hint(decision.mask,field.jumpDepth);
+        }
         ++count["jump_hits"];
         if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
         // Decode four signed offsets per cycle following lookup.
         U due=now+Lookup+(paths.active()?(w.path.n+3)/4:0);
+        if(w.follow)due=std::max(due,decision.ready);
         jumping.emplace(due,w);
         port.wakePlan(due);
     }
@@ -659,7 +714,8 @@ class Path final : public online::Interface {
                    std::find(q.lines.begin(),q.lines.begin()+i,line)!=q.lines.begin()+i)continue;
                 ++proposed;
                 ++count["jump_proposed"];
-                port.predict(w.at,now+proposed,w.pc,line<<6,w.seq,false);
+                port.predict(w.at,now+proposed,w.pc,line<<6,w.seq,false,
+                             i+1==q.n?w.follow:0);
             }
             return;
         }
@@ -694,6 +750,7 @@ class Path final : public online::Interface {
         if(timingStudy)port.resetSchedule();
         b.multiKey=0;
         paths.reset();
+        field.merges=field.full=field.history.drops=0;
         jump.history.drops=jump.history.collisions=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
         if(bypassLocal)count["bypass_local"]=0;
@@ -772,6 +829,10 @@ class Path final : public online::Interface {
         if(r.source!=m9::PointerPlan)recent.push(r.va>>6);
         if(r.source==m9::LocalPlan){
             ++count["local_sent"];
+            if(field.active() && r.follow){
+                field.arm(now,r.pa,r.seq,{r.follow&255u,now},r.follow>>8,false);
+                ++count["relay_continued"];
+            }
             if(jump.history.active() || paths.active())return;
             auto &q=anchors[r.seq%anchors.size()];
             auto &e=bank[a.bank.index(q.pc)];
@@ -796,6 +857,7 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
+        if(field.active() && width)field.history.retire(now,pc,va,value,width);
         if(paths.active() && width)paths.retire(now,pc,va,value,service);
         if(jump.history.active() && width)jump.history.retire(now,pc,va,service);
         d.align(va);
@@ -936,6 +998,11 @@ class Path final : public online::Interface {
         probe.finish();
         pressure.finish();
         port.stats.overlap(count);
+        if(field.active()){
+            count["relay_full"]=field.full;
+            count["relay_merged"]=field.merges;
+            count["relay_update_drops"]=field.history.drops;
+        }
         if(paths.active()){
             count["jump_write_drops"]=paths.drops;
             count["jump_read_conflicts"]=paths.collisions;
