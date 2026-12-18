@@ -1,5 +1,9 @@
 # Prefetching dependent memory accesses in gem5
 
+**[What A learns from a timeline](measurement/brain/timeline/README.md)** · [Architecture](measurement/brain/timeline/architecture.png) · [Repeated walks and scheduling](measurement/brain/timeline/paired.png) · [All 35 inputs](measurement/brain/timeline/priority_ipc.png) · [Eight encoders](measurement/brain/timeline/focus_ipc.png) · [Commands](measurement/brain/timeline/methods.md)
+
+A TCN over historical matches with priority for active key walks raised geometric mean IPC by **0.327% over the prior system**, **29.19% over Fast** and **57.28% over NoPF**. Repeated lists gained 2.24% over the prior system. They accounted for 97.4% of the additional cycles saved. The original pass without priority lost 0.213% overall. The scheduling follow-up revisits the same inputs after diagnosing contention on the branching workloads.
+
 **[Full-system IPC on 35 inputs](measurement/brain/compact/README.md)** · [Every input and fit](measurement/brain/compact/ipc.csv) · [IPC chart](measurement/brain/compact/ipc.png) · [How A finds a subtree](measurement/brain/compact/design.png) · [MLP and attention](measurement/brain/compact/trees.md) · [Gate A](measurement/brain/lead_probe/README.md) · [Commands](measurement/brain/compact/methods.md)
 
 Fast plus the learned paths improved geometric mean IPC by **28.77% over Fast** and **56.76% over NoPF** across 35 evaluation inputs. The eight graph windows gained 44.62% over Fast. Five training-only inputs are reported separately. A follow-up on three tree sizes found that a 24 KiB prefix directory with a small MLP could reach deeper nodes and increase hit rate compared with the earlier 32 KiB directory. That variant gained 1.19% over the earlier system on those trees. The 35-input result keeps the choice from the initial sweep.

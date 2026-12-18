@@ -1,0 +1,9 @@
+table,unique_new,rows,reused
+screen_runs,200,200,0
+focus_live,200,200,0
+transfer_live,150,175,25
+priority_trials,60,60,0
+priority_live,175,175,0
+weight_weighted,0,25,25
+weight_unweighted,25,25,0
+radix_trials,35,40,5

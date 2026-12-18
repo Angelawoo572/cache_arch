@@ -4,6 +4,7 @@
 #include "online_path.hh"
 #include "query_path.hh"
 #include "bst_path.hh"
+#include "tline_path.hh"
 #include "../../analysis/bitmap_a.hh"
 #include "../../analysis/typed_b.hh"
 #include "../../analysis/brain_c.hh"
@@ -138,6 +139,15 @@ class Path final : public online::Interface {
     successor::Model jump;
     qwalk::Walker query;
     cmpwalk::Walker cmp;
+    tline::Path timeline;
+    unsigned walkPriority=0;
+    bool occupied(U now)const{
+        if(!walkPriority)return false;
+        unsigned n=0;
+        for(const auto &w:query.walks)
+            n+=w.until && w.until>=now;
+        return n>=walkPriority;
+    }
     auto queryEngine(){
         return [this](U now,unsigned mac,unsigned cycles,bool gate)->U{
             I done=reserve(time(now),mac,cycles,cycles,gate?"mac_indicator":"mac_a");
@@ -539,6 +549,15 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="walkPriority"){
+                if(!timeline.active() || !(f>>walkPriority) || walkPriority>query.slots)
+                    throw std::runtime_error("Invalid query walk priority");
+                continue;
+            }
+            if(extension=="timelineA"){
+                timeline.load(f);
+                continue;
+            }
             if(extension=="compactA"){
                 if(!query.active())throw std::runtime_error("compactA needs query field port");
                 cmp.loadCompact(f);
@@ -729,6 +748,7 @@ class Path final : public online::Interface {
     void request(U now,U seq,U pc,U va,U pa,unsigned bytes,bool miss) override{
         if(!(jump.history.active() || paths.active()) || !ordinal || !miss || !seq || !bytes ||
            (va&63)+bytes>64)return;
+        if(timeline.active())timeline.request(now,pc,va,seq,port,count,queryEngine(),occupied(now));
         ++count["jump_lookups"];
         Jump w{now,seq,pc,va,{}};
         relay::Decision decision{};
@@ -837,6 +857,7 @@ class Path final : public online::Interface {
         if(timingStudy)port.resetSchedule();
         b.multiKey=0;
         paths.reset();
+        timeline.memory.resetCounts();
         field.merges=field.full=field.history.drops=0;
         jump.history.drops=jump.history.collisions=0;
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
@@ -958,6 +979,7 @@ class Path final : public online::Interface {
         }
         if(field.active() && width)field.history.retire(now,pc,va,value,width);
         if(paths.active() && width)paths.retire(now,pc,va,value,service);
+        if(timeline.active() && width)timeline.memory.commit(now,pc,va,value,service);
         if(jump.history.active() && width)jump.history.retire(now,pc,va,service);
         d.align(va);
         I flags=d.flags&15,frag=(d.flags>>4)&3,rescued=d.rescued,rescuedB=d.rescuedB;
@@ -1097,6 +1119,11 @@ class Path final : public online::Interface {
         probe.finish();
         pressure.finish();
         port.stats.overlap(count);
+        if(timeline.active()){
+            count["tl_writes"]=timeline.memory.writes;
+            count["tl_write_drops"]=timeline.memory.dropped;
+            count["tl_conflicts"]=timeline.memory.conflicts;
+        }
         if(field.active()){
             count["relay_miss_drops"]=port.stats.relay_miss_drops;
             count["relay_full"]=field.full;
