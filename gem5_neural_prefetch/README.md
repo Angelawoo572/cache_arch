@@ -1,5 +1,9 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Learning which pointer paths to retain](measurement/brain/retain/README.md)** · [Design](measurement/brain/retain/architecture.png) · [15 inputs and five fits](measurement/brain/retain/runtime.png) · [Old-path intervention](measurement/brain/retain/age_effects.csv) · [Tries and double indexing](measurement/brain/retain/transfer.md)
+
+On a new shuffled list, allowing GRU to read paths older than 65,536 loads saved 1.48 million CPU cycles per run. Across all 15 inputs, adding temporal A to Fast+B raised geometric mean IPC by 0.766% with a CNN over hops and by 0.759% with an independent MLP. The tree and trie tests separate the ability to recover an old address from the ability to choose a branch for a new key. The graph results farther down this page used an earlier A.
+
 **[Following pointers from returning lines](measurement/brain/relay/README.md)** · [Architecture](measurement/brain/relay/architecture.png) · [Twelve windows](measurement/brain/relay/admission.png) · [Separate tree](measurement/brain/relay/confirm_effects.csv)
 
 A combines temporal jumps with a learned pointer field. It raised IPC by 1.01% to 2.02% over Fast+B on three large repeated lists and 0.49% on a separate search tree. First walks gained no timely loads. The 98,304-node list needed 9.92 MACs per load versus 0.92 with the previous A.

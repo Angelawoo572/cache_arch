@@ -73,7 +73,7 @@ def keep_edges(trace,parent,field,child,miss,ready,correct):
     return records
 
 
-def trie(trace, edge, parent, field, child, prior):
+def decode(trace, edge, parent, field, child):
     """Recover the query load without using PC identities or key prediction accuracy."""
     va, value = trace[:, 1], trace[:, 9]
     route = int(np.bincount((va[child] & 63).astype(int)).argmax())
@@ -94,6 +94,12 @@ def trie(trace, edge, parent, field, child, prior):
     valid &= ((va[child] & 63) == route) & ((value[field] & 63) == 0)
     bits = (value[key] >> np.maximum(0, 62 - 2*depth).astype(np.uint64)) & 3
     correct = valid & (bits == offset // 8)
+    return route,offset,depth,key,valid,correct
+
+
+def trie(trace, edge, parent, field, child, prior):
+    va,value=trace[:,1],trace[:,9]
+    route,offset,depth,key,valid,correct=decode(trace,edge,parent,field,child)
     old = previous(va[field])
     known = (old >= 0) & (value[field[old]] == value[field])
     issue, service = trace[key, 5], trace[key, 6]
