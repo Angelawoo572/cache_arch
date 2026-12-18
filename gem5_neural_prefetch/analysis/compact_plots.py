@@ -303,6 +303,85 @@ def wait_chart():
     fig.text(.045,.067,"Pivot depth comes from matched Fast comparisons. The table includes nonpivot loads. These paired changes describe where execution time moved.",size=10,color=MUTE)
     save(fig,"wait")
 
+def precision():
+    trials=read(OUT/"precision.csv")
+    fig=plt.figure(figsize=(14,7.9))
+    header(fig,"How much precision should a shortcut keep?",
+           "Original tree, first million measured instructions. Each curve keeps the number of rows and network fixed. A point averages five fits.")
+    data=[]
+    for cap,color in [(12288,BLUE),(24576,JADE)]:
+        rows=[r for r in trials if int(r["bytes"])==cap]
+        rows.sort(key=lambda r:int(r["precision"]))
+        label=f"{cap//1024} KiB · {TITLES[rows[0]['kind']]}"
+        data.append((rows,color,label))
+    for i,(key,title) in enumerate([("hits","Searches with a match"),("depth_on_hit","Mean depth of a hit"),("ipc_vs_legacy_pct","IPC gain vs previous, %")]):
+        ax=fig.add_axes([.073+i*.32,.31,.236,.39])
+        ax.set_title(title)
+        for rows,color,label in data:
+            series=np.array([float(r[key]) for r in rows])
+            err=[float(r["sd_vs_legacy_pp"]) for r in rows] if i==2 else None
+            ax.errorbar(range(5),series,yerr=err,capsize=3,color=color,marker="o",lw=2.2,label=label)
+            if i==2:
+                j=series.argmax()
+                ax.scatter(j,series[j],s=205,fc="none",ec=color,lw=1.3,zorder=3)
+        ax.grid(axis="y",color=RULE)
+        ax.set_xticks(range(5))
+        ax.set_xlabel("Bits per endpoint, within each prefix")
+        ax.set_xlim(-.25,4.25)
+        if i==2:
+            ax.axhline(0,color=MUTE,lw=.8)
+    fig.legend(*ax.get_legend_handles_labels(),loc="lower center",bbox_to_anchor=(.5,.148),ncol=2,columnspacing=4,frameon=False)
+    fig.text(.045,.085,"More precise intervals admit deeper nodes, with narrower ranges of future keys. Circles mark the highest measured IPC in each budget.",color=INK,size=11)
+    fig.text(.045,.04,"Error bars show sample standard deviations over fits. This is a follow-up to the primary selection. The 35-input comparison keeps the original choice.",color=MUTE,size=10)
+    save(fig,"precision")
+
+def alternatives():
+    arms=[]
+    for src in ["small","tree_results","mid"]:
+        for r in read(OUT/(src+".csv")):
+            if r["group"]!="held_out":continue
+            k=r.get("kind","mlp")
+            b,p=(9,3) if src=="small" else (10,4) if src=="tree_results" else (10,2)
+            d,=[x for x in read(OUT/"depth.csv") if x["group"]=="held_out" and x["kind"]==k and
+                int(x["bits"])==b and int(x["precision"])==p and x["banks"]=="2"]
+            hw,=[x for x in read(OUT/"hardware.csv") if x["arm"]==f"{k}_{b}_2_4"]
+            arms.append(dict(source=src,kind=k,bits=b,precision=p,table_bytes=d["table_bytes"],
+                             total_bytes=int(hw["total_over_fast"]),hit=float(d["hit_fraction"]),
+                             depth=float(d["mean_depth"]),levels=float(d["skipped_per_query"]),
+                             ipc=float(r["ipc_vs_legacy_pct"]),sd=float(r["sd_vs_legacy_pp"]),
+                             net=float(r["legacy_net"]),saved=float(r["legacy_pending_saved"])))
+    online.write(OUT/"alternatives.csv",arms)
+    fig=plt.figure(figsize=(14.7,8.1))
+    header(fig,"A smaller directory can reach deeper and still match more often",
+           "Three evaluation trees. Hit rate and levels use the same Fast trace. IPC, timely load changes and wait come from paired full gem5 runs.")
+    ax=fig.add_axes([0,0,1,1])
+    ax.axis("off")
+    ax.set(xlim=(0,14.7),ylim=(0,8.1))
+    x=[.62,2.35,3.85,5.04,6.16,7.34,8.03,12.40,14.03]
+    for i,v in enumerate(["Table / bits","Ranker","Total KiB","Hit rate","On hit","Per query","IPC vs prior directory","Timely Δ","Wait saved"]):
+        ax.text(x[i],6.33,v,size=10.45,color=MUTE,weight="bold",ha="left" if i in (0,1,6) else "right")
+    best=max(arms,key=lambda r:r["ipc"])
+    for i,r in enumerate(arms):
+        y=5.87-i*.564-(i>=1)*.14-(i>=4)*.14
+        color=COLORS[r["kind"]]
+        if r==best:
+            ax.add_patch(Rectangle((.51,y-.17),13.67,.49,facecolor=LIGHT,edgecolor="none"))
+        if i in (1,4):
+            ax.plot([.51,14.18],[y+.43]*2,color=RULE,lw=.85)
+        if i in (0,1,4):
+            ax.text(x[0],y,f"{int(r['table_bytes'])//1024} KiB   /   {r['precision']}",size=11,weight="bold")
+        ax.text(x[1],y,TITLES[r["kind"]],size=10.7,weight="bold",color=color)
+        for j,z in [(2,f"{r['total_bytes']/1024:.1f}"),(3,f"{r['hit']:.1%}"),(4,f"{r['depth']:.2f}"),(5,f"{r['levels']:.2f}"),
+                    (7,f"{r['net']:+,.0f}"),(8,f"{r['saved']/1000:,.0f}k")]:
+            ax.text(x[j],y,z,ha="right",size=11)
+        bar=2.08*r["ipc"]
+        ax.add_patch(Rectangle((x[6],y-.01),bar,.17,facecolor=color,edgecolor="none"))
+        ax.text(x[6]+bar+.08,y,f"{r['ipc']:+.3f}%",size=10.9,color=color,weight="bold")
+    ax.text(.61,1.40,"Prior directory     32 KiB for rows, 82.5 KiB total above Fast, 55.0% hit rate, 13.98 levels on hit and 7.68 per query.",size=11.3,weight="bold")
+    ax.text(.61,.94,"Bits refer to endpoint precision within a bucket. All rows occupy eight bytes. The highlighted row has the highest measured IPC on these trees.",size=10.5,color=MUTE)
+    ax.text(.61,.54,"The 35-input experiment uses the 24 KiB, four-bit, one-head configuration selected before the precision study. Changes are relative to the previous system.",size=10.3,color=MUTE)
+    save(fig,"alternatives")
+
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
@@ -316,3 +395,5 @@ if __name__=="__main__":
         wait_chart()
     if opt.stage=="all":
         suite()
+        precision()
+        alternatives()

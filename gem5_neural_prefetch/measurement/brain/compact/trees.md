@@ -2,6 +2,8 @@
 
 [Architecture and commands](methods.md) · [Storage](hardware.csv) · [Paired gem5 results](tree_results.csv) · [All 60 runs](tree_live.csv) · [Previous design](../compare/README.md) · [Why Gate A picks 16](../lead_probe/README.md)
 
+**[The precision follow-up](#would-a-broader-range-let-more-queries-benefit)** also tested a 12 KiB option and found a better balance of hit rate and depth at 24 KiB.
+
 **The useful change was remembering deeper entry points.** A 24 KiB directory with two prefix lengths improved IPC by 0.96% over the previous 32 KiB directory on three tree sizes excluded from selection. All three scorers benefited. The MLP had the lowest cost and the highest measured IPC on those three inputs. The main transfer experiment uses the single head selected on the original tree's early window.
 
 ![Discovery, lookup, candidate ranking and real reads](design.png)
@@ -50,3 +52,23 @@ The [paired load accounting](wait_outcome.csv) shows why counting loads gives a 
 At [pivot depth 21 and beyond](wait.csv) the gain was 1,824 net timely loads and 350,365 fewer pending cycles, **68%** of all the wait saved. The depth threshold only labels the plot. The network was trained to rank possible timely paths. The measurements locate the change in retirement stalls. They do not show that the model learned which loads were on the critical path.
 
 The previous directory scored verified updates. The new one scores only competing lines. Total inference demand fell from 54.96 to 40.29 MACs per committed load for the complete system on these trees. The compact design still writes a large number of rows, and parallel bank access consumes energy. No RTL timing, power or area measurement was made.
+
+## Would a broader range let more queries benefit?
+
+The deeper matches came with a lower hit rate, so we [varied endpoint precision](precision.csv) after the original choice. All rows still occupy eight bytes. Fewer sub-bits have a counterintuitive effect. They make it harder to store a tiny range at a very deep node. The earlier, shallower entry survives more often and can help a wider range of future queries.
+
+![Precision, matched searches and early IPC](precision.png)
+
+We changed one variable per budget on the original million-instruction prefix. The 12 KiB MLP peaked at three bits and the 24 KiB single head at two bits. We then [ran the smaller option](small.csv) and [compared all three scorers at two bits](mid.csv) in separate full executions. The workload mix and models in the main 35-input comparison stayed fixed.
+
+![Storage, replay depth and full gem5 performance of seven configurations](alternatives.png)
+
+**The 24 KiB, two-bit MLP is the most promising tree configuration.** Relative to the old 32 KiB directory, hit rate rose from 55.0% to 59.6%, depth per hit rose from 13.98 to 14.67 and levels skipped per search rose from 7.68 to 8.74. On the three evaluation trees, full gem5 IPC rose 1.191% over that system and 4.121% over Fast. The two-bit MLP beat the four-bit single-head plan by 0.229%, winning all 15 pairs. Its complete learned state above Fast is 76,161 bytes.
+
+Increasing candidate availability gave attention a stronger test. Replay found 2,853 two-line decisions, including 1,321 with different historical origins, up from 722 and 234. In live execution the one-head and two-head alternatives each won two of 15 comparisons against the MLP. Their IPC fell by 0.059% and 0.063% relative to it. A more expressive scorer still had little advantage on these candidate sets.
+
+The two-bit MLP gained 10,718 timely loads and lost 6,780 relative to the old directory. [Wait at the ROB head](mid_wait.csv) fell by 634,899 cycles. Its biggest improvement over the four-bit setup was in the earlier part of the tree. At pivot depths below 21 it saved 373,094 cycles against the old directory, compared with 154,638 for the four-bit single head. It also saved 253,474 cycles at depth 21 or deeper. A maximum-depth objective alone misses that tradeoff.
+
+**When storage is tighter**, the 12 KiB layout needs 63,873 bytes total above Fast. It gained 0.197% IPC over the prior 32 KiB design with a 0.112 percentage point SD, winning 14 of 15 comparisons. This setting gives up 0.755% against the main plan in exchange for 12,734 fewer bytes of total state.
+
+The supplemental comparisons are tree-only follow-ups. All seven settings use the same learned B and the same revised Gate A. A blind test on another implementation would be useful before choosing the two-bit version for deployment.

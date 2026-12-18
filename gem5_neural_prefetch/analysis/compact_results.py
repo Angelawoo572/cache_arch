@@ -13,6 +13,13 @@ from query_results import verify_reference
 from retain_results import checked, load, recover, report
 
 
+def macs(run):
+    # Path::reserve creates the total and the per-unit counter together.
+    total=run.get("learned_macs",0)
+    assert total==sum(run.get("learned_mac_"+k,0) for k in ("a","b","indicator"))
+    return total
+
+
 def paired(name, baseline, archive, plans):
     ref=load("micro_"+name+"__o0")
     ident=np.column_stack((ref.pc.view("u8"),ref.va.view("u8")))
@@ -64,7 +71,7 @@ def paired(name, baseline, archive, plans):
                        fast_used=nominal["useful"],fast_late=nominal["late_issues"],
                        same_values=1,legacy_run=legacy["run"],legacy_cycles=legacy["cycles"],
                        legacy_issued=baseline[name,seed]["issued"],
-                       legacy_macs=legacy["learned_macs"],legacy_rob_pending=legacy["rob_pending"],
+                       legacy_macs=macs(legacy),legacy_rob_pending=legacy["rob_pending"],
                        legacy_timely=int((ref.miss & (old_t==0)).sum()),
                        legacy_dram=legacy["dram_bytes_per_ki"],legacy_coverage=baseline[name,seed]["coverage"],
                        legacy_net=int(gains.sum())-int(losses.sum()),legacy_gained=int(gains.sum()),
@@ -75,7 +82,8 @@ def paired(name, baseline, archive, plans):
             assert row["timely"]-row["legacy_timely"]==row["legacy_net"]
             for variant in ("b_only","q_joint","q_cross","old"):
                 row[variant+"_cycles"]=archive[name,variant,seed]["cycles"]
-            for k in ("learned_macs","xlat_faults","controller_avg_write_queue",
+            row["learned_macs"]=macs(now)
+            for k in ("xlat_faults","controller_avg_write_queue",
                       "l1d_mshr_blocked_cycles_per_ki","dtb_rdMisses","dtb_rdAccesses"):
                 row[k]=now[k]
             row.update(stats(now))
@@ -179,7 +187,7 @@ def suite(only_trees,jobs):
     names=TREES if only_trees else TEST
     with ThreadPoolExecutor(jobs) as pool:
         rows=[r for batch in pool.map(lambda n:paired(n,baseline,archive,plans),names) for r in batch]
-    trees=[r for r in rows if r["name"] in TREES]
+    trees=[r for n in TREES for r in rows if r["name"]==n]
     online.write(OUT/"tree_live.csv",trees)
     tree_table(trees)
     if only_trees:return

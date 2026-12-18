@@ -59,10 +59,11 @@ def pool(raw, names, key, fields):
         yield dict(kind=kind,**dict(zip(fields,keys)),**{k:row[k]/len(SEEDS) for k in COUNTS})
 
 
-def main(jobs):
+def main(jobs,mid):
+    prefix='mid_' if mid else ''
     setup()
     old={(r["name"],int(r["seed"])):r for r in read(PRIOR/"transfer_live.csv")}
-    new={(r["name"],int(r["seed"]),r["kind"]):r for r in read(OUT/"tree_live.csv")}
+    new={(r["name"],int(r["seed"]),r["kind"]):r for r in read(OUT/("mid_live.csv" if mid else "tree_live.csv"))}
     with ThreadPoolExecutor(jobs) as workers:
         raw=[r for batch in workers.map(lambda n:one(n,old,new),TREES) for r in batch]
     for k in METHODS:
@@ -74,8 +75,8 @@ def main(jobs):
                 for a,b in (("loads","load_commits"),("saved","legacy_pending_saved"),("net","legacy_net"),
                             ("gained","legacy_gained"),("lost","legacy_lost")):
                     assert sum(r[a] for r in batch)==float(run[b])
-    online.write(OUT/"wait_depth.csv",list(pool(raw,TREES[1:],lambda r:(r["depth"],),["depth"])))
-    online.write(OUT/"wait_outcome.csv",list(pool(raw,TREES[1:],lambda r:(r["status"],),["status"])))
+    online.write(OUT/(prefix+"wait_depth.csv"),list(pool(raw,TREES[1:],lambda r:(r["depth"],),["depth"])))
+    online.write(OUT/(prefix+"wait_outcome.csv"),list(pool(raw,TREES[1:],lambda r:(r["status"],),["status"])))
     def band(r):
         d=r["depth"]
         return "non_pivot" if d<0 else ("early" if d<21 else "deep")
@@ -83,10 +84,12 @@ def main(jobs):
     for tag,group in [*((n,[n]) for n in TREES),("held_out",TREES[1:])]:
         for r in pool(raw,group,lambda r:(band(r),r["status"]),["band","status"]):
             rows.append(dict(group=tag,**r))
-    online.write(OUT/"wait.csv",rows)
+    online.write(OUT/(prefix+"wait.csv"),rows)
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--jobs",type=int,default=2)
-    main(p.parse_args().jobs)
+    p.add_argument("--mid",action="store_true")
+    args=p.parse_args()
+    main(args.jobs,args.mid)

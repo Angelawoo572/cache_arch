@@ -30,7 +30,9 @@ The hardware removes duplicate lines. A miss skips the walk and one match bypass
 2. [Sweep 65 layouts](geometry.csv) with 5–10 base bits, 2–4 banks, 0–4 sub-bits and up to 24 KiB of rows. Take the best available timely credit at budgets of 4, 8, 16 and 24 KiB with a preference for modular-age credit and smaller storage on ties. Training pools four layouts. Repeated examples across layouts do not represent independent searches. The live shortlist also includes layouts with high mean maximum depth per hit at 8, 16 and 24 KiB. After deduplication six layouts remain.
 3. [Fit 360 models](rank_fit.csv) across three architectures, widths 2/4/8, two objectives, 48/128 Adam steps, learning rates 0.01/0.04, and seeds 811, 1627, 3203, 6419 and 12829. Balanced supervision equalizes mass between discriminating and indifferent examples. Contrast uses only choices with differing credit, subtracting the worst candidate's utility. Both normalize by the largest remaining utility and share mass across valid choices. For each family select the highest mean validation utility, breaking ties with latency, MACs, image size and training steps. All three selected contrast, width eight and 128 steps. The Python and C++ implementations agreed on 331,260 integer logits including padding across [validation](rank_selected.csv) and [diagnostics](rank_test.csv).
 4. [Run 100 gem5 prefixes](screen_live.csv) on the original tree. Each measures one million instructions. The disabled and prior-directory arms must reproduce the previous cycles for every seed. Rank layouts by the geometric mean of IPC ratios across all three scorers and seeds. At the selected layout, choose the best five-fit geometric mean scorer. Keep this choice for the [full runs](plans.csv). Its 0.0015 percentage point lead over the MLP on the prefix gives weak evidence of superiority. Both alternatives run on the same full tree windows.
-5. The [secondary precision sweep](../../../analysis/compact_precision.py) varies the sub-bits for the two largest two-bank configurations with each budget's prefix winner fixed. Reuse matching runs. Take the smaller budget's best prefix setting into four full trees. The secondary check does not change the 35-input plan.
+5. The [secondary precision sweep](../../../analysis/compact_precision.py) varies the sub-bits for the two largest two-bank configurations with each budget's prefix winner fixed. Reuse matching runs. Take the smaller budget's best prefix setting into [four full trees](small.csv). Also repeat all three rankers at the [best early precision](mid.csv) on the original budget. Each secondary result is paired against the original directory and the main plan, using the same seeds. The secondary checks do not change the 35-input plan. The 12 KiB and 24 KiB rows still physically allocate two four-bit endpoints when fewer bits are used.
+
+The [training appendix](training.csv) uses the same complete five predictor images on five earlier training-only inputs. Keep those measurements out of the 35-input mean. The [IPC table](ipc.csv) includes all 40 rows in one file and the [set summary](ipc_sets.csv) separates them.
 
 The original full tree overlaps the selection data. Use the other three sizes to judge transfer within the tree program. All four trees share code. Eight graph windows have been used in developing B. These measurements apply to the stated mix of inputs.
 
@@ -70,7 +72,11 @@ python -B sim/compact_live.py transfer --jobs 15
 python -B analysis/compact_results.py primary --jobs 3
 python -B analysis/compact_wait.py --jobs 2
 python -B analysis/compact_precision.py --jobs 14
+python -B analysis/compact_mid.py --jobs 24
+python -B analysis/compact_wait.py --mid --jobs 3
+python -B analysis/compact_training.py --jobs 10
 # Run the 14 additional windows using the linked transfer instructions.
 python -B analysis/compact_results.py merge
 python -B analysis/compact_plots.py all
+python -B analysis/compact_index.py
 ```
