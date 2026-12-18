@@ -12,6 +12,8 @@
 #include "../../analysis/dual_plan.hh"
 #include "../../analysis/path_memory.hh"
 #include "../../analysis/relay.hh"
+#include "../../analysis/retain_models.hh"
+#include "../../analysis/retain_memo.hh"
 #include <cstring>
 
 namespace brain {
@@ -134,6 +136,17 @@ class Path final : public online::Interface {
     successor::Model jump;
     pathmem::Memory paths;
     relay::Relay field;
+    retain::Memo memo;
+    retain::Scorer encoder;
+    unsigned gateLayout=0;
+    successor::Input gateInput(const pathmem::Snapshot &q)const{
+        auto x=q.features[0];
+        if(gateLayout){
+            // Historical spacing, same-page and displacement of first hop.
+            x[6]=x[11];x[7]=x[12];x[8]=x[13];
+        }
+        return x;
+    }
     bool skipFork=false, directHitOnly=false;
     struct Jump {
         U at,seq,pc,va;
@@ -526,7 +539,19 @@ class Path final : public online::Interface {
                 field.load(f);
                 continue;
             }
-            if(extension=="path1"){
+            if(extension=="retainRows"){
+                std::string file;
+                if(!paths.active() || !(f>>file))throw std::runtime_error("Missing retention image");
+                std::ifstream in(file);
+                paths.loadRetention(in);
+                continue;
+            }
+            if(extension=="memoField"){
+                if(!field.active() || field.width!=2)throw std::runtime_error("Expected two independent fields");
+                memo.enabled=true;
+                continue;
+            }
+            if(extension=="path1" || extension=="rankPath"){
                 std::string file;
                 if(runA || !runB || !earlyReturn || !(f>>file))
                     throw std::runtime_error("path A requires Fast+B "+path);
@@ -536,8 +561,15 @@ class Path final : public online::Interface {
                 paths.setup(cfg);
                 if(!(image>>jump.degree) || !jump.degree || jump.degree>cfg.length)
                     throw std::runtime_error("invalid path degree");
-                jump.gate.load(image,successor::Q);
-                jump.rank.load(image,successor::D);
+                if(extension=="rankPath"){
+                    if(!(image>>gateLayout) || gateLayout>1)
+                        throw std::runtime_error("Unknown gate feature set");
+                    jump.gate.load(image,gateLayout?9:successor::Q);
+                    encoder.load(image);
+                }else{
+                    jump.gate.load(image,successor::Q);
+                    jump.rank.load(image,successor::D);
+                }
                 continue;
             }
             if(extension=="successor1"){
@@ -673,10 +705,18 @@ class Path final : public online::Interface {
             else if(q.n){
                 ++count["relay_queries"];
                 auto &net=field.net;
-                I ready=reserve(time(now),net.macs(q.n),net.rounds(q.n),
-                                Lookup+net.latency(q.n),"mac_a");
-                if(ready!=UINT32_MAX){
-                    decision={field.choose(q),base+ready};
+                if(memo.read(now,q,decision.mask)){
+                    ++count["memo_hits"];
+                    decision.ready=now+Lookup+1;
+                }else{
+                    I ready=reserve(time(now),net.macs(q.n),net.rounds(q.n),
+                                    Lookup+net.latency(q.n)+(memo.enabled?1:0),"mac_a");
+                    if(ready!=UINT32_MAX){
+                        decision={field.choose(q),base+ready};
+                        memo.offer(decision.ready,q,decision.mask);
+                    }
+                }
+                if(decision.ready){
                     if(decision.mask){
                         ++count["relay_grants"];
                         if(decision.mask&(decision.mask-1))++count["relay_forks"];
@@ -710,18 +750,21 @@ class Path final : public online::Interface {
         const auto &q=w.path;
         if(w.stage==Jump::RankDone){
             std::array<std::pair<int,unsigned>,pathmem::Max> orderByScore;
+            auto scores=encoder.active()?encoder.scores(q):retain::Net::Scores{};
+            const int cutoff=encoder.active()?encoder.cut:jump.rank.cut;
             for(unsigned i=0;i<q.n;++i)
-                orderByScore[i]={-jump.rank.score(q.features[i]),i};
+                orderByScore[i]={-(encoder.active()?scores[i]:jump.rank.score(q.features[i])),i};
             for(unsigned i=q.n;i<pathmem::Max;++i)orderByScore[i]={INT32_MAX,i};
             std::sort(orderByScore.begin(),orderByScore.end());
             unsigned proposed=0;
             for(auto [negative,i]:orderByScore){
-                if(i>=q.n || -negative<jump.rank.cut || proposed==jump.degree)break;
+                if(i>=q.n || -negative<cutoff || proposed==jump.degree)break;
                 U line=q.lines[i];
                 if(line==(w.va>>6) ||
                    std::find(q.lines.begin(),q.lines.begin()+i,line)!=q.lines.begin()+i)continue;
                 ++proposed;
                 ++count["jump_proposed"];
+                if(encoder.active())++count["hop_"+std::to_string(paths.cfg.start+i)];
                 port.predict(w.at,now+proposed,w.pc,line<<6,w.seq,false,
                              i+1==q.n?w.follow:0);
             }
@@ -729,13 +772,15 @@ class Path final : public online::Interface {
         }
         bool gate=w.stage==Jump::LookupDone;
         if(!gate){
-            if(jump.gate.score(q.features[0])<jump.gate.cut)return;
+            if(jump.gate.score(gateInput(q))<jump.gate.cut)return;
             ++count["jump_grants"];
         }
         const auto &unit=gate?jump.gate:jump.rank;
         unsigned n=gate?1:q.n;
-        I ready=reserve(time(now),unit.macs(n),unit.rounds(n),unit.latency(n),
-                        gate?"mac_indicator":"mac_a");
+        I ready=(!gate && encoder.active()) ?
+            reserve(time(now),encoder.macs(n),encoder.rounds(n),encoder.latency(n),"mac_a"):
+            reserve(time(now),unit.macs(n),unit.rounds(n),unit.latency(n),
+                    gate?"mac_indicator":"mac_a");
         if(ready==UINT32_MAX)return;
         w.stage=gate?Jump::GateDone:Jump::RankDone;
         jumping.emplace(base+ready,w);

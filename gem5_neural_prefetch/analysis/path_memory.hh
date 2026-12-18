@@ -24,6 +24,38 @@ struct Snapshot {
     unsigned n=0;
 };
 
+// Learn the utility of *retaining* a path at the end of the observed
+// traversal. The score is never part of the issued-address calculation.
+using Attributes=std::array<B,8>;
+inline Attributes attributes(B source, B gap, B n, B last, B first,
+                             B peak, int32_t distance, B local){
+    return {source,gap,n,last,first,peak,logbin(std::abs(int64_t(distance))),local};
+}
+
+struct Retention {
+    unsigned inputs=0,bits=0;
+    std::array<std::array<int,16>,8> lut{};
+    std::array<int,15> cut{};
+    void load(std::istream &in){
+        if(!(in>>inputs>>bits) || !inputs || inputs>8 || !bits || bits>4)
+            throw std::runtime_error("Invalid retention geometry");
+        for(unsigned i=0;i<inputs;++i)
+            for(int &x:lut[i])
+                if(!(in>>x) || x< -127 || x>127)
+                    throw std::runtime_error("Invalid retention coefficient");
+        for(unsigned i=0;i<(1u<<bits)-1;++i)
+            if(!(in>>cut[i]) || cut[i]< -1024 || cut[i]>1023 || (i && cut[i]<cut[i-1]))
+                throw std::runtime_error("Invalid retention boundary");
+    }
+    B score(const Attributes &x)const{
+        int y=0;
+        for(unsigned i=0;i<inputs;++i)y+=lut[i][x[i]];
+        B rank=0;
+        for(unsigned i=0;i<(1u<<bits)-1;++i)rank+=y>cut[i];
+        return rank;
+    }
+};
+
 class Memory {
     struct Visit {
         U pc, va, at;
@@ -38,11 +70,12 @@ class Memory {
         U va=0;
         uint16_t pc=0;
         uint32_t stamp=0;
-        B cost=0, n=0, gap=0;
+        B cost=0, n=0, gap=0, rank=0;
         std::array<Target,Max> hop{};
         bool matches(U p, U a) const {return n && va==a && pc==uint16_t(p);}
     };
     struct Write {U ready, slot;Row value;};
+    Retention policy;
     std::vector<Row> table;
     std::deque<Visit> visits;
     std::deque<Write> writes;
@@ -61,10 +94,22 @@ class Memory {
         return (h<<9 | h>>23) ^ (h>>8) ^ (h<<19);
     }
     unsigned index(uint32_t h) const {return (h/cfg.rate)&(cfg.slots-1);}
+    bool protects(const Row &old,const Row &offer)const{
+        if(!old.n || old.matches(offer.pc,offer.va) || !cfg.age ||
+           uint32_t(offer.stamp-old.stamp)>=(1u<<cfg.age))return false;
+        if(old.rank!=offer.rank)return old.rank>offer.rank;
+        return priority(key(old.pc,old.va))<=priority(key(offer.pc,offer.va));
+    }
     void publish(U now) {
         while(!writes.empty() && writes.front().ready<now){
             auto &w=writes.front();
-            table[w.slot]=w.value;
+            // In learned mode even losing candidates use the write pipeline.
+            // Arbitrate against the most recent published row at its end.
+            if(policy.inputs && protects(table[w.slot],w.value))++retained;
+            else{
+                table[w.slot]=w.value;
+                if(policy.inputs)++updates;
+            }
             writes.pop_front();
         }
     }
@@ -77,7 +122,7 @@ class Memory {
         const auto &old=table[slot];
         bool same=old.matches(src.pc,src.va);
         ++considered;
-        if(!same && old.n && cfg.age && uint32_t(now-old.stamp)<(1u<<cfg.age) &&
+        if(!policy.inputs && !same && old.n && cfg.age && uint32_t(now-old.stamp)<(1u<<cfg.age) &&
            priority(h)>=priority(key(old.pc,old.va))){
             ++retained;
             return;
@@ -105,12 +150,26 @@ class Memory {
         }
         if(!r.n)return;
         if(writes.size()>=8){++drops;return;}
-        U at=writes.empty()?now+3:std::max(now+3,writes.back().ready+1);
+        if(policy.inputs){
+            B peak=0,local=0;
+            for(unsigned i=0;i<r.n;++i){
+                const auto &t=r.hop[i];
+                peak=std::max(peak,t.cost);
+                local+=(src.va>>12)==(((src.va>>6)+int64_t(t.delta))>>6);
+            }
+            const auto &last=r.hop[r.n-1];
+            r.rank=policy.score(attributes(r.cost,r.gap,r.n,last.cost,
+                                           r.hop[0].cost,peak,last.delta,local));
+        }
+        // Two extra stages for feature tables and score quantization.
+        U due=now+(policy.inputs?5:3);
+        U at=writes.empty()?due:std::max(due,writes.back().ready+1);
         writes.push_back({at,slot,r});
-        ++updates;
+        if(!policy.inputs)++updates;
     }
   public:
     Config cfg;
+    void loadRetention(std::istream &in){policy.load(in);}
     U drops=0, collisions=0, considered=0, retained=0, updates=0, overflow=0;
     bool active()const{return cfg.slots!=0;}
     void setup(Config settings){cfg=settings;table.resize(cfg.slots);}

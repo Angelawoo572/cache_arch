@@ -1,6 +1,7 @@
 // Probe the same bounded history as gem5, with offline labels kept separate.
 // Usage: probe trace.bin examples.bin slots rate horizon
 #include "path_memory.hh"
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -105,6 +106,10 @@ int main(int argc, char **argv) try {
                                   argv[8]+" "+argv[4]+" "+argv[9]);
         cfg.read(stream);
         paths.setup(cfg);
+        if(const char *image=std::getenv("RETAIN_IMAGE")){
+            std::ifstream policy(image);
+            paths.loadRetention(policy);
+        }
         length=cfg.length;
     }else if (slots) history.setup(slots, rate);
     const U horizon = std::stoull(argv[5]);
