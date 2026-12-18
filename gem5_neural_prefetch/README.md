@@ -1,5 +1,9 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Reading future keys to start pointer walks](measurement/brain/query/README.md)** · [Architecture](measurement/brain/query/architecture.png) · [Six networks](measurement/brain/query/runtime.png) · [Gate A](measurement/brain/query/gate.png) · [21 inputs](measurement/brain/query/scope.png) · [Commands](measurement/brain/query/methods.md)
+
+The new A learns which bits of a possible search key distinguish observed pointer fields. It reads a future key and starts following real pointers while the CPU finishes earlier queries. Gate B and B stay unchanged. With single-head cross-attention, geometric mean IPC rose 18.03% over Fast and 12.00% over the previous temporal A on 21 microbenchmark inputs. Four radix-style inputs accounted for nearly all the additional speedup. No new walk launched on the other seventeen. On the four branching inputs the same evidence gave 1.81× the previous IPC with cross-attention and 2.33× with a smaller per-field MLP. Those two comparisons use the original lead gate.
+
 **[Learning which pointer paths to retain](measurement/brain/retain/README.md)** · [Design](measurement/brain/retain/architecture.png) · [15 inputs and five fits](measurement/brain/retain/runtime.png) · [Old-path intervention](measurement/brain/retain/age_effects.csv) · [Tries and double indexing](measurement/brain/retain/transfer.md)
 
 On a new shuffled list, allowing GRU to read paths older than 65,536 loads saved 1.48 million CPU cycles per run. Across all 15 inputs, adding temporal A to Fast+B raised geometric mean IPC by 0.766% with a CNN over hops and by 0.759% with an independent MLP. The tree and trie tests separate the ability to recover an old address from the ability to choose a branch for a new key. The graph results farther down this page used an earlier A.

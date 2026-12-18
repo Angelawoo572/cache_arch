@@ -33,8 +33,40 @@ def verify_memo():
             assert a[k]==b[k],(name,k,a[k],b[k])
 
 
+def field_errors():
+    """Keep the offline choice counts separate from live scheduling statistics."""
+    history=read(OUT/"association.csv")
+    cost={r["kind"]:r for r in read(OUT/"hardware.csv")}
+    live=table("transfer_")
+    groups={r["arm"]:r for r in read(OUT/"transfer_groups.csv")}
+    results=[]
+    for family in FAMILIES:
+        arm="q_"+family
+        replay=[r for r in history if r["kind"]==family and r["name"] in NAMES
+                and r["random_key"]=="0"]
+        assert {(r["name"],int(r["seed"])) for r in replay}=={
+            (n,s) for n in NAMES for s in SEEDS}
+        d=dict(arm=arm)
+        for k in ("links","scored","present","correct","complete","exact"):
+            d["replay_"+k]=sum(int(r[k]) for r in replay)
+        d.update(replay_missing=d["replay_scored"]-d["replay_present"],
+                 replay_wrong=d["replay_present"]-d["replay_correct"],
+                 replay_field_pct=100*d["replay_correct"]/d["replay_scored"],
+                 four_cycles=cost[family]["four_cycles"],four_macs=cost[family]["four_macs"],
+                 ipc_vs_old_pct=groups[arm]["ipc_vs_old_pct"])
+        batch=[live[n,arm,s] for n in NAMES for s in SEEDS]
+        for k in ("learned_query_nodes","learned_query_scored","learned_query_busy",
+                  "learned_query_full","learned_mac_wait","old_gained","old_lost",
+                  "old_net","cycles_vs_old","pending_vs_old"):
+            d["live_"+k]=sum(float(r.get(k) or 0) for r in batch)/len(SEEDS)
+        results.append(d)
+    assert len({r["replay_scored"] for r in results})==1
+    online.write(OUT/"field_errors.csv",results)
+
+
 def summary():
     verify_memo()
+    field_errors()
     data=merge()
     out=[]
     for arm in ARMS:
