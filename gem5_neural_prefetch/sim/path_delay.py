@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import online_runs as online
 from brain_overlap import live
-from path_live import prepare
+from path_live import prepare, TRACES
 from temporal_inputs import check_run
 from temporal_trials import ROOT, SEEDS, setup
 from trace_io import read_trace
@@ -76,7 +76,32 @@ def trial(key, tag, cohort, summary):
     gap = ref.miss & np.isin(b, [1, 2])
     delta = b_service - a_service
     earlier = gap & b_valid & a_valid & (delta > 0)
-    ids = np.flatnonzero(earlier & (a == 0) if cohort == "gained" else earlier)
+    ids = np.flatnonzero(earlier & (a == 0) if cohort in ("gained", "link") else earlier)
+    pair = {}
+    if cohort == "link":
+        # Post-hoc test of the second field in the same node. Every original
+        # target must have an equal-dose counterpart. Never drop hard cases.
+        first = ids
+        ids = first + 1
+        assert len(ids) and ids[-1]+1 < len(identity)
+        fast = np.memmap(TRACES/name/"trace.bin", "<u8", "r").reshape(-1, 10)
+        assert np.array_equal(fast[:, :2], identity)
+        assert np.all(identity[first,1] >> 6 == identity[ids,1] >> 6)
+        assert np.all(identity[first,1] != identity[ids,1])
+        assert np.all(identity[ids+1,1] >> 6 != identity[ids,1] >> 6)
+        assert np.all(fast[ids,9] == identity[ids+1,1])
+        assert np.all(a_valid[ids] & b_valid[ids])
+        assert np.array_equal(delta[ids], delta[first])
+        key_pc, = np.unique(identity[first, 0])
+        link_pc, = np.unique(identity[ids, 0])
+        key_plan = np.column_stack((first.astype("<u8"),identity[first],delta[first].astype("<u8")))
+        pair.update(key_pc=hex(int(key_pc)), link_pc=hex(int(link_pc)),
+                    paired_plan_sha256=hashlib.sha256(key_plan).hexdigest(),
+                    equal_dose_pairs=len(ids), unmarked_links=int((a[ids] == 3).sum()),
+                    key_fast_pending=int(fast[first,8].sum()),
+                    link_fast_pending=int(fast[ids,8].sum()),
+                    key_control_pending=int(b_head[first,1].sum()),
+                    key_observed_pending=int(a_head[first,1].sum()))
     plan = np.empty((len(ids), 4), "<u8")
     plan[:, 0], plan[:, 1:3], plan[:, 3] = ids, identity[ids], delta[ids]
     signature = hashlib.sha256(plan).hexdigest()
@@ -88,6 +113,7 @@ def trial(key, tag, cohort, summary):
                   control_cycles=control["cycles"], observed_cycles=observed["cycles"],
                   control_pending=control["rob_pending"], observed_pending=observed["rob_pending"],
                   observed_gain=control["cycles"]-observed["cycles"])
+    result.update(pair)
     phases = ("preissue", "pending", "returned")
     for i,phase in enumerate(phases):
         result["control_target_"+phase]=int(b_head[ids,i].sum())
@@ -134,7 +160,7 @@ def main():
     p.add_argument("--names", nargs="+", default=["walk_test"])
     p.add_argument("--arms", nargs="+", default=["path_time", "path_rob"])
     p.add_argument("--seeds", nargs="+", default=SEEDS[:1], type=int, choices=SEEDS)
-    p.add_argument("--cohort", choices=["gained", "earlier"], default="gained")
+    p.add_argument("--cohort", choices=["gained", "earlier", "link"], default="gained")
     p.add_argument("--tag", default="path_live")
     p.add_argument("--jobs", type=int, default=2)
     p.add_argument("--summary", action="store_true")
@@ -153,7 +179,7 @@ def main():
         return trial(k, opt.tag, opt.cohort, opt.summary)
     with ThreadPoolExecutor(opt.jobs) as pool:
         rows = list(pool.map(run, keys))
-    filename = "delay.csv" if opt.cohort == "gained" else "delay_earlier.csv"
+    filename = "delay.csv" if opt.cohort == "gained" else f"delay_{opt.cohort}.csv"
     online.write(opt.output or OUT / filename, rows)
 
 

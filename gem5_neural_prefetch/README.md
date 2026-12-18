@@ -1,6 +1,10 @@
 # Prefetching dependent memory accesses in gem5
 
-[Temporal A for lists and hash chains](measurement/brain/temporal/README.md) · [MLP, CNN and attention](measurement/brain/temporal/rank.png) · [Effect of removing spatial A](measurement/brain/temporal/removing_spatial.csv)
+**[Temporal memory for pointer chasing](measurement/brain/paths/README.md)** · [Design](measurement/brain/paths/architecture.png) · [Ten gem5 windows](measurement/brain/paths/live.png) · [Paired key and pointer delays](measurement/brain/paths/delay.png)
+
+The new A recovered paths across 196,608 load positions on a 98,304-node shuffled list. Adding it to Fast+B improved IPC by 0.932% on this input. The graph and IMP comparisons below use the earlier spatial A.
+
+[Earlier temporal A for lists and hash chains](measurement/brain/temporal/README.md) · [MLP, CNN and attention](measurement/brain/temporal/rank.png) · [Effect of removing spatial A](measurement/brain/temporal/removing_spatial.csv)
 
 **[Selected Indicator, A and B](measurement/brain/admission/README.md)** · [Online datapath](measurement/brain/schedule/path.pdf) · [Graph measurements](measurement/brain/producer/comparison_dual.csv)
 
