@@ -539,6 +539,11 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="compactA"){
+                if(!query.active())throw std::runtime_error("compactA needs query field port");
+                cmp.loadCompact(f);
+                continue;
+            }
             if(extension=="compareA"){
                 if(!query.active())throw std::runtime_error("compareA needs query field port");
                 cmp.load(f);

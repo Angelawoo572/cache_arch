@@ -1,7 +1,7 @@
 // A bounded cache of observed query intervals and entry points.
 // The only new trigger is an already executed, retired scalar comparison.
 #pragma once
-#include "../../analysis/bst_detect.hh"
+#include "../../analysis/compact_dir.hh"
 #include "../../analysis/successor.hh"
 #include "m9_engine.hh"
 #include <deque>
@@ -15,6 +15,18 @@ struct Walker {
     using Stats=std::map<std::string,U>;
     Detector state;
     successor::Mlp keep;
+    Directory directory;
+    qfield::Model rank;
+    void loadCompact(std::istream &stream){
+        unsigned b,n,p;
+        std::string file;
+        if(!(stream>>file>>b>>n>>p>>limit>>slots>>minimum) ||
+           !slots || slots>paths.size() || !minimum)
+            throw std::runtime_error("invalid compact comparison plan");
+        directory.setup(b,n,p);
+        std::ifstream f(file);
+        rank.load(f);
+    }
     struct Entry {Interval range; U line=0,epoch=0;};
     struct Write {Entry entry; U due,query; unsigned slot; int score;};
     struct Walk {
@@ -74,8 +86,31 @@ struct Walker {
             if(!state.ready(minimum))return;
             ++stats[v.key.load?"cmp_load":"cmp_register"];
             if((source==1 && v.key.load) || (source==2 && !v.key.load))return;
-            U address=state.root;
-            if(!rows.empty()){
+            U address=state.root,ready=now+3;
+            if(directory.count){
+                auto o=directory.lookup(now,v.key.value^state.flip,state.epoch,
+                                        v.key.load,v.pivot.service);
+                ++stats["cmp_offers_"+std::to_string(o.n)];
+                if(!o.n)return;
+                unsigned j=0;
+                // The lookup and feature stage precede the ranker. Reserve
+                // its pipeline at arrival, adding the lookup to the result.
+                if(o.n>1){
+                    U done=reserve(now,rank.macs(o.n),rank.latency(o.n),false);
+                    if(!done){++stats["cmp_busy"];return;}
+                    ready=done+4;
+                    auto logits=rank.score(o.token,o.n);
+                    j=std::max_element(logits.begin(),logits.begin()+o.n)-logits.begin();
+                    ++stats["cmp_scored"];
+                    stats["cmp_macs"]+=rank.macs(o.n);
+                    stats["cmp_rank_latency"]+=rank.latency(o.n);
+                    stats["cmp_rank_wait"]+=done-now-rank.latency(o.n);
+                }
+                address=o.line[j];
+                stats["cmp_depth"]+=o.depth[j];
+                ++stats["cmp_depth_"+std::to_string(o.depth[j])];
+                stats["cmp_max_depth"]+=*std::max_element(o.depth.begin(),o.depth.begin()+o.n);
+            }else if(!rows.empty()){
                 auto &e=rows[bucket(v.key.value)];
                 if(e.epoch!=state.epoch || !e.range.has(v.key.value^state.flip))return;
                 address=e.line;
@@ -86,13 +121,21 @@ struct Walker {
                 if(w.until && w.until>=now)continue;
                 w={0,v.key.seq,pc,v.key.value,state.epoch,address,
                    ((++serial&0x0fffffffu)<<3)|i,limit,false};
-                send(now,now+3,w,port,stats);
+                send(now,ready,w,port,stats);
                 return;
             }
             ++stats["cmp_full"];
         },[&](const Node &,const Word &,const Node &v){
             ++stats["cmp_edges"];
-            if(rows.empty() || !state.ready(minimum))return;
+            if(!state.ready(minimum))return;
+            if(directory.count){
+                unsigned drops=0;
+                stats["cmp_writes"]+=directory.observe(now,v.key.value^state.flip,
+                    state.epoch,state.bounds,v.pivot.va,state.depth,v.key.load,drops);
+                stats["cmp_write_drops"]+=drops;
+                return;
+            }
+            if(rows.empty())return;
             if(pending.size()==8){++stats["cmp_busy"];return;}
             auto f=input(state.depth,state.bounds,now-start,v.key.load,v.pivot.service);
             U done=reserve(now,keep.macs(1),keep.latency(1),false);

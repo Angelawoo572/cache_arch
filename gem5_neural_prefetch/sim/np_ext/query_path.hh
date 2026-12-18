@@ -76,6 +76,7 @@ struct Walker {
         }
         std::ifstream f(fieldFile),g(gateFile);
         selector.load(f);gate.load(g);
+        gate.extended=(forced==-2);
     }
     void queue(U now,U seq,U pc,U va,U value,unsigned width,unsigned cost,Stats &stats){
         // Up to eight unpublished loads. One trained link per cycle.
