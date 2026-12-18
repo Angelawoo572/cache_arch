@@ -104,7 +104,7 @@ def choices():
 if __name__=="__main__":
     setup()
     parser=argparse.ArgumentParser()
-    parser.add_argument("mode",choices=("screen","live","check"))
+    parser.add_argument("mode",choices=("screen","live","check","transfer"))
     parser.add_argument("--jobs",type=int,default=8)
     parser.add_argument("--arms",nargs="+")
     o=parser.parse_args()
@@ -112,6 +112,11 @@ if __name__=="__main__":
         screen(o.jobs)
     elif o.mode=="check":
         execute([(n,SEEDS[0],"cmp_off",None) for n in TREES],o.jobs)
+    elif o.mode=="transfer":
+        from query_inputs import TEST
+        # Use the same image on every input. The four tree runs already exist.
+        cfg=choices()["cmp_all"]
+        execute([(n,s,"cmp_all",cfg) for n,s in product(TEST,SEEDS) if n not in TREES],o.jobs)
     else:
         configs=choices()
         tasks=[(n,s,a,configs[a]) for a,s,n in product(o.arms or configs,SEEDS,TREES)]
