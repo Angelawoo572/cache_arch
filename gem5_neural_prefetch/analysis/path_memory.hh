@@ -70,6 +70,7 @@ class Memory {
         U va=0;
         uint16_t pc=0;
         uint32_t stamp=0;
+        U offeredAt=0; // Simulation-only retirement ordinal for the age intervention.
         B cost=0, n=0, gap=0, rank=0;
         std::array<Target,Max> hop{};
         bool matches(U p, U a) const {return n && va==a && pc==uint16_t(p);}
@@ -131,6 +132,7 @@ class Memory {
         r.va=src.va;
         r.pc=uint16_t(src.pc);
         r.stamp=uint32_t(now);
+        if(maxReadAge)r.offeredAt=retired;
         r.cost=src.cost;
         r.gap=logbin(visits[1].at-src.at);
         int64_t limit=int64_t(1)<<(cfg.bits-1);
@@ -171,10 +173,13 @@ class Memory {
     Config cfg;
     void loadRetention(std::istream &in){policy.load(in);}
     U drops=0, collisions=0, considered=0, retained=0, updates=0, overflow=0;
+    // Zero disables the experiment. No age limit applies to the deployed policy.
+    U retired=0, maxReadAge=0, maskedOld=0;
     bool active()const{return cfg.slots!=0;}
     void setup(Config settings){cfg=settings;table.resize(cfg.slots);}
-    void reset(){drops=collisions=considered=retained=updates=overflow=0;}
+    void reset(){drops=collisions=considered=retained=updates=overflow=maskedOld=0;}
     void retire(U now,U pc,U va,U value,U service){
+        ++retired;
         publish(now);
         if(visits.empty() || (visits.back().va>>6)!=(va>>6)){
             if(!visits.empty()){
@@ -199,6 +204,7 @@ class Memory {
         lastRead=now;
         const auto &r=table[index(h)];
         if(!r.matches(pc,va))return false;
+        if(maxReadAge && retired-r.offeredAt>maxReadAge){++maskedOld;return false;}
         q.n=r.n;
         B peak=0, best=0, worst=15;
         for(unsigned i=0;i<r.n;++i){

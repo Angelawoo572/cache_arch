@@ -22,7 +22,7 @@ def config():
     return row["arm"]
 
 
-def build(n,arm,seed):
+def build(n,arm,seed,mask=0):
     base=installed(seed,"b_only").read_text().rstrip()
     model=PREVIOUS/"models"/str(seed)/"path_time.txt"
     op="path1"
@@ -39,6 +39,9 @@ def build(n,arm,seed):
     if policy!=CONTROL:
         text+="memoField\n"
     folder=RAW/"configs"/str(seed)
+    if mask:
+        folder=folder/("age"+str(mask))
+        text+=f"observePathAge {mask}\n"
     folder.mkdir(exist_ok=True,parents=True)
     publish(folder/(arm+".txt"),text)
     name="micro_"+n+"__o0"

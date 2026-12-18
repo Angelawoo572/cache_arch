@@ -37,6 +37,18 @@ int main() {
     assert(m.read(307,3,c,out)); // age protection expired
     m.reset();
     assert(m.read(308,3,c,out) && !m.updates && !m.retained);
+    Memory masked;
+    setup(masked);
+    masked.maxReadAge=2;
+    offer(masked,1,a,1);
+    masked.retire(3,3,b,0,2);
+    masked.retire(4,3,b+64,0,3);
+    assert(masked.read(10,3,a,out)); // exactly two subsequent loads
+    masked.reset();
+    masked.retire(11,3,c,0,5);
+    assert(!masked.read(12,3,a,out) && masked.maskedOld==1);
+    masked.maxReadAge=0;
+    assert(masked.read(13,3,a,out)); // suppressing a read never evicts the row
     Memory x,y;
     setup(x);
     setup(y);

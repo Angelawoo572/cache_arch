@@ -546,6 +546,11 @@ class Path final : public online::Interface {
                 paths.loadRetention(in);
                 continue;
             }
+            if(extension=="observePathAge"){
+                if(!paths.active() || !(f>>paths.maxReadAge) || !paths.maxReadAge)
+                    throw std::runtime_error("Expected a positive diagnostic age");
+                continue;
+            }
             if(extension=="memoField"){
                 if(!field.active() || field.width!=2)throw std::runtime_error("Expected two independent fields");
                 memo.enabled=true;
@@ -1064,6 +1069,7 @@ class Path final : public online::Interface {
             count["path_considered"]=paths.considered;
             count["path_updates"]=paths.updates;
             count["path_overflow"]=paths.overflow;
+            if(paths.maxReadAge)count["path_old_masked"]=paths.maskedOld;
         }
         if(jump.history.active()){
             count["jump_write_drops"]=jump.history.drops;

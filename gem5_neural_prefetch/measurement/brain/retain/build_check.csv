@@ -1,0 +1,3 @@
+name,arm,seed,original,replica,cycles,matched_loads
+branch_train,previous,811,raw/online/retain_live/micro_branch_train__o0__previous/bc3b33ed91688596,raw/online/retain_live/micro_branch_train__o0__previous/4368f4ce65f19709,14769455.0,556052
+branch_train,gru,811,raw/online/retain_live/micro_branch_train__o0__gru/0b57466504a9ed9d,raw/online/retain_live/micro_branch_train__o0__gru/faf01bad1b74909e,14750771.0,556052
