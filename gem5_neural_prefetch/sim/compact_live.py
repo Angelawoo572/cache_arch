@@ -178,7 +178,7 @@ def publish_plans(gate):
             path=plan(seed,arm,k,*shape,gate=gate)
             manifest.append(dict(seed=seed,arm=arm,kind=k,gate=gate,
                                  bits=shape[0],banks=shape[1],precision=shape[2],
-                                 sha256=online.digest(path),text=path.read_text().replace("\n"," | ")))
+                                 sha256=online.digest(path),text=path.read_text().rstrip().replace("\n"," | ")))
     online.write(OUT/"plans.csv",manifest)
 
 
