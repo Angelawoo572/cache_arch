@@ -77,6 +77,7 @@ def compare(index, group, names, arm, bases):
                                              for r, b in zip(rows, controls)) / len(SEEDS)
         dram = [(float(r["dram_bytes_per_ki"]), float(b["dram_bytes_per_ki"]))
                 for r, b in zip(rows, controls)]
+        out["pooled_dram_vs_" + base + "_pct"] = 100 * (sum(v for v, _ in dram) / sum(u for _, u in dram) - 1) if sum(u for _, u in dram) else ""
         out["dram_vs_" + base + "_pct"] = (
             100 * (geometric_mean(v / u for v, u in dram) - 1)
             if all(v and u for v, u in dram) else "")
@@ -108,7 +109,7 @@ def compare(index, group, names, arm, bases):
     if arm != "fast":
         assert out["old_net"] == out["net_vs_old"]
     for k in ("controller_avg_read_queue", "controller_avg_write_queue",
-              "l1_mshr_blocked_cycles_per_ki", "l2_mshr_blocked_cycles_per_ki",
+              "l1d_mshr_blocked_cycles_per_ki", "l2_mshr_blocked_cycles_per_ki",
               "l3_mshr_blocked_cycles_per_ki", "dram_bytes_per_ki"):
         vals = [float(r[k]) for r in rows if r.get(k) not in (None, "")]
         out["mean_" + k] = mean(vals) if len(vals) == len(rows) else ""

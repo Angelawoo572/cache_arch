@@ -21,7 +21,7 @@ SPREAD = ("ipc_vs_b_pct", "ipc_vs_old_pct", "ipc_vs_fast_pct", "ipc_vs_nopf_pct"
           "accuracy", "timeliness", "coverage")
 EXTRA = ("inflight present duplicates xlat_faults probe_busy expired dtb_rdAccesses "
          "dtb_rdMisses controller_read_retries controller_avg_write_queue "
-         "l1_mshr_blocked_cycles_per_ki dram_read_bytes dram_write_bytes "
+         "l1d_mshr_blocked_cycles_per_ki dram_read_bytes dram_write_bytes "
          "learned_macs learned_memo_hits learned_relay_queries learned_relay_grants "
          "learned_relay_proposals learned_relay_continued learned_relay_miss_drops "
          "learned_relay_full learned_relay_merged learned_path_considered "
