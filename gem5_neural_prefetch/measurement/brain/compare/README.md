@@ -1,5 +1,7 @@
 # Which part of A should use a neural network?
 
+The [follow-up](../compact/README.md) replaces this study's 32 KiB directory, measures the [lead gate](../lead_probe/README.md) and evaluates the complete system on 35 inputs.
+
 [Methods and commands](methods.md) · [All 21 inputs](../query/joint_pairs.csv) · [Gate and scorer experiment](../query/joint_four_pairs.csv) · [Tree results](results.csv) · [Storage](hardware.csv)
 
 **Use the revised lead gate and the small field MLP for the next comparison.** Keep B and Gate B as they are. A gets most of its new benefit when it can read an upcoming search key and begin walking while the processor is busy with an earlier query. When the key first appears in a register, A needs a different way to get ahead. The second experiment measures how much it can gain by remembering an entry point partway down a search tree.
