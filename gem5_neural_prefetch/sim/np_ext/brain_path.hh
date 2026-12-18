@@ -2,6 +2,7 @@
 // No predictor sees an offline log or the contents of a line before it returns.
 #pragma once
 #include "online_path.hh"
+#include "query_path.hh"
 #include "../../analysis/bitmap_a.hh"
 #include "../../analysis/typed_b.hh"
 #include "../../analysis/brain_c.hh"
@@ -134,6 +135,13 @@ class Path final : public online::Interface {
     I depth=0,passive=0,limit=1,minLocal=0,byNeed=0;
     bool runA=false,runB=false;
     successor::Model jump;
+    qwalk::Walker query;
+    auto queryEngine(){
+        return [this](U now,unsigned mac,unsigned cycles,bool gate)->U{
+            I done=reserve(time(now),mac,cycles,cycles,gate?"mac_indicator":"mac_a");
+            return done==UINT32_MAX?U(0):base+done;
+        };
+    }
     pathmem::Memory paths;
     relay::Relay field;
     retain::Memo memo;
@@ -529,6 +537,13 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="queryA"){
+                query.load(f);
+                port.queryResult=[this](U now,unsigned token,U value){
+                    query.result(now,token,value,port,count,queryEngine());
+                };
+                continue;
+            }
             if(extension=="admitField"){
                 if(!field.active() || !(f>>skipFork>>directHitOnly))
                     throw std::runtime_error("field admission needs a relay");
@@ -791,6 +806,7 @@ class Path final : public online::Interface {
         jumping.emplace(base+ready,w);
     }
     void tick(U now) override{
+        if(query.active())query.tick(now,port,count,queryEngine());
         while(!queue.empty() && base+queue.begin()->first<=now){
             auto w=queue.begin()->second;
             queue.erase(queue.begin());
@@ -915,6 +931,10 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
+        if(query.active() && width){
+            query.queue(now,seq,pc,va,value,width,service,count);
+            if(!query.updates.empty())port.wakePlan(std::max(now+1,query.updates.front().due));
+        }
         if(field.active() && width)field.history.retire(now,pc,va,value,width);
         if(paths.active() && width)paths.retire(now,pc,va,value,service);
         if(jump.history.active() && width)jump.history.retire(now,pc,va,service);

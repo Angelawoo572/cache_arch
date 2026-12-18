@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -611,10 +612,17 @@ class Engine {
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
             out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal,
-                           j.source==LocalPlan?unsigned(j.displacement):0u});
+                           j.source==LocalPlan && !j.bytes?unsigned(j.displacement):0u});
             stats.max_queue=std::max<Word>(stats.max_queue,out.size());
             log(j,3,0,true);
             port.packetReady(now+1);
+        }
+        // An A query needs the returned field even on a cache hit.
+        // Use the same field port, translation path and retry budget as B.
+        if (j.source==LocalPlan && j.bytes) {
+            if (state==State::Resident) readFields(now,j);
+            else waitForLine(now,j);
+            return;
         }
         if (j.source!=PointerPlan && !(j.source==ChildPlan && j.bytes) &&
             (j.source>=LocalPlan || j.hop>=cfg.depth || !hasRelation(j.pc))) return;
@@ -714,7 +722,9 @@ class Engine {
             if (port.read(j.pa,j.bytes,value)) {
                 ++stats.reads;
                 if (j.source==PointerPlan && j.siblings) ++stats.list_reads;
-                expand(now,j,value);
+                if (j.source==LocalPlan && j.bytes && queryResult)
+                    queryResult(now,unsigned(j.displacement),value);
+                else expand(now,j,value);
             } else {
                 const State state=port.probe(line(j.pa));
                 if (state==State::Resident) {
@@ -785,6 +795,16 @@ class Engine {
             fields[p+"busy_expired_other"]=s.busyOther;
         }
     }
+    std::function<void(Word,unsigned,Word)> queryResult;
+    bool queryOperand(Word start,Word ready,Word pc,Word va,Word seq,int token) {
+        Job j{Link};
+        j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
+        j.source=LocalPlan;j.bytes=8;j.displacement=token;
+        if(ready>=j.expires || ready<=start){++stats.expired;return false;}
+        propose(j,ready);
+        return enqueue(ready,j);
+    }
+    Word queryDeadline(Word now)const{return now+cfg.lifetime;}
     void wakePlan(Word due) {port.wake(due);}
     static constexpr unsigned jobCapacity() {return Slots;}
     static constexpr unsigned packetCapacity() {return Queue;}
