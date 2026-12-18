@@ -38,7 +38,7 @@ STATS = ("cycles ipc dram_bytes_per_ki controller_avg_read_queue issue_full "
          "learned_relay_update_drops").split()
 
 
-def prepare(n, arm, seed, screen=False):
+def prepare(n, arm, seed, screen=False, admission=None):
     window = f"micro_{n}__o0"
     if arm == "b_only":
         job = build(window, arm, seed)
@@ -46,10 +46,13 @@ def prepare(n, arm, seed, screen=False):
         base = installed(seed, "b_only").read_text().rstrip()
         path = PREVIOUS/"models"/str(seed)/"path_time.txt"
         text = f"{base}\npath1 {path}\n"
-        if GRID[arm]:
-            field = OUT/"models"/str(seed)/("compact.txt" if arm.startswith("small_") else "field.txt")
-            config = " ".join(map(str,GRID[arm]))
+        cfg = chosen() if admission is not None else arm
+        if GRID[cfg]:
+            field = OUT/"models"/str(seed)/("compact.txt" if cfg.startswith("small_") else "field.txt")
+            config = " ".join(map(str,GRID[cfg]))
             text += f"relay1 {field} {config}\n"
+            if admission is not None:
+                text += "admitField %d %d\n" % admission
         folder = RAW/"configs"/str(seed)
         folder.mkdir(parents=True,exist_ok=True)
         publish(folder/(arm+".txt"), text)
@@ -57,7 +60,7 @@ def prepare(n, arm, seed, screen=False):
         job = online.request(window, arm, warm, measure, folder)
         job["args"] += ["--ml-dest","L2"]
         assert job["sha256"][str(path)] == online.digest(path)
-        if GRID[arm]:
+        if GRID[cfg]:
             assert job["sha256"][str(field)] == online.digest(field)
         job.update(outcomes="head_wait_and_private", rob_and_fills=True, log_codec="zstd")
     job["hold"]="observe"

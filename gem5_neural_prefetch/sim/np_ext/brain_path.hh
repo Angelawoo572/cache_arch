@@ -134,6 +134,7 @@ class Path final : public online::Interface {
     successor::Model jump;
     pathmem::Memory paths;
     relay::Relay field;
+    bool skipFork=false, directHitOnly=false;
     struct Jump {
         U at,seq,pc,va;
         pathmem::Snapshot path;
@@ -515,6 +516,11 @@ class Path final : public online::Interface {
             if(degree)a.degree=degree;
         }
         while(f>>extension){
+            if(extension=="admitField"){
+                if(!field.active() || !(f>>skipFork>>directHitOnly))
+                    throw std::runtime_error("field admission needs a relay");
+                continue;
+            }
             if(extension=="relay1"){
                 if(!paths.active() || field.active())throw std::runtime_error("relay needs path A");
                 field.load(f);
@@ -650,7 +656,8 @@ class Path final : public online::Interface {
                 ++count["relay_invalid"];continue;
             }
             int follow=branch?0:relay::Relay::hint(w.mask,w.left-1);
-            if(port.predict(now,start+2,0,value,w.seq,false,follow))
+            if(port.predict(now,start+2,0,value,w.seq,false,follow,
+                            w.fromDemand && directHitOnly))
                 ++count["relay_proposals"];
         }
     }
@@ -662,7 +669,8 @@ class Path final : public online::Interface {
         relay::Decision decision{};
         if(field.active()){
             auto q=field.history.read(now,pc,va);
-            if(q.n){
+            if(skipFork && q.n>1) ++count["relay_ambiguous"];
+            else if(q.n){
                 ++count["relay_queries"];
                 auto &net=field.net;
                 I ready=reserve(time(now),net.macs(q.n),net.rounds(q.n),
@@ -999,6 +1007,7 @@ class Path final : public online::Interface {
         pressure.finish();
         port.stats.overlap(count);
         if(field.active()){
+            count["relay_miss_drops"]=port.stats.relay_miss_drops;
             count["relay_full"]=field.full;
             count["relay_merged"]=field.merges;
             count["relay_update_drops"]=field.history.drops;

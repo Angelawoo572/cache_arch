@@ -67,7 +67,7 @@ struct Counters {
     Word observations=0, skipped_observations=0, trigger_drops=0;
     Word step=0, opened=0, filled=0, returned=0, untyped_fills=0;
     Word xlat_hits=0, xlat_misses=0, xlat_faults=0, xlat_busy=0;
-    Word xlat_rejected=0, probe_busy=0;
+    Word xlat_rejected=0, probe_busy=0, relay_miss_drops=0;
     Word probes=0, read_attempts=0, reads=0, retries=0, expired=0;
     Word jobs_full=0, issue_full=0, present=0, inflight=0, duplicates=0;
     Word max_jobs=0, max_queue=0, contradictions=0, feedback_lost=0;
@@ -145,6 +145,7 @@ class Engine {
         Word pc=0, va=0, pa=0, seq=0, expires=0, value=0, id=0, rel=0;
         unsigned bytes=0, hop=0, source=0, lanes=1;
         int displacement=0;
+        bool hitOnly=false;
         Chain chain{};
         std::shared_ptr<const Siblings> siblings{};
         Mark mark{}; // simulator attribution only
@@ -655,6 +656,13 @@ class Engine {
             }
             const bool hit=result==Xlat::Hit;
             if (hit) ++stats.xlat_hits; else ++stats.xlat_misses;
+            // A pointer from an ordinary response has little head start.
+            // Cancel at the DTLB lookup, before allocating a walk or mapping.
+            if (!hit && j.hitOnly) {
+                ++stats.relay_miss_drops;
+                log(j,2,6,false);
+                break;
+            }
             j.op=Probe;
             j.value=hit;
             const Word due=now+(hit?HitCycles:MissCycles);
@@ -785,11 +793,12 @@ class Engine {
     }
     // The caller supplies an already authorized address at its result time.
     bool predict(Word start,Word ready,Word pc,Word va,Word seq,
-                 bool root,int displacement=0) {
+                 bool root,int displacement=0,bool hitOnly=false) {
         Job j{Link};
         j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
         j.source=root?PointerPlan:LocalPlan;
         j.displacement=displacement;
+        j.hitOnly=hitOnly;
         j.bytes=root?8:0;
         if(ready>=j.expires || ready<=start) {++stats.expired;return false;}
         propose(j,ready);

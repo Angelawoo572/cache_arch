@@ -1,8 +1,12 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Following pointers from returning lines](measurement/brain/relay/README.md)** · [Architecture](measurement/brain/relay/architecture.png) · [Twelve windows](measurement/brain/relay/admission.png) · [Separate tree](measurement/brain/relay/confirm_effects.csv)
+
+A combines temporal jumps with a learned pointer field. It raised IPC by 1.01% to 2.02% over Fast+B on three large repeated lists and 0.49% on a separate search tree. First walks gained no timely loads. The 98,304-node list needed 9.92 MACs per load versus 0.92 with the previous A.
+
 **[Temporal memory for pointer chasing](measurement/brain/paths/README.md)** · [Design](measurement/brain/paths/architecture.png) · [Ten gem5 windows](measurement/brain/paths/live.png) · [Paired key and pointer delays](measurement/brain/paths/delay.png)
 
-The new A recovered paths across 196,608 load positions on a 98,304-node shuffled list. Adding it to Fast+B improved IPC by 0.932% on this input. The graph and IMP comparisons below use the earlier spatial A.
+The previous A recovered paths across 196,608 load positions on a 98,304-node shuffled list. Adding it to Fast+B improved IPC by 0.932% on this input. The graph and IMP comparisons below use the earlier spatial A.
 
 [Earlier temporal A for lists and hash chains](measurement/brain/temporal/README.md) · [MLP, CNN and attention](measurement/brain/temporal/rank.png) · [Effect of removing spatial A](measurement/brain/temporal/removing_spatial.csv)
 
