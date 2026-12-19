@@ -42,6 +42,9 @@ class Meter {
     }
 };
 enum LearnedSource : unsigned { LocalPlan=16, PointerPlan=32, ChildPlan=64 };
+// Which local path proposed a request. Reporting only. Every LocalPlan
+// request shares the same job slots, limits, deadlines and output queue.
+enum Owner : unsigned { NoOwner=0, TreeOwner=1, ChaseOwner=2 };
 enum class State { Missing, Pending, Resident, Conflict };
 enum class Xlat { Hit, Miss, Fault };
 
@@ -115,6 +118,7 @@ struct Request {
     Word va=0;
     bool terminal=false;
     unsigned follow=0; // local-only field mask and remaining continuation count
+    unsigned owner=0;  // simulator attribution only
 };
 
 class Engine {
@@ -150,6 +154,7 @@ class Engine {
         Chain chain{};
         std::shared_ptr<const Siblings> siblings{};
         Mark mark{}; // simulator attribution only
+        unsigned owner=0; // simulator attribution only
         unsigned slots() const {return siblings?1+siblings->n:1;}
     };
     // Simulator counters only. One failed enqueue counts once even for a
@@ -612,7 +617,7 @@ class Engine {
             ++stats.issue_full; log(j,2,4,true); return;
         } else {
             out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal,
-                           j.source==LocalPlan && !j.bytes?unsigned(j.displacement):0u});
+                           j.source==LocalPlan && !j.bytes?unsigned(j.displacement):0u,j.owner});
             stats.max_queue=std::max<Word>(stats.max_queue,out.size());
             log(j,3,0,true);
             port.packetReady(now+1);
@@ -796,10 +801,11 @@ class Engine {
         }
     }
     std::function<void(Word,unsigned,Word)> queryResult;
-    bool queryOperand(Word start,Word ready,Word pc,Word va,Word seq,int token) {
+    bool queryOperand(Word start,Word ready,Word pc,Word va,Word seq,int token,
+                      unsigned owner=NoOwner) {
         Job j{Link};
         j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
-        j.source=LocalPlan;j.bytes=8;j.displacement=token;
+        j.source=LocalPlan;j.bytes=8;j.displacement=token;j.owner=owner;
         if(ready>=j.expires || ready<=start){++stats.expired;return false;}
         propose(j,ready);
         return enqueue(ready,j);
@@ -813,10 +819,11 @@ class Engine {
     }
     // The caller supplies an already authorized address at its result time.
     bool predict(Word start,Word ready,Word pc,Word va,Word seq,
-                 bool root,int displacement=0,bool hitOnly=false) {
+                 bool root,int displacement=0,bool hitOnly=false,unsigned owner=NoOwner) {
         Job j{Link};
         j.pc=pc;j.va=va;j.seq=seq;j.expires=start+cfg.lifetime;
         j.source=root?PointerPlan:LocalPlan;
+        j.owner=root?unsigned(NoOwner):owner;
         j.displacement=displacement;
         j.hitOnly=hitOnly;
         j.bytes=root?8:0;
@@ -914,5 +921,21 @@ class Engine {
         }
         return false;
     }
+};
+
+// One local path's handle on the shared issuer. It adds the owner tag and
+// nothing else, so two paths cannot tell their requests apart in timing.
+struct Issuer {
+    Engine &engine;
+    unsigned owner;
+    bool predict(Word start,Word ready,Word pc,Word va,Word seq,
+                 bool root,int displacement=0,bool hitOnly=false) {
+        return engine.predict(start,ready,pc,va,seq,root,displacement,hitOnly,owner);
+    }
+    bool queryOperand(Word start,Word ready,Word pc,Word va,Word seq,int token) {
+        return engine.queryOperand(start,ready,pc,va,seq,token,owner);
+    }
+    Word queryDeadline(Word now)const{return engine.queryDeadline(now);}
+    void wakePlan(Word due) {engine.wakePlan(due);}
 };
 } // namespace m9

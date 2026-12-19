@@ -77,7 +77,7 @@ struct Walker {
         return x;
     }
     template<class Reserve>
-    void compare(U now,U pc,unsigned a,unsigned b,m9::Engine &port,Stats &stats,Reserve reserve){
+    void compare(U now,U pc,unsigned a,unsigned b,m9::Issuer &port,Stats &stats,Reserve reserve){
         if(a>=regs.size() || b>=regs.size())return;
         publish(now);
         Source x[2]={regs[a],regs[b]};
@@ -146,7 +146,7 @@ struct Walker {
             pending.push_back({e,done+2,v.key.seq,bucket(v.key.value),keep.score(f)});
         });
     }
-    void send(U now,U ready,Walk &w,m9::Engine &port,Stats &stats){
+    void send(U now,U ready,Walk &w,m9::Issuer &port,Stats &stats){
         w.until=0;
         if(!w.remaining){
             if(port.predict(now,ready,w.pc,w.node,w.seq,false))++stats["cmp_terminal"];
@@ -159,7 +159,7 @@ struct Walker {
             ++stats["cmp_nodes"];w.until=port.queryDeadline(now);
         }
     }
-    void result(U now,unsigned token,U value,m9::Engine &port,Stats &stats){
+    void result(U now,unsigned token,U value,m9::Issuer &port,Stats &stats){
         auto &w=paths[token%paths.size()];
         if(!w.until || w.until<now || w.token!=token || w.epoch!=state.epoch)return;
         w.until=0;

@@ -88,12 +88,23 @@ class NpM9 : public ProbeListenerObject, public m9::Port {
         Word id,seq,pa,rel;
         unsigned unit;
         bool filled=false, late=false;
-        unsigned source=0;
+        unsigned source=0, owner=0;
     };
+    // The same host-side outcomes, split by which learned part asked.
+    // Path A, path C, B's root and child reads, and any other local request.
+    struct Part { Word issued=0, filled=0, used=0, late=0, unused=0; };
+    enum : unsigned { PartOther, PartA, PartC, PartRoot, PartChild, Parts };
+    static unsigned part(unsigned source,unsigned owner) {
+        if (source==m9::PointerPlan) return PartRoot;
+        if (source==m9::ChildPlan) return PartChild;
+        return owner==m9::TreeOwner?PartA:owner==m9::ChaseOwner?PartC:PartOther;
+    }
     struct Level {
         Word issued=0, filled=0, used=0, late=0, unused=0, diverted=0;
         Word roots=0, children=0, local=0, squashed=0, fieldReads=0;
         Word committedHits=0, committedLate=0;
+        Part parts[Parts]{};
+        Part &of(const Track &t) { return parts[part(t.source,t.owner)]; }
     };
     struct Totals {
         Level ml[4]{};

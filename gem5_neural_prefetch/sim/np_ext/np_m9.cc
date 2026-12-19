@@ -574,12 +574,13 @@ NpM9::traversal(bool fastReady,unsigned level)
     req->taskId(context_switch_task_id::Prefetcher);
     auto *pkt=new Packet(req,MemCmd::HardPFReq);
     pkt->allocate();
-    issue(level,{r.id,r.seq,r.pa,r.rel,16,false,false,r.source});
+    issue(level,{r.id,r.seq,r.pa,r.rel,16,false,false,r.source,r.owner});
     handoff();
     if (learned) {
         if (roi) {
             auto &m=totals.ml[level];
             ++m.issued;
+            ++m.parts[part(r.source,r.owner)].issued;
             if (r.source==m9::LocalPlan) ++m.local;
             else if (r.source==m9::PointerPlan) ++m.roots;
             else ++m.children;
@@ -678,7 +679,10 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
                 const Word row[2]={curTick(),pa|src};
                 fillTrace.write(reinterpret_cast<const char*>(row),sizeof(row));
             }
-            if (t.unit==16 && learned) ++totals.ml[level].filled;
+            if (t.unit==16 && learned) {
+                ++totals.ml[level].filled;
+                ++totals.ml[level].of(t).filled;
+            }
         }
         if (t.late) q.erase(it);
         return;
@@ -727,6 +731,7 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
             ++totals.late[t.unit];
             if (t.unit==16 && learned) {
                 ++totals.ml[level].late;
+                ++totals.ml[level].of(t).late;
                 if (sequence(pkt)) mlOutcome[sequence(pkt)]|=2u<<(2*level);
             }
         }
@@ -736,6 +741,7 @@ NpM9::access(int level,unsigned stage,const CacheAccessProbeArg &arg)
             ++totals.used[t.unit];
             if (t.unit==16 && learned) {
                 ++totals.ml[level].used;
+                ++totals.ml[level].of(t).used;
                 if (sequence(pkt)) mlOutcome[sequence(pkt)]|=1u<<(2*level);
             }
         }
@@ -773,7 +779,10 @@ NpM9::invalidate(int level,const CacheDataUpdateProbeArg &arg)
     if (it==q.end() || !it->second.filled) return;
     if (roi) {
         ++totals.unused[it->second.unit];
-        if (it->second.unit==16 && learned) ++totals.ml[level].unused;
+        if (it->second.unit==16 && learned) {
+            ++totals.ml[level].unused;
+            ++totals.ml[level].of(it->second).unused;
+        }
     }
     emit(it->second,7);
     q.erase(it);
@@ -880,6 +889,16 @@ NpM9::report()
             fields["ml_children"+suffix]=m.children;
             fields["ml_committed_hits"+suffix]=m.committedHits;
             fields["ml_committed_late"+suffix]=m.committedLate;
+            static constexpr const char *names[Parts]={"other","a","c","root","child"};
+            for (unsigned i=0;i<Parts;++i) {
+                const auto &q=m.parts[i];
+                const std::string tail=std::string("_")+names[i]+suffix;
+                fields["part_issued"+tail]=q.issued;
+                fields["part_filled"+tail]=q.filled;
+                fields["part_used"+tail]=q.used;
+                fields["part_late"+tail]=q.late;
+                fields["part_unused"+tail]=q.unused;
+            }
         }
     }
     auto &s=engine.stats;

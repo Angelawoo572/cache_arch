@@ -1,10 +1,12 @@
-// Commit-time feedback, cached neural decisions and two address generators.
+// Commit-time feedback, the Indicator, B and the two local paths A and C.
+// This file keeps what they share: the MAC unit, the decision queue, the
+// issuer and feedback. A walks trees by key (tree_path.hh). C chases
+// pointers from remembered visits (chase_path.hh).
 // No predictor sees an offline log or the contents of a line before it returns.
 #pragma once
 #include "online_path.hh"
-#include "query_path.hh"
-#include "bst_path.hh"
-#include "tline_path.hh"
+#include "tree_path.hh"
+#include "chase_path.hh"
 #include "../../analysis/bitmap_a.hh"
 #include "../../analysis/typed_b.hh"
 #include "../../analysis/brain_c.hh"
@@ -13,15 +15,8 @@
 #include "../../analysis/route_attention.hh"
 #include "../../analysis/route_position.hh"
 #include "../../analysis/dual_plan.hh"
-#include "../../analysis/path_memory.hh"
-#include "../../analysis/relay.hh"
-#include "../../analysis/retain_models.hh"
-#include "../../analysis/retain_memo.hh"
-#include <cstring>
 
 namespace brain {
-using U=uint64_t;
-using I=uint32_t;
 using Edge=typed_b::Edge;
 using Output=brain_c::Output;
 
@@ -64,7 +59,8 @@ class Path final : public online::Interface {
     ::route::Probe probe;
     I rootMode=0,childMode=0;
     int localCut=0,childCut=0;
-    struct Prefetch {U line=0; I at=0,source=0;};
+    // The owner only splits the counters of A and C. Feedback reads source.
+    struct Prefetch {U line=0; I at=0,source=0,owner=0;};
     struct Anchor {U seq=0,pc=0; I index=0,at=0;};
     struct Feedback {dist::Update update; I credit;};
     struct Key {
@@ -136,45 +132,12 @@ class Path final : public online::Interface {
     std::string router,ttl;
     I depth=0,passive=0,limit=1,minLocal=0,byNeed=0;
     bool runA=false,runB=false;
-    successor::Model jump;
-    qwalk::Walker query;
-    cmpwalk::Walker cmp;
-    tline::Path timeline;
+    // The only arbitration between the two local paths. At this many live
+    // key walks, C's timeline leaves the MAC unit to A. Zero disables it.
     unsigned walkPriority=0;
     bool occupied(U now)const{
-        if(!walkPriority)return false;
-        unsigned n=0;
-        for(const auto &w:query.walks)
-            n+=w.until && w.until>=now;
-        return n>=walkPriority;
+        return walkPriority && tree.live(now)>=walkPriority;
     }
-    auto queryEngine(){
-        return [this](U now,unsigned mac,unsigned cycles,bool gate)->U{
-            I done=reserve(time(now),mac,cycles,cycles,gate?"mac_indicator":"mac_a");
-            return done==UINT32_MAX?U(0):base+done;
-        };
-    }
-    pathmem::Memory paths;
-    relay::Relay field;
-    retain::Memo memo;
-    retain::Scorer encoder;
-    unsigned gateLayout=0;
-    successor::Input gateInput(const pathmem::Snapshot &q)const{
-        auto x=q.features[0];
-        if(gateLayout){
-            // Historical spacing, same-page and displacement of first hop.
-            x[6]=x[11];x[7]=x[12];x[8]=x[13];
-        }
-        return x;
-    }
-    bool skipFork=false, directHitOnly=false;
-    struct Jump {
-        U at,seq,pc,va;
-        pathmem::Snapshot path;
-        int follow=0;
-        enum { LookupDone, GateDone, RankDone } stage=LookupDone;
-    };
-    std::multimap<U,Jump> jumping;
     dist::Recent recent;
     std::array<dist::Entry,32> bank{};
     std::array<Prev,32> previous{};
@@ -188,6 +151,15 @@ class Path final : public online::Interface {
     std::map<std::string,U> count;
     I ordinal=0,free=0;
     U base=0;
+    Shared shared(){
+        return {port,count,base,
+            [this](I at,I macs,I ii,I cycles,const char *unit){
+                return reserve(at,macs,ii,cycles,unit);
+            },
+            [this]{return queue.size()+chase.pending()>=Queue;}};
+    }
+    TreePath tree{shared()};
+    ChasePath chase{shared()};
 
     I time(U now)const{return I(now-base);}
     Demand &lookup(U seq){
@@ -207,7 +179,7 @@ class Path final : public online::Interface {
         return start+cycles;
     }
     void schedule(I due,const Work &w){
-        if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
+        if(queue.size()+chase.pending()>=Queue){++count["decision_drops"];return;}
         queue.emplace(due,w);
         port.wakePlan(base+due);
     }
@@ -550,87 +522,13 @@ class Path final : public online::Interface {
         }
         while(f>>extension){
             if(extension=="walkPriority"){
-                if(!timeline.active() || !(f>>walkPriority) || walkPriority>query.slots)
+                if(!chase.timeline.active() || !(f>>walkPriority) ||
+                   walkPriority>tree.query.slots)
                     throw std::runtime_error("Invalid query walk priority");
                 continue;
             }
-            if(extension=="timelineA"){
-                timeline.load(f);
-                continue;
-            }
-            if(extension=="compactA"){
-                if(!query.active())throw std::runtime_error("compactA needs query field port");
-                cmp.loadCompact(f);
-                continue;
-            }
-            if(extension=="compareA"){
-                if(!query.active())throw std::runtime_error("compareA needs query field port");
-                cmp.load(f);
-                continue;
-            }
-            if(extension=="queryA" || extension=="queryReuse" || extension=="queryBitReuse"){
-                query.load(f,extension!="queryA",extension=="queryBitReuse");
-                port.queryResult=[this](U now,unsigned token,U value){
-                    if(token>>31)cmp.result(now,~token,value,port,count);
-                    else query.result(now,token,value,port,count,queryEngine());
-                };
-                continue;
-            }
-            if(extension=="admitField"){
-                if(!field.active() || !(f>>skipFork>>directHitOnly))
-                    throw std::runtime_error("field admission needs a relay");
-                continue;
-            }
-            if(extension=="relay1"){
-                if(!paths.active() || field.active())throw std::runtime_error("relay needs path A");
-                field.load(f);
-                continue;
-            }
-            if(extension=="retainRows"){
-                std::string file;
-                if(!paths.active() || !(f>>file))throw std::runtime_error("Missing retention image");
-                std::ifstream in(file);
-                paths.loadRetention(in);
-                continue;
-            }
-            if(extension=="observePathAge"){
-                if(!paths.active() || !(f>>paths.maxReadAge) || !paths.maxReadAge)
-                    throw std::runtime_error("Expected a positive diagnostic age");
-                continue;
-            }
-            if(extension=="memoField"){
-                if(!field.active() || field.width!=2)throw std::runtime_error("Expected two independent fields");
-                memo.enabled=true;
-                continue;
-            }
-            if(extension=="path1" || extension=="rankPath"){
-                std::string file;
-                if(runA || !runB || !earlyReturn || !(f>>file))
-                    throw std::runtime_error("path A requires Fast+B "+path);
-                std::ifstream image(file);
-                pathmem::Config cfg;
-                cfg.read(image);
-                paths.setup(cfg);
-                if(!(image>>jump.degree) || !jump.degree || jump.degree>cfg.length)
-                    throw std::runtime_error("invalid path degree");
-                if(extension=="rankPath"){
-                    if(!(image>>gateLayout) || gateLayout>1)
-                        throw std::runtime_error("Unknown gate feature set");
-                    jump.gate.load(image,gateLayout?9:successor::Q);
-                    encoder.load(image);
-                }else{
-                    jump.gate.load(image,successor::Q);
-                    jump.rank.load(image,successor::D);
-                }
-                continue;
-            }
-            if(extension=="successor1"){
-                std::string image;
-                if(runA || !runB || !earlyReturn || !(f>>image))
-                    throw std::runtime_error("temporal A requires Fast+B "+path);
-                jump.load(image);
-                continue;
-            }
+            if(tree.configure(extension,f))continue;
+            if(chase.configure(extension,f,!runA && runB && earlyReturn,path))continue;
             if(extension=="schedule1"){
                 if(!(f>>scaledSteps>>order>>slackQuarters) || timingStudy ||
                    !earlyReturn || limit!=2 || positionA.n || decoder.net.n ||
@@ -720,157 +618,38 @@ class Path final : public online::Interface {
         outputCapacity=packets;
         port.learnedLimits(unpaced?0:spacing,packets,0);
     }
-    bool relayAt(unsigned level) const override{
-        return field.active() && level>=2 && level<=field.level;
-    }
+    bool relayAt(unsigned level) const override{return chase.relayAt(level);}
     void response(U now,U pa,const uint8_t* data,U delay,unsigned level) override{
-        auto w=field.take(now,pa);
-        if(!w.mask)return;
-        ++count[level==3?"relay_llc":"relay_l2"];
-        ++count[w.fromDemand?"relay_demand":"relay_seed"];
-        // Consume only a watched field of the responding, translated line.
-        // One extraction per cycle. Do not recursively fan out at a fork.
-        const bool branch=w.mask&(w.mask-1);
-        for(unsigned m=w.mask;m;m&=m-1){
-            U value=0;
-            std::memcpy(&value,data+8*__builtin_ctz(m),8);
-            U start=std::max({now+delay,w.ready,field.portFree});
-            field.portFree=start+1;
-            if(value<4096 || value>=(U(1)<<47) || (value&7)){
-                ++count["relay_invalid"];continue;
-            }
-            int follow=branch?0:relay::Relay::hint(w.mask,w.left-1);
-            if(port.predict(now,start+2,0,value,w.seq,false,follow,
-                            w.fromDemand && directHitOnly))
-                ++count["relay_proposals"];
-        }
+        chase.response(now,pa,data,delay,level);
     }
     void request(U now,U seq,U pc,U va,U pa,unsigned bytes,bool miss) override{
-        if(!(jump.history.active() || paths.active()) || !ordinal || !miss || !seq || !bytes ||
-           (va&63)+bytes>64)return;
-        if(timeline.active())timeline.request(now,pc,va,seq,port,count,queryEngine(),occupied(now));
-        ++count["jump_lookups"];
-        Jump w{now,seq,pc,va,{}};
-        relay::Decision decision{};
-        if(field.active()){
-            auto q=field.history.read(now,pc,va);
-            if(skipFork && q.n>1) ++count["relay_ambiguous"];
-            else if(q.n){
-                ++count["relay_queries"];
-                auto &net=field.net;
-                if(memo.read(now,q,decision.mask)){
-                    ++count["memo_hits"];
-                    decision.ready=now+Lookup+1;
-                }else{
-                    I ready=reserve(time(now),net.macs(q.n),net.rounds(q.n),
-                                    Lookup+net.latency(q.n)+(memo.enabled?1:0),"mac_a");
-                    if(ready!=UINT32_MAX){
-                        decision={field.choose(q),base+ready};
-                        memo.offer(decision.ready,q,decision.mask);
-                    }
-                }
-                if(decision.ready){
-                    if(decision.mask){
-                        ++count["relay_grants"];
-                        if(decision.mask&(decision.mask-1))++count["relay_forks"];
-                        field.arm(now,pa,seq,decision,field.depth,true);
-                    }
-                }
-            }
-        }
-        if(paths.active()){
-            if(!paths.read(now,pc,va,w.path))return;
-        }else{
-            successor::Proposal old;
-            if(!jump.history.read(now,pc,va,old))return;
-            w.path.n=successor::Ways;
-            std::copy(old.lines.begin(),old.lines.end(),w.path.lines.begin());
-            std::copy(old.features.begin(),old.features.end(),w.path.features.begin());
-        }
-        if(decision.mask && field.jumpDepth){
-            w.follow=relay::Relay::hint(decision.mask,field.jumpDepth);
-        }
-        ++count["jump_hits"];
-        if(queue.size()+jumping.size()>=Queue){++count["decision_drops"];return;}
-        // Decode four signed offsets per cycle following lookup.
-        U due=now+Lookup+(paths.active()?(w.path.n+3)/4:0);
-        if(w.follow)due=std::max(due,decision.ready);
-        jumping.emplace(due,w);
-        port.wakePlan(due);
-    }
-    void advanceJump(U now,Jump w){
-        using namespace successor;
-        const auto &q=w.path;
-        if(w.stage==Jump::RankDone){
-            std::array<std::pair<int,unsigned>,pathmem::Max> orderByScore;
-            auto scores=encoder.active()?encoder.scores(q):retain::Net::Scores{};
-            const int cutoff=encoder.active()?encoder.cut:jump.rank.cut;
-            for(unsigned i=0;i<q.n;++i)
-                orderByScore[i]={-(encoder.active()?scores[i]:jump.rank.score(q.features[i])),i};
-            for(unsigned i=q.n;i<pathmem::Max;++i)orderByScore[i]={INT32_MAX,i};
-            std::sort(orderByScore.begin(),orderByScore.end());
-            unsigned proposed=0;
-            for(auto [negative,i]:orderByScore){
-                if(i>=q.n || -negative<cutoff || proposed==jump.degree)break;
-                U line=q.lines[i];
-                if(line==(w.va>>6) ||
-                   std::find(q.lines.begin(),q.lines.begin()+i,line)!=q.lines.begin()+i)continue;
-                ++proposed;
-                ++count["jump_proposed"];
-                if(encoder.active())++count["hop_"+std::to_string(paths.cfg.start+i)];
-                port.predict(w.at,now+proposed,w.pc,line<<6,w.seq,false,
-                             i+1==q.n?w.follow:0);
-            }
-            return;
-        }
-        bool gate=w.stage==Jump::LookupDone;
-        if(!gate){
-            if(jump.gate.score(gateInput(q))<jump.gate.cut)return;
-            ++count["jump_grants"];
-        }
-        const auto &unit=gate?jump.gate:jump.rank;
-        unsigned n=gate?1:q.n;
-        I ready=(!gate && encoder.active()) ?
-            reserve(time(now),encoder.macs(n),encoder.rounds(n),encoder.latency(n),"mac_a"):
-            reserve(time(now),unit.macs(n),unit.rounds(n),unit.latency(n),
-                    gate?"mac_indicator":"mac_a");
-        if(ready==UINT32_MAX)return;
-        w.stage=gate?Jump::GateDone:Jump::RankDone;
-        jumping.emplace(base+ready,w);
+        if(ordinal)chase.request(now,seq,pc,va,pa,bytes,miss,occupied(now));
     }
     void tick(U now) override{
-        if(query.active())query.tick(now,port,count,queryEngine());
+        tree.tick(now);
         while(!queue.empty() && base+queue.begin()->first<=now){
             auto w=queue.begin()->second;
             queue.erase(queue.begin());
             route(time(now),w);
         }
         if(!queue.empty())port.wakePlan(base+queue.begin()->first);
-        while(!jumping.empty() && jumping.begin()->first<=now){
-            auto w=jumping.begin()->second;
-            jumping.erase(jumping.begin());
-            advanceJump(now,w);
-        }
-        if(!jumping.empty())port.wakePlan(jumping.begin()->first);
+        chase.tick(now);
     }
     void reset() override{
         if(timingStudy)port.resetSchedule();
         b.multiKey=0;
-        paths.reset();
-        timeline.memory.resetCounts();
-        field.merges=field.full=field.history.drops=0;
-        jump.history.drops=jump.history.collisions=0;
+        chase.reset();
         count.clear();probe.enabled=probe.stride!=0;probe.index=0;
         if(bypassLocal)count["bypass_local"]=0;
         if(bypassRoot)count["bypass_root"]=count["bypass_publish"]=0;
         b.queries=b.discards=b.fast=b.full=b.accepted=b.rejected=c.drops=0;
     }
-    bool watchesComparisons()const override{return cmp.active();}
+    bool watchesComparisons()const override{return tree.watchesComparisons();}
     void observeInteger(U seq,unsigned tag,U value,bool memory) override{
-        cmp.writeReg(seq,tag,value,memory);
+        tree.observeInteger(seq,tag,value,memory);
     }
     void observeComparison(U now,U pc,unsigned a,unsigned b) override{
-        cmp.compare(now,pc,a,b,port,count,queryEngine());
+        tree.observeComparison(now,pc,a,b);
     }
     void pressureSample(bool blocked) override{pressure.limited=blocked;}
     void retired(U now) override{if(order==4 || pressure.active())previousRetire=now;}
@@ -940,15 +719,14 @@ class Path final : public online::Interface {
     void mark(U seq,unsigned bits) override{if(seq)lookup(seq).flags|=bits;}
     void issued(U now,const m9::Request &r) override{
         if(pressure.active())pressure.issued();
-        directory[(r.pa>>6)%directory.size()]={r.pa,time(now),r.source};
+        directory[(r.pa>>6)%directory.size()]={r.pa,time(now),r.source,r.owner};
         if(r.source!=m9::PointerPlan)recent.push(r.va>>6);
         if(r.source==m9::LocalPlan){
             ++count["local_sent"];
-            if(field.active() && r.follow){
-                field.arm(now,r.pa,r.seq,{r.follow&255u,now},r.follow>>8,false);
-                ++count["relay_continued"];
-            }
-            if(jump.history.active() || paths.active())return;
+            if(r.owner==m9::TreeOwner)++count["a_sent"];
+            else if(r.owner==m9::ChaseOwner)++count["c_sent"];
+            chase.issued(now,r);
+            if(chase.remembers())return;
             auto &q=anchors[r.seq%anchors.size()];
             auto &e=bank[a.bank.index(q.pc)];
             if(q.seq==r.seq && e.pc==q.pc && e.saved[q.index].at==q.at){
@@ -965,6 +743,8 @@ class Path final : public online::Interface {
         if(tag.line!=addr || !tag.source || !seq)return;
         lookup(seq).use(addr,tag.source,tag.at);
         ++count[tag.source==m9::LocalPlan?"use_local":tag.source==m9::ChildPlan?"use_child":"use_root"];
+        if(tag.owner==m9::TreeOwner)++count["use_a"];
+        else if(tag.owner==m9::ChaseOwner)++count["use_c"];
         tag={};
     }
     void commit(U now,U seq,U pc,U va,U value,unsigned width,U issuedAt) override{
@@ -972,15 +752,8 @@ class Path final : public online::Interface {
         I t=time(now);++ordinal;++count["loads"];
         auto d=lookup(seq);lookup(seq)={};
         I service=d.complete>issuedAt && issuedAt>=base?I(d.complete-issuedAt):0;
-        if(cmp.active() && width)cmp.state.load(seq,va,value,width,service);
-        if(query.active() && width){
-            query.queue(now,seq,pc,va,value,width,service,count);
-            if(!query.updates.empty())port.wakePlan(std::max(now+1,query.updates.front().due));
-        }
-        if(field.active() && width)field.history.retire(now,pc,va,value,width);
-        if(paths.active() && width)paths.retire(now,pc,va,value,service);
-        if(timeline.active() && width)timeline.memory.commit(now,pc,va,value,service);
-        if(jump.history.active() && width)jump.history.retire(now,pc,va,service);
+        tree.commit(now,seq,pc,va,value,width,service);
+        chase.commit(now,pc,va,value,width,service);
         d.align(va);
         I flags=d.flags&15,frag=(d.flags>>4)&3,rescued=d.rescued,rescuedB=d.rescuedB;
         I issue=issuedAt>=base && issuedAt<=now?time(issuedAt):0;
@@ -1119,30 +892,7 @@ class Path final : public online::Interface {
         probe.finish();
         pressure.finish();
         port.stats.overlap(count);
-        if(timeline.active()){
-            count["tl_writes"]=timeline.memory.writes;
-            count["tl_write_drops"]=timeline.memory.dropped;
-            count["tl_conflicts"]=timeline.memory.conflicts;
-        }
-        if(field.active()){
-            count["relay_miss_drops"]=port.stats.relay_miss_drops;
-            count["relay_full"]=field.full;
-            count["relay_merged"]=field.merges;
-            count["relay_update_drops"]=field.history.drops;
-        }
-        if(paths.active()){
-            count["jump_write_drops"]=paths.drops;
-            count["jump_read_conflicts"]=paths.collisions;
-            count["path_retained"]=paths.retained;
-            count["path_considered"]=paths.considered;
-            count["path_updates"]=paths.updates;
-            count["path_overflow"]=paths.overflow;
-            if(paths.maxReadAge)count["path_old_masked"]=paths.maskedOld;
-        }
-        if(jump.history.active()){
-            count["jump_write_drops"]=jump.history.drops;
-            count["jump_read_conflicts"]=jump.history.collisions;
-        }
+        chase.report();
         count["list_reads"]=port.stats.list_reads;
         count["list_children"]=port.stats.list_children;
         count["list_duplicates"]=port.stats.list_duplicates;

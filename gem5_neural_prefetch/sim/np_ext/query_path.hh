@@ -85,7 +85,7 @@ struct Walker {
         updates.push_back({due,seq,pc,va,value,width,cost});
     }
     template<class Reserve>
-    void node(U now,U ready,Walk &w,U ptr,m9::Engine &port,Stats &stats,Reserve &reserve){
+    void node(U now,U ready,Walk &w,U ptr,m9::Issuer &port,Stats &stats,Reserve &reserve){
         U line=m9::line(ptr);
         if(!w.until || !line || ptr<4096 || ptr>=(U(1)<<47) || (ptr&7) ||
            w.owner!=history.owner){
@@ -128,14 +128,14 @@ struct Walker {
         else w.until=0;
     }
     template<class Reserve>
-    void start(U now,U ready,Walk &w,U key,m9::Engine &port,Stats &stats,Reserve &reserve){
+    void start(U now,U ready,Walk &w,U key,m9::Issuer &port,Stats &stats,Reserve &reserve){
         w.key=key;
         U line=history.start(key,w.depth);
         ++stats[w.depth?"query_shortcut":"query_root"];
         node(now,ready+2,w,line,port,stats,reserve);
     }
     template<class Reserve>
-    void result(U now,unsigned token,U value,m9::Engine &port,Stats &stats,Reserve reserve){
+    void result(U now,unsigned token,U value,m9::Issuer &port,Stats &stats,Reserve reserve){
         auto &w=walks[token%walks.size()];
         if(!w.until || w.token!=token || w.until<now)return;
         if(w.needKey){
@@ -147,7 +147,7 @@ struct Walker {
         }
     }
     template<class Reserve>
-    void launch(U now,const Event &event,m9::Engine &port,Stats &stats,Reserve &reserve){
+    void launch(U now,const Event &event,m9::Issuer &port,Stats &stats,Reserve &reserve){
         if(!history.ready())return;
         ++stats["query_eligible"];
         U ready=reserve(now,gate.macs(),gate.latency(),true);
@@ -173,7 +173,7 @@ struct Walker {
         ++stats["query_full"];
     }
     template<class Reserve>
-    void tick(U now,m9::Engine &port,Stats &stats,Reserve reserve){
+    void tick(U now,m9::Issuer &port,Stats &stats,Reserve reserve){
         while(!updates.empty() && updates.front().due<=now){
             auto x=updates.front();updates.pop_front();
             history.observe(x.due,x.pc,x.va,x.value,x.width,x.service,
