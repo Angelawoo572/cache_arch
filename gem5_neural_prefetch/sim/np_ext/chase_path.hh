@@ -1,10 +1,12 @@
 // Path C. Pointer chasing with no key.
 // Retired loads record the order of line visits. A later miss on a remembered
 // line proposes lines several visits ahead, and a pointer field of a returned
-// line can extend the proposal. Nothing here reads a line before it returns.
+// line can extend the proposal. Nothing here reads a line before it returns,
+// except a far walk whose next line is already in the cache.
 #pragma once
 #include "path_shared.hh"
 #include "tline_path.hh"
+#include "../../analysis/checkpoint.hh"
 #include "../../analysis/path_memory.hh"
 #include "../../analysis/relay.hh"
 #include "../../analysis/retain_models.hh"
@@ -34,6 +36,8 @@ class ChasePath {
         pathmem::Snapshot path;
         int follow=0;
         enum { LookupDone, GateDone, RankDone } stage=LookupDone;
+        // A far checkpoint. Its lines are issued as remembered.
+        checkpoint::Snapshot far{};
     };
     std::multimap<U,Jump> jumping;
     I time(U now)const{return common.time(now);}
@@ -48,9 +52,39 @@ class ChasePath {
             return done==UINT32_MAX?U(0):common.base+done;
         };
     }
+    // A far walk asked for a line that was not sent. If the line is on its
+    // way the walk waits for it like for a request of its own. If the line is
+    // in the cache the walk reads its pointer through the field port.
+    void blocked(U now,const m9::Request &r,bool resident){
+        if(!(r.follow&relay::FarWalk))return;
+        const unsigned mask=r.follow&255u, left=(r.follow&~relay::FarWalk)>>8;
+        if(!resident){
+            ++count["walk_waits"];
+            field.arm(now,r.pa,r.seq,{mask,now},left,false,true);
+        }else if(mask&(mask-1))++count["walk_forked"];
+        else if(common.engine.readWalk(now,r.pa+8*__builtin_ctz(mask),r.seq,r.follow,m9::ChaseOwner))
+            ++count["walk_reads"];
+    }
+    // One more line of a far walk, from a pointer that returned or was read.
+    void step(U now,U ready,U value,U seq,unsigned mask,unsigned left){
+        if(value<4096 || value>=(U(1)<<47) || (value&7)){++count["relay_invalid"];return;}
+        const int follow=relay::Relay::hint(mask,left-1,true);
+        // How far along its length each walk still is.
+        ++count["walk_left_"+std::to_string(std::min(7u,(left-1)*8/std::max(1u,far.cfg.walk)))];
+        if(!follow)++count["walk_finished"];
+        if(port.predict(now,ready,0,value,seq,false,follow))++count["relay_proposals"];
+    }
     void advance(U now,Jump w){
         using namespace successor;
         const auto &q=w.path;
+        if(w.far.n){
+            // Each remembered line starts its own walk of one segment.
+            for(unsigned i=0;i<w.far.n;++i){
+                ++count["far_proposed"];
+                port.predict(w.at,now+1+i,w.pc,w.far.lines[i]<<6,w.seq,false,w.follow);
+            }
+            return;
+        }
         if(w.stage==Jump::RankDone){
             std::array<std::pair<int,unsigned>,pathmem::Max> orderByScore;
             auto scores=encoder.active()?encoder.scores(q):retain::Net::Scores{};
@@ -91,6 +125,7 @@ class ChasePath {
   public:
     successor::Model jump;
     pathmem::Memory paths;
+    checkpoint::Memory far;
     retain::Scorer encoder;
     relay::Relay field;
     retain::Memo memo;
@@ -99,7 +134,7 @@ class ChasePath {
         common(std::move(s)),port{common.engine,m9::ChaseOwner},count(common.count){}
     ChasePath(const ChasePath &)=delete;
     // A retired visit order is being recorded.
-    bool remembers()const{return jump.history.active() || paths.active();}
+    bool remembers()const{return jump.history.active() || paths.active() || far.active();}
     // Entries this path holds in the shared decision queue.
     size_t pending()const{return jumping.size();}
     // Plan words owned by this path. False leaves the word to the caller.
@@ -107,6 +142,23 @@ class ChasePath {
     bool configure(const std::string &word,std::istream &f,bool ready,const std::string &plan){
         if(word=="timelineA"){
             timeline.load(f);
+            return true;
+        }
+        if(word=="farPath"){
+            // Rows, first remembered visit, visits between remembered lines,
+            // the length of the walk each line starts, and lines per row.
+            if(!field.active())throw std::runtime_error("far checkpoints need a relay");
+            checkpoint::Config cfg;
+            cfg.read(f);
+            far.setup(cfg);
+            field.watches=relay::Watches;
+            field.patience=checkpoint::Patience;
+            common.engine.skipped=[this](U now,const m9::Request &r,bool resident){
+                blocked(now,r,resident);
+            };
+            common.engine.walkValue=[this](U now,U value,U seq,unsigned follow){
+                step(now,now+2,value,seq,follow&255u,(follow&~relay::FarWalk)>>8);
+            };
             return true;
         }
         if(word=="admitField"){
@@ -187,6 +239,11 @@ class ChasePath {
             if(value<4096 || value>=(U(1)<<47) || (value&7)){
                 ++count["relay_invalid"];continue;
             }
+            if(w.far && !branch){
+                step(now,start+2,value,w.seq,w.mask,w.left);
+                continue;
+            }
+            if(w.far)++count["walk_forked"];
             int follow=branch?0:relay::Relay::hint(w.mask,w.left-1);
             if(port.predict(now,start+2,0,value,w.seq,false,follow,
                             w.fromDemand && directHitOnly))
@@ -226,6 +283,20 @@ class ChasePath {
                 }
             }
         }
+        if(far.active()){
+            Jump walk{now,seq,pc,va,{}};
+            if(far.read(now,pc,va,walk.far)){
+                ++count["far_hits"];
+                if(decision.mask)walk.follow=relay::Relay::hint(decision.mask,far.cfg.walk,true);
+                else ++count["far_unfollowed"];
+                if(common.full())++count["decision_drops"];
+                else{
+                    U due=std::max(now+Lookup+1,decision.ready);
+                    jumping.emplace(due,walk);
+                    common.engine.wakePlan(due);
+                }
+            }
+        }
         if(paths.active()){
             if(!paths.read(now,pc,va,w.path))return;
         }else{
@@ -256,21 +327,26 @@ class ChasePath {
     }
     void reset(){
         paths.reset();
+        far.reset();
         timeline.memory.resetCounts();
-        field.merges=field.full=field.history.drops=0;
+        field.merges=field.full=field.lapsed=field.farFull=field.history.drops=0;
         jump.history.drops=jump.history.collisions=0;
     }
     // A request of this path left the issuer. Its hint keeps the relay armed.
     void issued(U now,const m9::Request &r){
         if(field.active() && r.follow){
-            field.arm(now,r.pa,r.seq,{r.follow&255u,now},r.follow>>8,false);
+            const bool walk=r.follow&relay::FarWalk;
+            const unsigned left=(r.follow&~relay::FarWalk)>>8;
+            field.arm(now,r.pa,r.seq,{r.follow&255u,now},left,false,walk);
             ++count["relay_continued"];
+            if(walk && left==far.cfg.walk)++count["far_started"];
         }
     }
     void commit(U now,U pc,U va,U value,unsigned width,I service){
         if(!width)return;
         if(field.active())field.history.retire(now,pc,va,value,width);
         if(paths.active())paths.retire(now,pc,va,value,service);
+        if(far.active())far.retire(now,pc,va,value);
         if(timeline.active())timeline.memory.commit(now,pc,va,value,service);
         if(jump.history.active())jump.history.retire(now,pc,va,service);
     }
@@ -284,6 +360,10 @@ class ChasePath {
             count["relay_miss_drops"]=common.engine.stats.relay_miss_drops;
             count["relay_full"]=field.full;
             count["relay_merged"]=field.merges;
+            if(far.active()){
+                count["relay_lapsed"]=field.lapsed;
+                count["walk_unwatched"]=field.farFull;
+            }
             count["relay_update_drops"]=field.history.drops;
         }
         if(paths.active()){
@@ -294,6 +374,15 @@ class ChasePath {
             count["path_updates"]=paths.updates;
             count["path_overflow"]=paths.overflow;
             if(paths.maxReadAge)count["path_old_masked"]=paths.maskedOld;
+        }
+        if(far.active()){
+            count["far_writes"]=far.writes;
+            count["far_starts"]=far.starts;
+            count["far_repeats"]=far.repeats;
+            count["far_broken"]=far.broken;
+            count["far_overflow"]=far.overflow;
+            count["far_held"]=far.held;
+            count["far_busy"]=far.busy;
         }
         if(jump.history.active()){
             count["jump_write_drops"]=jump.history.drops;

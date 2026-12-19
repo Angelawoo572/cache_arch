@@ -1,0 +1,78 @@
+arm,component,bytes
+far8_512_640_32_31_1,Checkpoint rows,15872
+far8_512_640_32_31_1,Four recorders,136
+far8_512_640_32_31_1,24 more watches and a far bit in all 32,556
+far8_512_640_32_31_1,"Three recent words, last line and tile counter",32
+far8_512_640_32_31_1,Far bit and walk flag in 112 job records,28
+far8_512_640_32_31_1,Added to C,16624
+far8_512_640_32_31_1,Timeline and arbiter removed,0
+far8_512_640_32_31_1,C before,39428
+far8_512_640_32_31_1,C after,56052
+far8_512_640_32_31_1,Above Fast before,107357
+far8_512_640_32_31_1,Above Fast after,123981
+far8_512_640_32_31_1_nt,Checkpoint rows,15872
+far8_512_640_32_31_1_nt,Four recorders,136
+far8_512_640_32_31_1_nt,24 more watches and a far bit in all 32,556
+far8_512_640_32_31_1_nt,"Three recent words, last line and tile counter",32
+far8_512_640_32_31_1_nt,Far bit and walk flag in 112 job records,28
+far8_512_640_32_31_1_nt,Added to C,16624
+far8_512_640_32_31_1_nt,Timeline and arbiter removed,30750
+far8_512_640_32_31_1_nt,C before,39428
+far8_512_640_32_31_1_nt,C after,25303
+far8_512_640_32_31_1_nt,Above Fast before,107357
+far8_512_640_32_31_1_nt,Above Fast after,93231
+far8_1024_640_32_31_1,Checkpoint rows,31744
+far8_1024_640_32_31_1,Four recorders,136
+far8_1024_640_32_31_1,24 more watches and a far bit in all 32,556
+far8_1024_640_32_31_1,"Three recent words, last line and tile counter",32
+far8_1024_640_32_31_1,Far bit and walk flag in 112 job records,28
+far8_1024_640_32_31_1,Added to C,32496
+far8_1024_640_32_31_1,Timeline and arbiter removed,0
+far8_1024_640_32_31_1,C before,39428
+far8_1024_640_32_31_1,C after,71924
+far8_1024_640_32_31_1,Above Fast before,107357
+far8_1024_640_32_31_1,Above Fast after,139853
+far8_256_640_32_31_1,Checkpoint rows,7936
+far8_256_640_32_31_1,Four recorders,136
+far8_256_640_32_31_1,24 more watches and a far bit in all 32,556
+far8_256_640_32_31_1,"Three recent words, last line and tile counter",32
+far8_256_640_32_31_1,Far bit and walk flag in 112 job records,28
+far8_256_640_32_31_1,Added to C,8688
+far8_256_640_32_31_1,Timeline and arbiter removed,0
+far8_256_640_32_31_1,C before,39428
+far8_256_640_32_31_1,C after,48116
+far8_256_640_32_31_1,Above Fast before,107357
+far8_256_640_32_31_1,Above Fast after,116045
+far8_512_448_32_31_1,Checkpoint rows,15872
+far8_512_448_32_31_1,Four recorders,136
+far8_512_448_32_31_1,24 more watches and a far bit in all 32,556
+far8_512_448_32_31_1,"Three recent words, last line and tile counter",32
+far8_512_448_32_31_1,Far bit and walk flag in 112 job records,28
+far8_512_448_32_31_1,Added to C,16624
+far8_512_448_32_31_1,Timeline and arbiter removed,0
+far8_512_448_32_31_1,C before,39428
+far8_512_448_32_31_1,C after,56052
+far8_512_448_32_31_1,Above Fast before,107357
+far8_512_448_32_31_1,Above Fast after,123981
+far8_512_640_32_31_0,Checkpoint rows,15872
+far8_512_640_32_31_0,Four recorders,136
+far8_512_640_32_31_0,24 more watches and a far bit in all 32,556
+far8_512_640_32_31_0,"Three recent words, last line and tile counter",32
+far8_512_640_32_31_0,Far bit and walk flag in 112 job records,28
+far8_512_640_32_31_0,Added to C,16624
+far8_512_640_32_31_0,Timeline and arbiter removed,0
+far8_512_640_32_31_0,C before,39428
+far8_512_640_32_31_0,C after,56052
+far8_512_640_32_31_0,Above Fast before,107357
+far8_512_640_32_31_0,Above Fast after,123981
+far_512_640_64_63_1,Checkpoint rows,11264
+far_512_640_64_63_1,Four recorders,100
+far_512_640_64_63_1,24 more watches and a far bit in all 32,556
+far_512_640_64_63_1,"Three recent words, last line and tile counter",32
+far_512_640_64_63_1,Far bit and walk flag in 112 job records,28
+far_512_640_64_63_1,Added to C,11980
+far_512_640_64_63_1,Timeline and arbiter removed,0
+far_512_640_64_63_1,C before,39428
+far_512_640_64_63_1,C after,51408
+far_512_640_64_63_1,Above Fast before,107357
+far_512_640_64_63_1,Above Fast after,119337

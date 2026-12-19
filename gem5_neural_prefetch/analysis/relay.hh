@@ -7,6 +7,9 @@ using successor::U;
 using successor::B;
 using successor::Input;
 constexpr unsigned Features=8, Window=16, Entries=16, Slots=8;
+// Watch slots that exist. Only a walk from a far checkpoint uses those past
+// the first eight. This bit of a continuation hint marks such a walk.
+constexpr unsigned Watches=32, FarWalk=1u<<30;
 struct Offer {
     unsigned n=0;
     std::array<unsigned,2> word{};
@@ -103,15 +106,18 @@ struct Decision {
 struct Watch {
     U pa=0, seq=0, ready=0, expires=0;
     unsigned mask=0, left=0;
-    bool fromDemand=false;
+    bool fromDemand=false, far=false;
 };
 
 struct Relay {
     History history;
     successor::Mlp net;
     unsigned level=0, width=0, depth=0, jumpDepth=0;
-    std::array<Watch,Slots> pending{};
-    U portFree=0, full=0, merges=0;
+    std::array<Watch,Watches> pending{};
+    unsigned watches=Slots;
+    // Cycles a far walk waits for its line. Every other watch waits 1,024.
+    U patience=1024;
+    U portFree=0, full=0, merges=0, lapsed=0, farFull=0;
     bool active() const {return net.hidden;}
     void load(std::istream &in){
         std::string path;
@@ -132,25 +138,33 @@ struct Relay {
         }
         return width==1 && first>=0 ? 1u<<q.word[first] : mask;
     }
-    void arm(U now,U pa,U seq,Decision d,unsigned depthLeft,bool demand){
+    void arm(U now,U pa,U seq,Decision d,unsigned depthLeft,bool demand,bool far=false){
         if(!depthLeft || !d.mask)return;
         Watch *slot=nullptr;
-        for(auto &w:pending){
-            if(!w.mask || now>w.expires)slot=&w;
-            else if(w.pa==pa){++merges;return;}
+        // Other watches keep to the first slots, so they cannot crowd out a far walk.
+        const unsigned limit=far?watches:Slots;
+        for(unsigned i=0;i<watches;++i){
+            auto &w=pending[i];
+            if(!w.mask || now>w.expires){if(i<limit)slot=&w;}
+            else if(w.pa==pa){
+                // One watch per line. A far walk takes over the watch of another.
+                if(far && !w.far)w={pa,seq,d.ready,now+patience,d.mask,depthLeft,false,true};
+                ++merges;return;
+            }
         }
-        if(!slot){++full;return;}
-        *slot={pa,seq,d.ready,now+1024,d.mask,depthLeft,demand};
+        if(!slot){++full;farFull+=far;return;}
+        *slot={pa,seq,d.ready,now+(far?patience:U(1024)),d.mask,depthLeft,demand,far};
     }
     Watch take(U now,U pa){
         for(auto &w:pending)if(w.mask && w.pa==pa){
             auto copy=w;w={};
             if(now<=copy.expires)return copy;
+            ++lapsed;
         }
         return {};
     }
-    static int hint(unsigned mask,unsigned remaining){
-        return remaining?int((remaining<<8)|mask):0;
+    static int hint(unsigned mask,unsigned remaining,bool far=false){
+        return remaining?int((far?FarWalk:0u)|(remaining<<8)|mask):0;
     }
 };
 } // namespace relay

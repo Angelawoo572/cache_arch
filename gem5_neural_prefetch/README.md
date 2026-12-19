@@ -1,5 +1,9 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Walking a remembered list in parallel](measurement/brain/far/README.md)** · [By input](measurement/brain/far/inputs.csv) · [By group](measurement/brain/far/groups.csv) · [Byte ledger](measurement/brain/far/hardware.csv) · [Commands](measurement/brain/far/methods.md)
+
+An experiment on path C. A checkpoint row remembers eight lines far ahead and each of them starts its own pointer walk. Five repeated lists ran 1.95 to 12.90 times faster, and geometric mean IPC on 35 inputs rose from 29.19% to **75.09% over Fast**. The other 30 inputs never hit a checkpoint and all 150 of their runs repeat the committed cycles. The five lists are one program at five sizes and no network was added. The selected plan is unchanged.
+
 **[Which path does which job?](measurement/brain/split/README.md)** · [Architecture](measurement/brain/split/architecture.png) · [Four arms on 35 inputs](measurement/brain/split/paths.png) · [Effects by input](measurement/brain/split/window_effects.csv) · [Byte ledger](measurement/brain/split/hardware.csv) · [Commands](measurement/brain/split/methods.md)
 
 The earlier path A is now two paths with one job each. A follows a key down a trie or tree and C replays a traversal it has seen. No weight changed and all 175 complete-system runs repeat the committed ones. Added to Fast, the Indicator and B, A alone raised geometric mean IPC by **15.19%** and C alone by **0.65%**. A without C reaches **29.73% over Fast** against 29.19% for both, because C takes a third of A's speed on one radix layout. C holds 36.7% of the storage above Fast.

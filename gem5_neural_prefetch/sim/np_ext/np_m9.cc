@@ -943,6 +943,8 @@ NpM9::report()
     M9_COUNT(jobs_full); M9_COUNT(issue_full); M9_COUNT(present);
     M9_COUNT(inflight); M9_COUNT(duplicates); M9_COUNT(max_jobs);
     M9_COUNT(max_queue); M9_COUNT(contradictions); M9_COUNT(feedback_lost);
+    M9_COUNT(follow_present); M9_COUNT(follow_inflight); M9_COUNT(follow_duplicate);
+    M9_COUNT(follow_expired); M9_COUNT(follow_translation); M9_COUNT(follow_full);
 #undef M9_COUNT
     std::ofstream json(dir+"/m9.json");
     json<<"{";

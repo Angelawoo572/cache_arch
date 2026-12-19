@@ -87,6 +87,9 @@ struct Counters {
     Word cross_before_queue=0, cross_queued=0, cross_pending=0, cross_resident=0;
     Word queue_cross=0, queue_same=0;
     Word mask_keep=0, mask_drop=0, mask_wait=0, mask_wait_cycles=0, mask_expired=0;
+    // Why a line that would have continued a walk was not issued.
+    Word follow_present=0, follow_inflight=0, follow_duplicate=0, follow_expired=0;
+    Word follow_translation=0, follow_full=0;
     void overlap(std::map<std::string,Word> &out) const {
         out["proposal_a"]=proposal_a;
         out["proposal_root"]=proposal_root;
@@ -151,6 +154,7 @@ class Engine {
         unsigned bytes=0, hop=0, source=0, lanes=1;
         int displacement=0;
         bool hitOnly=false;
+        bool walk=false; // A field read that continues a local walk.
         Chain chain{};
         std::shared_ptr<const Siblings> siblings{};
         Mark mark{}; // simulator attribution only
@@ -602,19 +606,29 @@ class Engine {
         if (state==State::Conflict) {
             ++stats.contradictions; log(j,2,2,true); return;
         }
+        const bool walking=j.source==LocalPlan && !j.bytes && j.displacement;
+        const auto notSent=[&](bool resident){
+            if (walking && skipped)
+                skipped(now,{j.id,j.seq,line(j.pa),j.rel,j.expires,now,j.hop,j.source,j.va,
+                             terminal,unsigned(j.displacement),j.owner},resident);
+        };
         if (state==State::Resident) {
-            ++stats.present; log(j,2,1,true);
+            ++stats.present; stats.follow_present+=walking; log(j,2,1,true);
+            notSent(true);
         } else if (state==State::Pending) {
-            ++stats.inflight; log(j,2,2,true);
+            ++stats.inflight; stats.follow_inflight+=walking; log(j,2,2,true);
+            notSent(false);
         } else if (duplicate) {
+            stats.follow_duplicate+=walking;
             if (duplicate->source>=LocalPlan && j.source>=LocalPlan) {
                 if ((j.source==LocalPlan)!=(duplicate->source==LocalPlan)) ++stats.queue_cross;
                 else ++stats.queue_same;
             }
             ++stats.duplicates; log(j,2,3,true);
+            notSent(false);
         } else if (out.size()>=planQueue) {
             if (tracingSchedule) ++scheduleCounts(j.source).issueFull;
-            ++stats.issue_full; log(j,2,4,true); return;
+            ++stats.issue_full; stats.follow_full+=walking; log(j,2,4,true); return;
         } else {
             out.push_back({j.id,j.seq,line(j.pa),j.rel,j.expires,now+1,j.hop,j.source,j.va,terminal,
                            j.source==LocalPlan && !j.bytes?unsigned(j.displacement):0u,j.owner});
@@ -664,8 +678,9 @@ class Engine {
             request(now,j); break;
           case Translate: {
             auto result=port.translate(j.va,j.pc,j.pa);
+            const bool walking=j.source==LocalPlan && !j.bytes && j.displacement;
             if (result==Xlat::Fault) {
-                ++stats.xlat_faults; log(j,2,6,false); break;
+                ++stats.xlat_faults; stats.follow_translation+=walking; log(j,2,6,false); break;
             }
             const bool hit=result==Xlat::Hit;
             if (hit) ++stats.xlat_hits; else ++stats.xlat_misses;
@@ -679,8 +694,8 @@ class Engine {
             j.op=Probe;
             j.value=hit;
             const Word due=now+(hit?HitCycles:MissCycles);
-            if (due>j.expires) { ++stats.expired; log(j,2,8,false); }
-            else if (!enqueue(due,j)) log(j,2,4,false);
+            if (due>j.expires) { ++stats.expired; stats.follow_expired+=walking; log(j,2,8,false); }
+            else if (!enqueue(due,j)) { stats.follow_full+=walking; log(j,2,4,false); }
             break;
           }
           case Probe:
@@ -691,6 +706,7 @@ class Engine {
                     if (tracingSchedule && now<=j.expires)
                         scheduleCounts(j.source).busyExpiry(j.op);
                     ++stats.expired;
+                    stats.follow_expired+=j.source==LocalPlan && !j.bytes && j.displacement;
                     if (j.op==Probe) log(j,2,8,false);
                 } else {
                     enqueue(probeFree,j);
@@ -703,6 +719,7 @@ class Engine {
                     admit(now,j);
                 } else {
                     ++stats.xlat_rejected;
+                    stats.follow_translation+=j.source==LocalPlan && !j.bytes && j.displacement;
                     log(j,2,6,false);
                 }
                 break;
@@ -727,7 +744,9 @@ class Engine {
             if (port.read(j.pa,j.bytes,value)) {
                 ++stats.reads;
                 if (j.source==PointerPlan && j.siblings) ++stats.list_reads;
-                if (j.source==LocalPlan && j.bytes && queryResult)
+                if (j.walk) {
+                    if (walkValue) walkValue(now,value,j.seq,unsigned(j.displacement));
+                } else if (j.source==LocalPlan && j.bytes && queryResult)
                     queryResult(now,unsigned(j.displacement),value);
                 else expand(now,j,value);
             } else {
@@ -801,6 +820,18 @@ class Engine {
         }
     }
     std::function<void(Word,unsigned,Word)> queryResult;
+    // A path can keep a continuing request alive when its line is not sent
+    // because it is already resident (true) or on its way (false). The path
+    // can then read one field of a resident line through the field port.
+    std::function<void(Word,const Request &,bool)> skipped;
+    std::function<void(Word,Word,Word,unsigned)> walkValue;
+    bool readWalk(Word now,Word pa,Word seq,unsigned follow,unsigned owner=NoOwner) {
+        Job j{Read};
+        j.pa=pa;j.seq=seq;j.expires=now+cfg.lifetime;
+        j.source=LocalPlan;j.owner=owner;
+        j.displacement=int(follow);j.bytes=8;j.walk=true;
+        return schedule(now,j,Read,readFree,port.readCycles(j.pa));
+    }
     bool queryOperand(Word start,Word ready,Word pc,Word va,Word seq,int token,
                       unsigned owner=NoOwner) {
         Job j{Link};
@@ -914,9 +945,10 @@ class Engine {
                 ++stats.hops[r.hop]; return true;
             }
             unsigned why=2;
-            if (now>r.expires) { ++stats.expired; why=8; }
-            else if (state==State::Resident) { ++stats.present; why=1; }
-            else ++stats.inflight;
+            if (now>r.expires) { ++stats.expired; stats.follow_expired+=r.follow!=0; why=8; }
+            else if (state==State::Resident) { ++stats.present; stats.follow_present+=r.follow!=0; why=1; }
+            else { ++stats.inflight; stats.follow_inflight+=r.follow!=0; }
+            if (why!=8 && r.follow && skipped) skipped(now,r,why==1);
             port.trace(2,why,r.id,r.seq,r.pa,true);
         }
         return false;
