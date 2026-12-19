@@ -1,5 +1,9 @@
 # Prefetching dependent memory accesses in gem5
 
+**[Which path does which job?](measurement/brain/split/README.md)** · [Architecture](measurement/brain/split/architecture.png) · [Four arms on 35 inputs](measurement/brain/split/paths.png) · [Effects by input](measurement/brain/split/window_effects.csv) · [Byte ledger](measurement/brain/split/hardware.csv) · [Commands](measurement/brain/split/methods.md)
+
+The earlier path A is now two paths with one job each. A follows a key down a trie or tree and C replays a traversal it has seen. No weight changed and all 175 complete-system runs repeat the committed ones. Added to Fast, the Indicator and B, A alone raised geometric mean IPC by **15.19%** and C alone by **0.65%**. A without C reaches **29.73% over Fast** against 29.19% for both, because C takes a third of A's speed on one radix layout. C holds 36.7% of the storage above Fast.
+
 **[What A learns from a timeline](measurement/brain/timeline/README.md)** · [Architecture](measurement/brain/timeline/architecture.png) · [Repeated walks and scheduling](measurement/brain/timeline/paired.png) · [All 35 inputs](measurement/brain/timeline/priority_ipc.png) · [Eight encoders](measurement/brain/timeline/focus_ipc.png) · [Commands](measurement/brain/timeline/methods.md)
 
 A TCN over historical matches with priority for active key walks raised geometric mean IPC by **0.327% over the prior system**, **29.19% over Fast** and **57.28% over NoPF**. Repeated lists gained 2.24% over the prior system. They accounted for 97.4% of the additional cycles saved. The original pass without priority lost 0.213% overall. The scheduling follow-up revisits the same inputs after diagnosing contention on the branching workloads.

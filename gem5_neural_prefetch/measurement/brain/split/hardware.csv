@@ -1,0 +1,12 @@
+part,component,bytes,share_pct
+A,"Key stream, level table and key walks",7834,
+A,Comparison walks and subtree directory,27094,
+C,"Visit memory, rank, relay and memo",8679,
+C,Timeline table and encoder,30749,
+Arbiter,Walk priority threshold,1,
+"B, Indicator and shared",Unchanged,33000,
+A,Total,34928,32.534441163594366
+C,Total,39428,36.72606350773587
+Arbiter,Total,1,0.0009314716320314465
+"B, Indicator and shared",Total,33000,30.738563857037732
+All,Above Fast,107357,100.0
