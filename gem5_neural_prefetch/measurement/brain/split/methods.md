@@ -27,8 +27,8 @@ Each path starts with a gate network of its own. They are separate MLPs with sep
 
 | Path | Gate | Network | Reads | Decides |
 |---|---|---|---|---|
-| B | Indicator, [`brain_c.hh`](../../../analysis/brain_c.hh) | 12 inputs, 8 hidden units, 6 readouts, 144 MACs | Service time of the load, the miss, late, Stride and SPP history of its PC, and the learned producer relation with its consumer's history | Whether B may read the producer early, and a timing class |
-| A | Gate A, [`qgate.hh`](../../../analysis/qgate.hh) | 11 inputs and a lead term, 8 hidden units, 184 MACs | The key stream: interval, service time, depth of the last walk and stability of the first two levels | Whether to start a key walk, and how many keys ahead out of 1, 2, 4, 8 and 16 |
+| B | Indicator, [`brain_c.hh`](../../../analysis/brain_c.hh) | 12 inputs, 8 hidden units, 6 readouts, 144 MACs | Whether the load needs help now, its service time, the interval, gap and Stride history of its PC, its line step, and the learned producer relation with the consumer's gap history | Whether B may read the producer early, and a timing class |
+| A | Gate A, [`qgate.hh`](../../../analysis/qgate.hh) | 11 inputs and a lead term, 8 hidden units, 184 MACs | The key stream: interval, service time, depth of the last walk and stability of the first two levels | Whether to start a key walk, and how many keys ahead out of 0, 1, 2, 4, 8 and 16 |
 | C | Visit gate, [`successor.hh`](../../../analysis/successor.hh) | 9 inputs, 4 hidden units, 40 MACs | The remembered path: cost of the source load, age of the row, stability, spacing and displacement of the first hop | Whether to act on this remembered path |
 
 The Indicator also has a readout for the older spatial CNN. The complete plan has that path off, so the Indicator serves B alone. The comparison walk has no gate of its own. It starts from a walk that Gate A admitted. The timeline has no separate gate either. Its TCN scores each remembered line and the cutoff can reject all four.
