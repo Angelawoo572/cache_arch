@@ -8,6 +8,9 @@ compared on the fits it was run with. The column gem5 names the simulator
 image of a run. Only runs of the image that ran the main arm are used.
 Earlier images were development steps.
 
+paths.csv splits the IPC of the selected plan into three steps: B added to
+Fast, A added to that, and C added to both.
+
     python -B analysis/far_results.py
 """
 from statistics import geometric_mean, mean
@@ -17,6 +20,8 @@ from split_live import OUT as SPLIT, TEST, read, write
 from tline_paired import group
 
 MAIN = "far8_512_640_32_31_1"
+# The plan selected after this stage: checkpoints in C, no timeline.
+SELECTED = "far8_512_640_32_31_1_nt"
 COUNTS = ("issued_c_l2", "used_c_l2", "late_c_l2", "unused_c_l2", "far_hits", "far_started",
           "walk_finished", "walk_reads", "walk_waits", "walk_unwatched", "l2_miss_loads",
           "load_commits", "dram_bytes")
@@ -84,6 +89,16 @@ def storage(arm):
     return rows
 
 
+def steps(rows, label, level):
+    """IPC each path adds in percent: B to Fast, A to Fast and B, C to all three."""
+    return dict(level=level, group=label, family=group(rows[0]) if level == "input" else label,
+                inputs=len({r["name"] for r in rows}), fits=len({r["seed"] for r in rows}),
+                b_over_fast_pct=effect(rows, "b_cycles", "fast_cycles"),
+                a_over_b_pct=effect(rows, "tree_cycles", "b_cycles"),
+                c_over_a_b_pct=effect(rows, "cycles", "tree_cycles"),
+                all_over_fast_pct=effect(rows, "cycles", "fast_cycles"))
+
+
 def main():
     ref = {(r["name"], r["seed"], r["arm"]): r for r in read(SPLIT / "live.csv")}
     table = [r for r in read(OUT / "runs.csv")
@@ -97,6 +112,7 @@ def main():
         both, tree = ref[key + ("both",)], ref[key + ("tree",)]
         rows.append(dict(r, family=both["family"], description=both["description"],
                          committed_cycles=both["cycles"], tree_cycles=tree["cycles"],
+                         b_cycles=ref[key + ("neither",)]["cycles"],
                          fast_cycles=both["fast_cycles"], committed_dram_bytes=both["dram_bytes"],
                          committed_c_issued=both["c_issued"], committed_c_used=both["c_used"],
                          committed_c_late=both["c_late"]))
@@ -123,6 +139,14 @@ def main():
     write(OUT / "inputs.csv", inputs)
     write(OUT / "groups.csv", groups)
     write(OUT / "hardware.csv", [r for arm in arms for r in storage(arm)])
+    mine = [r for r in rows if r["arm"] == SELECTED]
+    assert {r["name"] for r in mine} == set(TEST) and len(mine) == 5 * len(TEST)
+    sets = {}
+    for r in mine:
+        sets.setdefault(group(r), []).append(r)
+    paths = [steps([r for r in mine if r["name"] == n], n, "input") for n in TEST]
+    paths += [steps(v, k, "group") for k, v in sets.items()] + [steps(mine, "All", "group")]
+    write(OUT / "paths.csv", paths)
     print("simulator image", used, len(rows), "runs", flush=True)
     for r in groups:
         print(r["arm"], r["group"], r["inputs"], "inputs", r["fits"], "fits",

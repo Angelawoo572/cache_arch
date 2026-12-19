@@ -1,8 +1,8 @@
 # Prefetching dependent memory accesses in gem5
 
-**[Walking a remembered list in parallel](measurement/brain/far/README.md)** · [By input](measurement/brain/far/inputs.csv) · [By group](measurement/brain/far/groups.csv) · [Byte ledger](measurement/brain/far/hardware.csv) · [Commands](measurement/brain/far/methods.md)
+**[Walking a remembered list in parallel](measurement/brain/far/README.md)** · [By path](measurement/brain/far/paths.csv) · [By input](measurement/brain/far/inputs.csv) · [By group](measurement/brain/far/groups.csv) · [Byte ledger](measurement/brain/far/hardware.csv) · [Commands](measurement/brain/far/methods.md)
 
-An experiment on path C. A checkpoint row remembers eight lines far ahead and each of them starts its own pointer walk. Five repeated lists ran 1.95 to 12.90 times faster, and geometric mean IPC on 35 inputs rose from 29.19% to **75.09% over Fast**. The other 30 inputs never hit a checkpoint and all 150 of their runs repeat the committed cycles. The five lists are one program at five sizes and no network was added. The selected plan is unchanged.
+Path C now starts eight pointer walks from a checkpoint row that remembers eight lines far ahead. Five repeated lists ran 1.95 to 12.90 times faster, and geometric mean IPC on 35 inputs rose from 29.19% to 75.09% over Fast. The other 30 inputs never hit a checkpoint and all 150 of their runs repeat the committed cycles. **The selected plan** adds the checkpoints and leaves out the timeline: **75.12% over Fast** with 93,231 bytes above Fast. B adds 12.62% to Fast, A adds 15.19% to that and C adds 34.99% to both. The five lists are one program at five sizes and no network was added.
 
 **[Which path does which job?](measurement/brain/split/README.md)** · [Architecture](measurement/brain/split/architecture.png) · [Four arms on 35 inputs](measurement/brain/split/paths.png) · [Effects by input](measurement/brain/split/window_effects.csv) · [Byte ledger](measurement/brain/split/hardware.csv) · [Commands](measurement/brain/split/methods.md)
 

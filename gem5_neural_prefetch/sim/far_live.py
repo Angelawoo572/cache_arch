@@ -4,8 +4,8 @@ An arm is the selected plan with a few edits. One new line, farPath, gives
 the checkpoint table its rows, the first remembered visit, the visits between
 remembered lines, the length of the walk each line starts and the lines per
 row (four in an arm named far_, eight in far8_). The relay's demand depth can
-also be set to zero, and a diagnostic arm ending in _nt leaves out the
-timeline and its priority rule. Fast, the Indicator, A, B and every weight stay as
+also be set to zero, and an arm ending in _nt leaves out the timeline and
+its priority rule. The selected plan is far8_512_640_32_31_1_nt. Fast, the Indicator, A, B and every weight stay as
 selected. The arm named base has the selected plan's bytes and must repeat
 its cycles.
 

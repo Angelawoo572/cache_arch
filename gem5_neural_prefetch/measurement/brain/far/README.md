@@ -1,10 +1,34 @@
 # Walking a remembered list in parallel
 
-[By input](inputs.csv) · [By group](groups.csv) · [Every run](runs.csv) · [Byte ledger](hardware.csv) · [Methods and commands](methods.md)
+[By path](paths.csv) · [By input](inputs.csv) · [By group](groups.csv) · [Every run](runs.csv) · [Byte ledger](hardware.csv) · [Methods and commands](methods.md)
 
 **A table row that remembers eight far lines, each starting its own pointer walk, makes a repeated list walk 10 to 13 times faster. Nothing else moves.** On 35 inputs and five fits, geometric mean IPC over Fast rose from 29.19% to **75.09%**. The whole gain is on the five repeated lists. The other 30 inputs never hit a checkpoint and all 150 of their runs repeat the committed cycle counts.
 
-This is an experiment on path C. It adds one line to the selected plan and trains nothing. The selected plan is unchanged.
+**C now uses the checkpoints.** The selected plan adds one line, `farPath 512 640 32 31 8`, and leaves out the timeline and its priority rule. It reaches **75.12%** over Fast with 93,231 bytes above Fast. The plan before it reached 29.19% with 107,357. The 75.09% above keeps the timeline and needs 123,981 bytes. Nothing was trained.
+
+## What does each path add?
+
+| Input group | Inputs | B added to Fast | A added to that | C added to both | All over Fast |
+|---|---:|---:|---:|---:|---:|
+| Graph | 8 | +44.57% | -0.06% | +0.09% | +44.62% |
+| Index and CSR | 3 | +34.18% | +0.10% | 0.00% | +34.31% |
+| SpMV | 1 | +24.94% | -0.03% | 0.00% | +24.90% |
+| Branching | 4 | -0.14% | +238.14% | -9.04% | +207.15% |
+| Search tree | 4 | +1.54% | +1.99% | +0.46% | +4.04% |
+| Repeated list | 5 | +1.25% | 0.00% | +774.82% | +785.79% |
+| Hash | 2 | -0.51% | 0.00% | +0.41% | -0.10% |
+| First walk | 2 | -0.01% | 0.00% | +0.01% | +0.01% |
+| Regular | 5 | 0.00% | 0.00% | 0.00% | 0.00% |
+| Stencil | 1 | 0.00% | 0.00% | 0.00% | 0.00% |
+| **All** | **35** | **+12.62%** | **+15.19%** | **+34.99%** | **+75.12%** |
+
+Each column adds one path to the system on its left: B to Fast, A to Fast and B, C to all three. [`paths.csv`](paths.csv) has the same three steps for every input.
+
+* **B carries the indirect inputs.** The graph, index and SpMV groups gain 24.94% to 44.57% from B and at most 0.11% from A or C.
+* **A carries the tries.** The branching group gains 238.14% from A.
+* **C carries the repeated lists.** The five lists gain 774.82% from C.
+* **C still costs A one trie.** `radix_base` loses 31.55% when C is added. The loss was there before this stage and comes from the parts of C that this stage did not change.
+* **Hash chains, first walks, the regular inputs and the stencil stay within 0.52%** at every step.
 
 ## Why was C late on a list?
 
@@ -73,6 +97,8 @@ Cycles at fit 811.
 | With checkpoints, without the timeline | +75.12% | 25,303 | 93,231 |
 
 Without the timeline and its priority rule the hash group loses 0.46%, of which `bucket_test` 0.92%. `cc_kron20` loses 0.46% and `key_new2` 0.38%. `radix_base` gains 0.43%. On the five development inputs the same change cost between 0.01% and 1.39%. The timeline is 30,749 of C's bytes.
+
+The selected plan leaves it out. The IPC is the same within 0.03 points and the plan is 30,750 bytes smaller.
 
 ## What does it cost?
 

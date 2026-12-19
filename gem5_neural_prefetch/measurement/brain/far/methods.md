@@ -1,8 +1,8 @@
 # Far checkpoints and parallel walks for path C
 
-[Results](README.md) · [By input](inputs.csv) · [By group](groups.csv) · [Every run](runs.csv) · [Byte ledger](hardware.csv)
+[Results](README.md) · [By path](paths.csv) · [By input](inputs.csv) · [By group](groups.csv) · [Every run](runs.csv) · [Byte ledger](hardware.csv)
 
-**Status.** [`runs.csv`](runs.csv) holds 411 gem5 runs of the simulator image `far8.opt`, built from the code of this commit and made on Tacoma on 19 December 2026. The result tables use the 385 runs on evaluation inputs. The selected plan is unchanged. Whether C adopts the checkpoints is not decided.
+**Status.** [`runs.csv`](runs.csv) holds 411 gem5 runs of the simulator image `far8.opt`, built from the code of this commit and made on Tacoma on 19 December 2026. The result tables use the 385 runs on evaluation inputs. Since this stage the selected plan is the arm `far8_512_640_32_31_1_nt`: the plan of the [timeline stage](../timeline/priority_plans.csv) with `farPath 512 640 32 31 8` added and `timelineA` and `walkPriority` removed.
 
 ## One plan word
 
@@ -73,6 +73,7 @@ The reference arms are the committed runs of the [split stage](../split/live.csv
 
 * [`runs.csv`](runs.csv) has one row per gem5 run with its counters. `gem5` is the simulator image.
 * [`inputs.csv`](inputs.csv) and [`groups.csv`](groups.csv) come from [`far_results.py`](../../../analysis/far_results.py). An IPC effect takes the geometric mean over inputs within a fit, then over fits. Counts are means per fit. `in_service_l2_max` is the maximum.
+* [`paths.csv`](paths.csv) splits the IPC of the selected plan into three steps: B added to Fast, A added to Fast and B, and C added to all three. The first two steps use the arms `neither` and `tree` of the split stage, which have no C.
 * A group row needs all 35 inputs on the same fits. The sensitivity arms have input rows only.
 * `ipc_vs_committed_pct` compares with `both` and `ipc_vs_a_only_pct` with `tree`.
 * A column that starts with `committed_` is the value of the committed run.
